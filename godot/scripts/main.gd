@@ -24,7 +24,7 @@ func _ready() -> void:
 		var host := str(JavaScriptBridge.eval("location.hostname", true))
 		var q := str(JavaScriptBridge.eval("location.search", true))
 		dev = host in ["localhost", "127.0.0.1", "[::1]"] and q.contains("dev=1")
-	var capture := OS.get_environment("NYANG_CAPTURE") != ""
+	var capture := OS.get_environment("NYANG_CAPTURE") != "" or OS.get_environment("NYANG_BENCH") != ""
 	g = GameState.new(GameState.MemoryStorage.new() if capture else null)   # 화면 캡처 실행은 실제 저장을 건드리지 않음
 	GameState.current = g
 	if g.load_game():
