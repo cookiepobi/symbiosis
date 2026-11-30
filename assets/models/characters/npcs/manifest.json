@@ -1,0 +1,376 @@
+{
+  "targetHeight": 2.4,
+  "characters": [
+    {
+      "id": "npc_01",
+      "name": "npc_01_chestnut_bob",
+      "glb": "glb/npc_01_chestnut_bob.glb",
+      "height": 1.8628472,
+      "scale": 1.288350435,
+      "forward": "+Z",
+      "origin": {
+        "groundY": 0,
+        "soleCenterXZ": [
+          0,
+          0.0239278
+        ]
+      },
+      "animations": [
+        {
+          "name": "Idle",
+          "duration": 2.433333396911621,
+          "loop": true
+        },
+        {
+          "name": "Wave",
+          "duration": 2.0999999046325684,
+          "loop": false,
+          "returnTo": "Idle"
+        }
+      ],
+      "wave": {
+        "hand": "both",
+        "foot": "none"
+      },
+      "face": {
+        "mesh": "Body",
+        "material": "Body_baked_0",
+        "slot": "map",
+        "textures": [
+          {
+            "state": "neutral",
+            "name": "Body",
+            "embedded": true
+          },
+          {
+            "state": "smile",
+            "name": "npc_01_chestnut_bob",
+            "path": "textures/npc_01_chestnut_bob.png",
+            "embedded": false
+          }
+        ],
+        "method": "Clone the base color map, replace its source with the smile PNG, and assign it to material.map during Wave. Restore the original map on Idle."
+      },
+      "tris": 6195,
+      "fileSize": 5029320
+    },
+    {
+      "id": "npc_02",
+      "name": "npc_02_espresso_layered",
+      "glb": "glb/npc_02_espresso_layered.glb",
+      "height": 1.9745223,
+      "scale": 1.215483867,
+      "forward": "+Z",
+      "origin": {
+        "groundY": 0.002,
+        "soleCenterXZ": [
+          0,
+          0.0330001
+        ]
+      },
+      "animations": [
+        {
+          "name": "Idle",
+          "duration": 2.433333396911621,
+          "loop": true
+        },
+        {
+          "name": "Wave",
+          "duration": 3,
+          "loop": false,
+          "returnTo": "Idle"
+        }
+      ],
+      "wave": {
+        "hand": "right",
+        "foot": "left"
+      },
+      "face": {
+        "mesh": "Body",
+        "material": "Body_baked_0",
+        "slot": "map",
+        "textures": [
+          {
+            "state": "neutral",
+            "name": "Body",
+            "embedded": true
+          },
+          {
+            "state": "smile",
+            "name": "npc_02_espresso_layered",
+            "path": "textures/npc_02_espresso_layered.png",
+            "embedded": false
+          }
+        ],
+        "method": "Clone the base color map, replace its source with the smile PNG, and assign it to material.map during Wave. Restore the original map on Idle."
+      },
+      "tris": 8757,
+      "fileSize": 4122864
+    },
+    {
+      "id": "npc_04",
+      "name": "npc_04_milk_tea",
+      "glb": "glb/npc_04_milk_tea.glb",
+      "height": 1.9181035,
+      "scale": 1.251235921,
+      "forward": "+Z",
+      "origin": {
+        "groundY": 0.002,
+        "soleCenterXZ": [
+          0,
+          0.0200001
+        ]
+      },
+      "animations": [
+        {
+          "name": "Idle",
+          "duration": 2.433333396911621,
+          "loop": true
+        },
+        {
+          "name": "Wave",
+          "duration": 3,
+          "loop": false,
+          "returnTo": "Idle"
+        }
+      ],
+      "wave": {
+        "hand": "right",
+        "foot": "left"
+      },
+      "face": {
+        "mesh": "Body",
+        "material": "Body_baked_0",
+        "slot": "map",
+        "textures": [
+          {
+            "state": "neutral",
+            "name": "Body",
+            "embedded": true
+          },
+          {
+            "state": "smile",
+            "name": "npc_04_milk_tea",
+            "path": "textures/npc_04_milk_tea.png",
+            "embedded": false
+          }
+        ],
+        "method": "Clone the base color map, replace its source with the smile PNG, and assign it to material.map during Wave. Restore the original map on Idle."
+      },
+      "tris": 21881,
+      "fileSize": 5880224
+    },
+    {
+      "id": "npc_05",
+      "name": "npc_05_chestnut",
+      "glb": "glb/npc_05_chestnut.glb",
+      "height": 1.8864721,
+      "scale": 1.272216006,
+      "forward": "+Z",
+      "origin": {
+        "groundY": 0.002,
+        "soleCenterXZ": [
+          0,
+          0.0200001
+        ]
+      },
+      "animations": [
+        {
+          "name": "Idle",
+          "duration": 2.433333396911621,
+          "loop": true
+        },
+        {
+          "name": "Wave",
+          "duration": 3,
+          "loop": false,
+          "returnTo": "Idle"
+        }
+      ],
+      "wave": {
+        "hand": "left",
+        "foot": "right"
+      },
+      "face": {
+        "mesh": "Body",
+        "material": "Body_baked_0",
+        "slot": "map",
+        "textures": [
+          {
+            "state": "neutral",
+            "name": "Body",
+            "embedded": true
+          },
+          {
+            "state": "smile",
+            "name": "npc_05_chestnut",
+            "path": "textures/npc_05_chestnut.png",
+            "embedded": false
+          }
+        ],
+        "method": "Clone the base color map, replace its source with the smile PNG, and assign it to material.map during Wave. Restore the original map on Idle."
+      },
+      "tris": 21584,
+      "fileSize": 5318472
+    },
+    {
+      "id": "npc_06",
+      "name": "npc_06_chocolate",
+      "glb": "glb/npc_06_chocolate.glb",
+      "height": 1.9007669,
+      "scale": 1.26264825,
+      "forward": "+Z",
+      "origin": {
+        "groundY": 0,
+        "soleCenterXZ": [
+          0,
+          0.0297752
+        ]
+      },
+      "animations": [
+        {
+          "name": "Idle",
+          "duration": 2.433333396911621,
+          "loop": true
+        },
+        {
+          "name": "Wave",
+          "duration": 2.0999999046325684,
+          "loop": false,
+          "returnTo": "Idle"
+        }
+      ],
+      "wave": {
+        "hand": "both",
+        "foot": "none"
+      },
+      "face": {
+        "mesh": "Body",
+        "material": "Body_baked_0",
+        "slot": "map",
+        "textures": [
+          {
+            "state": "neutral",
+            "name": "Body",
+            "embedded": true
+          },
+          {
+            "state": "smile",
+            "name": "npc_06_chocolate",
+            "path": "textures/npc_06_chocolate.png",
+            "embedded": false
+          }
+        ],
+        "method": "Clone the base color map, replace its source with the smile PNG, and assign it to material.map during Wave. Restore the original map on Idle."
+      },
+      "tris": 24019,
+      "fileSize": 8044748
+    },
+    {
+      "id": "npc_07",
+      "name": "npc_07_chestnut_braids",
+      "glb": "glb/npc_07_chestnut_braids.glb",
+      "height": 1.9352322,
+      "scale": 1.240161258,
+      "forward": "+Z",
+      "origin": {
+        "groundY": 0.0027335,
+        "soleCenterXZ": [
+          0,
+          0.0409201
+        ]
+      },
+      "animations": [
+        {
+          "name": "Idle",
+          "duration": 2.433333396911621,
+          "loop": true
+        },
+        {
+          "name": "Wave",
+          "duration": 2.0999999046325684,
+          "loop": false,
+          "returnTo": "Idle"
+        }
+      ],
+      "wave": {
+        "hand": "both",
+        "foot": "none"
+      },
+      "face": {
+        "mesh": "Body",
+        "material": "Body_baked_0",
+        "slot": "map",
+        "textures": [
+          {
+            "state": "neutral",
+            "name": "Body",
+            "embedded": true
+          },
+          {
+            "state": "smile",
+            "name": "npc_07_chestnut_braids",
+            "path": "textures/npc_07_chestnut_braids.png",
+            "embedded": false
+          }
+        ],
+        "method": "Clone the base color map, replace its source with the smile PNG, and assign it to material.map during Wave. Restore the original map on Idle."
+      },
+      "tris": 45929,
+      "fileSize": 4701064
+    },
+    {
+      "id": "npc_08",
+      "name": "npc_08_chestnut_curtain",
+      "glb": "glb/npc_08_chestnut_curtain.glb",
+      "height": 1.9508624,
+      "scale": 1.230225156,
+      "forward": "+Z",
+      "origin": {
+        "groundY": -6.3e-06,
+        "soleCenterXZ": [
+          7.9e-05,
+          0.0350986
+        ]
+      },
+      "animations": [
+        {
+          "name": "Idle",
+          "duration": 2.433333396911621,
+          "loop": true
+        },
+        {
+          "name": "Wave",
+          "duration": 2.0999999046325684,
+          "loop": false,
+          "returnTo": "Idle"
+        }
+      ],
+      "wave": {
+        "hand": "both",
+        "foot": "none"
+      },
+      "face": {
+        "mesh": "Body",
+        "material": "Body_baked_0",
+        "slot": "map",
+        "textures": [
+          {
+            "state": "neutral",
+            "name": "Body",
+            "embedded": true
+          },
+          {
+            "state": "smile",
+            "name": "npc_08_chestnut_curtain",
+            "path": "textures/npc_08_chestnut_curtain.png",
+            "embedded": false
+          }
+        ],
+        "method": "Clone the base color map, replace its source with the smile PNG, and assign it to material.map during Wave. Restore the original map on Idle."
+      },
+      "tris": 34366,
+      "fileSize": 4143116
+    }
+  ]
+}
