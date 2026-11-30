@@ -25,11 +25,14 @@ static var _coats := {}
 
 var anim: AnimationPlayer
 var current := ""
+var _clips := {}        # 동작 이름 → 실제 클립 이름 (매 프레임 has_animation 찾기를 피함)
+var _happy_len := 0.0
+var _pending_dt := 0.0  # 건너뛴 프레임의 시간
 
 
 static func _scene(path: String) -> PackedScene:
 	if not _scenes.has(path):
-		_scenes[path] = load(path) if ResourceLoader.exists(path) else null
+		_scenes[path] = AssetPreload.get_resource(path)
 	return _scenes[path]
 
 
@@ -98,6 +101,9 @@ func _build_model(cat: Dictionary) -> void:
 		for n in ONCE:
 			if anim.has_animation(_clip(n)):
 				anim.get_animation(_clip(n)).loop_mode = Animation.LOOP_NONE
+		for n in ACTIVITY_CLIP.values() + ONCE + ["idle", "walk"]:
+			_clips[n] = _clip(n)
+		_happy_len = anim.get_animation(_clips["happy"]).length if anim.has_animation(_clips["happy"]) else 0.0
 		_play("idle")
 		anim.advance(randf() * 3.0)   # 개체마다 시작 위치를 다르게 (모두 똑같이 움직이지 않게)
 
@@ -114,9 +120,12 @@ func _clip(name: String) -> String:
 func _play(name: String, speed := 1.0) -> void:
 	if anim == null:
 		return
-	var n := _clip(name)
+	var n: String = _clips[name] if _clips.has(name) else _clip(name)
+	if n == current:
+		anim.speed_scale = speed
+		return
 	if not anim.has_animation(n):
-		n = _clip("idle")
+		n = _clips.get("idle", "idle")
 		if not anim.has_animation(n):
 			return
 	anim.speed_scale = speed
@@ -134,10 +143,9 @@ func react(action: String) -> void:
 		_play("happy")
 
 
-func tick(t: float, activity := "idle", moving := false, dt := 1.0 / 60.0) -> void:
+func tick(t: float, activity := "idle", moving := false, dt := 1.0 / 60.0, animate := true) -> void:
 	var elapsed: float = (Time.get_ticks_msec() - reaction["start"]) / 1000.0 if reaction != null else 99.0
-	var happy_len := anim.get_animation(_clip("happy")).length if anim and anim.has_animation(_clip("happy")) else 0.0
-	if elapsed >= happy_len:
+	if elapsed >= _happy_len:
 		if moving:
 			_play("walk", 0.6 + behavior["speed"] * 0.25)
 		else:
@@ -145,5 +153,9 @@ func tick(t: float, activity := "idle", moving := false, dt := 1.0 / 60.0) -> vo
 	# 월드가 걸을 때 몸을 흔드는데, 모델 동작에 이미 들어 있으므로 되돌림
 	position.y = 0
 	rotation.z = 0
-	if anim:
-		anim.advance(minf(0.1, dt))
+	if anim == null:
+		return
+	_pending_dt += minf(0.1, dt)
+	if animate:
+		anim.advance(minf(0.5, _pending_dt))
+		_pending_dt = 0.0

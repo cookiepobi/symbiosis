@@ -65,6 +65,13 @@ var pen_house_ry := {}
 var road_mats := {}
 var _hgrid := PackedFloat32Array()   # 바닥 격자(0.5칸) 꼭짓점 높이: 341×261
 var _down = null
+## 애니메이션 갱신 줄이기(최적화): 화면 밖 캐릭터는 뼈대를 갱신하지 않고, 화면 안 캐릭터는
+## 화면 주사율(60Hz) 이상으로만 갱신. 따라가며 보는 고양이·집사는 매 프레임
+const ANIM_TARGET_HZ := 60.0
+const ANIM_FAR := 30.0          # 카메라에서 이보다 멀면 최소 2프레임에 한 번
+var _frustum: Array = []
+var _frame_no := 0
+var _fps_est := 60.0
 var _last_x := 0.0
 
 
@@ -160,31 +167,65 @@ func _soft(opts: Dictionary) -> Dictionary:
 	return opts
 
 
+## 바닥 덩어리 크기(격자 칸 수). 평평한 덩어리는 사각형 1장으로 합치고, 비탈·절벽이 있는 덩어리만 0.5칸 격자로 (보이는 모양은 같음)
+const GROUND_CHUNK := 40
+
+
 func _build_ground() -> void:
 	# 지형이 있으면 바닥을 촘촘한 격자(0.5칸)로 만들어 높이를 줌 (계단식 층)
-	var geo := ThreeGeo.new()
 	var nx := 340 if terrain.enabled else 1
 	var nz := 260 if terrain.enabled else 1
 	if terrain.enabled:
+		_hgrid = terrain.height_grid(-85.0, -65.0, 0.5, nx, nz)   # 최적화: 꼭짓점 높이를 한 번에
+	else:
+		_hgrid = PackedFloat32Array()
 		_hgrid.resize((nx + 1) * (nz + 1))
-	for iy in nz + 1:
-		for ix in nx + 1:
-			var x := -85.0 + ix * 170.0 / nx
-			var z := -65.0 + iy * 130.0 / nz
-			var y := T(x, z)
-			if terrain.enabled:
-				_hgrid[iy * (nx + 1) + ix] = y
-			geo.positions.append(Vector3(x, y, z))
-			geo.normals.append(Vector3.UP)
-			# 비탈·절벽에서 잔디 무늬가 세로로 늘어나지 않게: 높이만큼 v 좌표를 더 펼침
-			geo.uvs.append(Vector2(float(ix) / nx, (65.0 - z + SLOPE_UV * y) / 130.0))
-	for iy in nz:
-		for ix in nx:
-			var a := ix + (nx + 1) * iy
-			var b := ix + (nx + 1) * (iy + 1)
-			var c := (ix + 1) + (nx + 1) * (iy + 1)
-			var d := (ix + 1) + (nx + 1) * iy
-			geo.indices.append_array([a, b, d, b, c, d])
+	var vert := func(geo: ThreeGeo, ix: int, iy: int) -> void:
+		var x := -85.0 + ix * 170.0 / nx
+		var z := -65.0 + iy * 130.0 / nz
+		var y: float = _hgrid[iy * (nx + 1) + ix]
+		geo.positions.append(Vector3(x, y, z))
+		geo.normals.append(Vector3.UP)
+		# 비탈·절벽에서 잔디 무늬가 세로로 늘어나지 않게: 높이만큼 v 좌표를 더 펼침
+		geo.uvs.append(Vector2(float(ix) / nx, (65.0 - z + SLOPE_UV * y) / 130.0))
+	var flat := ThreeGeo.new()
+	var parts: Array = [flat]
+	var cs := GROUND_CHUNK if terrain.enabled else 1
+	for cy in range(0, nz, cs):
+		for cx in range(0, nx, cs):
+			var ex := mini(cx + cs, nx)
+			var ey := mini(cy + cs, nz)
+			var h0: float = _hgrid[cy * (nx + 1) + cx]
+			var is_flat := true
+			for iy in range(cy, ey + 1):
+				for ix in range(cx, ex + 1):
+					if absf(_hgrid[iy * (nx + 1) + ix] - h0) > 1e-6:
+						is_flat = false
+						break
+				if not is_flat:
+					break
+			if is_flat:
+				# 높이가 같으면 u·v가 위치에 대해 선형이라 사각형 1장과 격자가 똑같이 보임
+				var b := flat.positions.size()
+				vert.call(flat, cx, cy)
+				vert.call(flat, cx, ey)
+				vert.call(flat, ex, ey)
+				vert.call(flat, ex, cy)
+				flat.indices.append_array([b, b + 1, b + 3, b + 1, b + 2, b + 3])
+				continue
+			var geo := ThreeGeo.new()
+			var w := ex - cx + 1
+			for iy in range(cy, ey + 1):
+				for ix in range(cx, ex + 1):
+					vert.call(geo, ix, iy)
+			for iy in ey - cy:
+				for ix in ex - cx:
+					var a := ix + w * iy
+					var bb := ix + w * (iy + 1)
+					var c := (ix + 1) + w * (iy + 1)
+					var d := (ix + 1) + w * iy
+					geo.indices.append_array([a, bb, d, bb, c, d])
+			parts.append(geo)
 	var grass := _ground_tex(layout.get("ground", {}).get("grass"))
 	var mat: Material
 	if grass:
@@ -192,7 +233,9 @@ func _build_ground() -> void:
 		mat = ToonMat.basic(Color(1, 1, 1), _soft({"map": grass, "map_repeat": Vector2(170.0 / 7, 130.0 / 7)}))
 	else:
 		mat = ToonMat.basic(Color(1, 1, 1), {"map": _grass_texture(), "map_repeat": Vector2(26, 20)})
-	add_child(ToonMat.mesh_node(geo, mat))
+	for part in parts:
+		if not part.positions.is_empty():
+			add_child(ToonMat.mesh_node(part, mat))
 	_build_paths(layout["paths"])
 	_build_roads(layout.get("roads", []), layout.get("plazas", []))
 
@@ -209,7 +252,7 @@ func ground_mesh_y(x: float, z: float) -> float:
 	var u := fx - i
 	var v := fz - j
 	var H := func(ix: int, iz: int) -> float:
-		if ix >= 0 and iz >= 0 and ix <= 340 and iz <= 260 and not _hgrid.is_empty():
+		if ix >= 0 and iz >= 0 and ix <= 340 and iz <= 260 and _hgrid.size() == 341 * 261:
 			return _hgrid[iz * 341 + ix]
 		return T(-85 + ix * S, -65 + iz * S)
 	var a: float = H.call(i, j)
@@ -1305,12 +1348,16 @@ func _process(delta: float) -> void:
 	var dt := minf(0.1, delta)
 	elapsed += dt
 	var t := elapsed
+	_frame_no += 1
+	if delta > 0:
+		_fps_est = lerpf(_fps_est, 1.0 / delta, 0.05)
 	_move_player(dt, t)
 	var followed = cat_objs.get(follow_cat_id) if follow_cat_id != null else null
 	var anchor: Vector3 = followed["holder"].position if followed != null else player.position
 	cam_pos = cam_pos.lerp(anchor, 1 - exp(-dt * 4))
 	view_distance = lerpf(view_distance, 7.5 if followed != null else 15.5, 1 - exp(-dt * 4))
 	place_camera()
+	_frustum = camera.get_frustum()
 	var pen: Dictionary = pens["mine"]
 	var marker := Vector3(pen["maxX"], 2.3 + pen.get("baseY", 0.0), pen["gate"].y)
 	var vp := get_viewport().get_visible_rect().size
@@ -1320,7 +1367,7 @@ func _process(delta: float) -> void:
 	_update_cats(dt, t)
 	for av in npc_avatars:
 		if av.has_meta("npcModel"):
-			av.get_meta("human").update(dt)
+			av.get_meta("human").update(dt, false, _should_animate(av.position + Vector3(0, 1.2, 0), 1.6, av.get_instance_id()))
 			continue
 		av.get_meta("inner").position.y = sin(t * 2 + av.position.x) * (0.01 if av.has_meta("human") else 0.03)
 		av.get_meta("head").rotation.z = sin(t * 1.3 + av.position.x) * 0.06
@@ -1388,6 +1435,19 @@ func _move_player(dt: float, t: float) -> void:
 	p.get_meta("inner").position.y = absf(sin(t * 12)) * 0.08 if moving else sin(t * 2) * 0.015
 
 
+## 이번 프레임에 이 캐릭터의 뼈대를 갱신할지 (화면 밖이면 건너뜀, 많을 때는 번갈아 갱신)
+func _should_animate(pos: Vector3, radius: float, salt: int, always_near := false) -> bool:
+	for plane in _frustum:
+		if plane.distance_to(pos) > radius:
+			return false
+	if always_near:
+		return true
+	var interval := clampi(int(_fps_est / ANIM_TARGET_HZ), 1, 4)
+	if camera.position.distance_to(pos) > ANIM_FAR:
+		interval = maxi(interval, 2)
+	return (_frame_no + salt) % interval == 0
+
+
 func _try_move(dx: float, dz: float) -> void:
 	var nx := clampf(player.position.x + dx, BOUNDS["minX"], BOUNDS["maxX"])
 	var nz := clampf(player.position.z + dz, BOUNDS["minZ"], BOUNDS["maxZ"])
@@ -1400,11 +1460,14 @@ func _try_move(dx: float, dz: float) -> void:
 
 
 func _update_cats(dt: float, t: float) -> void:
+	var salt := 0
 	for o in cat_objs.values():
 		var pen: Dictionary = pens[o["pen"]]
 		var h: Node3D = o["holder"]
 		var root: CatModel = o["root"]
 		var behavior: Dictionary = o["behavior"]
+		salt += 1
+		var animate := _should_animate(h.position + Vector3(0, 0.6, 0), 1.2, salt, o["id"] == follow_cat_id)
 		h.position.y = lerpf(h.position.y, pen.get("baseY", 0.0) + _surface_y(pen, h.position.x, h.position.z), minf(1, dt * 12))
 		var hp := Vector2(h.position.x, h.position.z)
 		if not o["moving"]:
@@ -1457,7 +1520,7 @@ func _update_cats(dt: float, t: float) -> void:
 							o["activity"] = "idle"
 							o["wait"] = 1.0
 			if not o["moving"]:
-				root.tick(t, o["activity"], false, dt)
+				root.tick(t, o["activity"], false, dt, animate)
 				continue
 			var ex: float = o["tx"] - h.position.x
 			var ez: float = o["tz"] - h.position.z
@@ -1500,7 +1563,7 @@ func _update_cats(dt: float, t: float) -> void:
 				h.position.z += sz / sd * step
 				root.position.y = absf(sin(t * 9 + o["speed"] * 10)) * behavior["bounce"]
 				root.rotation.z = sin(t * 9 + o["speed"] * 10) * behavior["sway"]
-		root.tick(t, o["activity"], o["moving"], dt)
+		root.tick(t, o["activity"], o["moving"], dt, animate)
 
 
 func check_zones() -> void:

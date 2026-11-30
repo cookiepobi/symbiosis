@@ -160,7 +160,8 @@ static func _lerp(a: float, b: float, t: float) -> float:
 
 
 ## 웹 root.userData.tick과 같은 계산
-func tick(t: float, activity := "idle", moving := false, dt := 1.0 / 60.0) -> void:
+## animate=false: 화면 밖 등으로 이번 프레임 뼈대 갱신을 건너뜀 (모델 고양이만 사용, 시간은 모아 두었다가 다음 갱신에 반영)
+func tick(t: float, activity := "idle", moving := false, dt := 1.0 / 60.0, _animate := true) -> void:
 	var s := t + t0
 	var blend := 1.0 - exp(-minf(.05, dt) * 9.0)
 	walk_blend = _lerp(walk_blend, 1.0 if moving else 0.0, blend)

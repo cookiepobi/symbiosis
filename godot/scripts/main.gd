@@ -14,6 +14,7 @@ func _ready() -> void:
 	if OS.has_feature("web"):
 		scale = float(JavaScriptBridge.eval("window.devicePixelRatio || 1", true))
 	get_window().content_scale_factor = maxf(1.0, scale)
+	AssetPreload.start(AssetPreload.game_assets())   # 최적화: 큰 모델을 여러 스레드에서 미리 불러옴
 	add_child(Thumbnails.new())
 	audio = GameAudio.new()
 	add_child(audio)

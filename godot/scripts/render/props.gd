@@ -55,7 +55,7 @@ static func _template(id: String) -> Node3D:
 	if not e.is_empty():
 		var path: String = BASE + e["file"]
 		if ResourceLoader.exists(path):
-			var scene = load(path)
+			var scene = AssetPreload.get_resource(path)
 			if scene is PackedScene:
 				# 움직이지 않는 에셋이라 메시만 평평하게 모아 둠 (복제가 가벼워짐)
 				var src: Node3D = scene.instantiate()

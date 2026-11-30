@@ -95,3 +95,13 @@ func test_navigation_index_matches_full_scan() -> void:
 			prev = q
 		check_eq(path[path.size() - 1], b, "도착점")
 	check(found > 5, "대부분 길을 찾음")
+
+
+func test_terrain_grid_matches_height() -> void:
+	var t := Terrain.make(MapLayout.current()["terrain"])
+	var grid := t.height_grid(-85.0, -65.0, 0.5, 340, 260)
+	var worst := 0.0
+	for iz in range(0, 261, 3):
+		for ix in range(0, 341, 3):
+			worst = maxf(worst, absf(grid[iz * 341 + ix] - t.height(-85.0 + ix * 0.5, -65.0 + iz * 0.5)))
+	check(worst < 1e-5, "격자 높이 = height() (최대 차 %f)" % worst)

@@ -28,6 +28,7 @@ const FACE_MATERIAL := "Body_baked_0"
 const TURN_SPEED := 8.0
 
 static var _chosen: Array = []   # 이번 판에 쓸 NPC (manifest 항목 + 키)
+static var _chosen_count := -1
 
 var kind := "main"       # main | npc | legacy
 var anim: AnimationPlayer
@@ -45,6 +46,7 @@ var has_last := false
 var base_yaw = null
 var target_yaw = null
 var npc_info := {}
+var _pending_dt := 0.0   # 화면 밖이라 건너뛴 시간
 
 
 static func ready(k := "main") -> bool:
@@ -54,7 +56,7 @@ static func ready(k := "main") -> bool:
 func _setup_common(scene_path: String, scale: float, y := 0.0) -> bool:
 	if not ResourceLoader.exists(scene_path):
 		return false
-	var scene = load(scene_path)
+	var scene = AssetPreload.get_resource(scene_path)
 	if not scene is PackedScene:
 		return false
 	var inner := Node3D.new()
@@ -148,6 +150,9 @@ static func build_legacy_npc(apron: int) -> HumanModel:
 
 ## count명을 겹치지 않게 무작위로 고름 (웹 preloadNpcModels)
 static func choose_npcs(count: int) -> void:
+	if _chosen_count == count:   # 미리 불러오기 때 이미 고름 (같은 판에서 다시 고르지 않음)
+		return
+	_chosen_count = count
 	_chosen = []
 	var path := NPC_DIR + "manifest.json"
 	if not FileAccess.file_exists(path):
@@ -172,6 +177,10 @@ static func choose_npcs(count: int) -> void:
 		info["gameScale"] = info["gameHeight"] / c["height"]
 		_chosen.append(info)
 	print("이번 판 이웃 NPC: ", ", ".join(_chosen.map(func(c): return "%s (키 %.2f)" % [c["name"], c["gameHeight"]])))
+
+
+static func chosen_paths() -> Array:
+	return _chosen.map(func(c): return NPC_DIR + c["glb"])
 
 
 ## i번째 이웃 캐릭터. 준비 안 됐으면 null
@@ -217,7 +226,8 @@ func _on_finished(name: StringName) -> void:
 
 
 ## 매 프레임: 집사는 실제 이동 속도로 걷기/서기/인사를, 이웃은 Idle·인사·돌아보기
-func update(dt: float, is_moving := false) -> void:
+## animate=false: 화면 밖이면 뼈대 갱신을 건너뛰고 시간만 모아 둠 (이웃만 씀)
+func update(dt: float, is_moving := false, animate := true) -> void:
 	if anim == null:
 		return
 	if kind == "npc":
@@ -229,7 +239,10 @@ func update(dt: float, is_moving := false) -> void:
 				rotation.y = target_yaw
 				if not waving:
 					target_yaw = null
-		anim.advance(dt)
+		_pending_dt += dt
+		if animate or waving:
+			anim.advance(minf(0.5, _pending_dt))
+			_pending_dt = 0.0
 		return
 	var moved := Vector2(position.x - last.x, position.z - last.z).length() if has_last else 0.0
 	last = position

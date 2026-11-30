@@ -68,3 +68,41 @@ func height(x: float, z: float) -> float:
 		var t := t_cliff + (t_stair - t_cliff) * w
 		h += (L["below"] - L["above"]) * _smooth(t)
 	return h
+
+
+## 최적화: 격자 꼭짓점 높이를 한 번에 (height()와 같은 식). 경계선 위치·계단 가중치는 x마다 한 번만 계산
+## 결과는 행(z) 우선: out[iz * (nx + 1) + ix] = height(x0 + ix*step, z0 + iz*step)
+func height_grid(x0: float, z0: float, step: float, nx: int, nz: int) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize((nx + 1) * (nz + 1))
+	if not enabled:
+		return out
+	var cols := []   # 경계선마다 [zl, w, ramp, delta] 배열(x별)
+	for L in lines:
+		var zl := PackedFloat32Array()
+		var ws := PackedFloat32Array()
+		var ramp: float = L.get("ramp", RAMP)
+		for ix in nx + 1:
+			var x := x0 + ix * step
+			zl.append(_z_at(L, x))
+			var w := 0.0
+			for s in L.get("stairs", []):
+				w = maxf(w, clampf((s["w"] / 2.0 + EDGE - absf(x - s["x"])) / EDGE, 0, 1))
+			ws.append(w)
+		cols.append([zl, ws, ramp, L["below"] - L["above"]])
+	var top: float = lines[0]["above"]
+	for iz in nz + 1:
+		var z := z0 + iz * step
+		var row := iz * (nx + 1)
+		for ix in nx + 1:
+			var h := top
+			for c in cols:
+				var d: float = z - c[0][ix]
+				var t_cliff := clampf((d + CLIFF) / (2 * CLIFF), 0, 1)
+				var w: float = c[1][ix]
+				var t := t_cliff
+				if w > 0:
+					t = t_cliff + (clampf((d + c[2]) / (2 * c[2]), 0, 1) - t_cliff) * w
+				h += c[3] * _smooth(t)
+			out[row + ix] = h
+	return out
