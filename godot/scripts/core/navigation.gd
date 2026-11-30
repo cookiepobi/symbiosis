@@ -39,11 +39,84 @@ static func _within(p: Vector2, bounds: Dictionary) -> bool:
 	return p.x >= bounds["minX"] and p.x <= bounds["maxX"] and p.y >= bounds["minZ"] and p.y <= bounds["maxZ"]
 
 
+const CELL := 3.0   # 장애물 격자 칸 (짧은 선분 검사에서 가까운 장애물만 보기 위한 색인. 결과는 전체 검사와 같음)
+
+
+## 선분 a-b 주변(반지름 radius 포함)에 걸칠 수 있는 장애물만 골라 줌
+static func _index(obstacles: Array, radius: float) -> Dictionary:
+	var buckets := {}
+	for i in obstacles.size():
+		var o: Array = obstacles[i]
+		for cx in range(floori((o[0] - radius) / CELL), floori((o[1] + radius) / CELL) + 1):
+			for cz in range(floori((o[2] - radius) / CELL), floori((o[3] + radius) / CELL) + 1):
+				var k := Vector2i(cx, cz)
+				if not buckets.has(k):
+					buckets[k] = PackedInt32Array()
+				buckets[k].append(i)
+	return buckets
+
+
+static func _near(buckets: Dictionary, obstacles: Array, a: Vector2, b: Vector2) -> Array:
+	var seen := {}
+	var out := []
+	for cx in range(floori(minf(a.x, b.x) / CELL), floori(maxf(a.x, b.x) / CELL) + 1):
+		for cz in range(floori(minf(a.y, b.y) / CELL), floori(maxf(a.y, b.y) / CELL) + 1):
+			for i in buckets.get(Vector2i(cx, cz), PackedInt32Array()):
+				if not seen.has(i):
+					seen[i] = true
+					out.append(obstacles[i])
+	return out
+
+
+## 열린 목록: f가 가장 작은 것, 같으면 먼저 넣은 것 (웹의 배열 앞에서부터 찾기와 같은 순서)
+static func _heap_push(heap: Array, item: Dictionary) -> void:
+	heap.append(item)
+	var i := heap.size() - 1
+	while i > 0:
+		var parent := (i - 1) / 2
+		if not _less(heap[i], heap[parent]):
+			break
+		var tmp = heap[i]
+		heap[i] = heap[parent]
+		heap[parent] = tmp
+		i = parent
+
+
+static func _less(a: Dictionary, b: Dictionary) -> bool:
+	return a["f"] < b["f"] or (a["f"] == b["f"] and a["seq"] < b["seq"])
+
+
+static func _heap_pop(heap: Array) -> Dictionary:
+	var top: Dictionary = heap[0]
+	var last: Dictionary = heap.pop_back()
+	if not heap.is_empty():
+		heap[0] = last
+		var i := 0
+		var n := heap.size()
+		while true:
+			var l := i * 2 + 1
+			var r := l + 1
+			var m := i
+			if l < n and _less(heap[l], heap[m]):
+				m = l
+			if r < n and _less(heap[r], heap[m]):
+				m = r
+			if m == i:
+				break
+			var tmp = heap[i]
+			heap[i] = heap[m]
+			heap[m] = tmp
+			i = m
+	return top
+
+
 static func find_path(start: Vector2, end: Vector2, obstacles: Array, bounds: Dictionary, step := 0.75) -> Array:
 	if not _within(start, bounds) or not _within(end, bounds) or not segment_clear(start, start, obstacles) or not segment_clear(end, end, obstacles):
 		return []
 	if segment_clear(start, end, obstacles):
 		return [end]
+	var buckets := _index(obstacles, 0.42)
+	var clear := func(a: Vector2, b: Vector2) -> bool: return segment_clear(a, b, _near(buckets, obstacles, a, b))
 	var point := func(x: int, z: int) -> Vector2: return Vector2(bounds["minX"] + x * step, bounds["minZ"] + z * step)
 	var node_near := func(p: Vector2):
 		var x := int(round((p.x - bounds["minX"]) / step))
@@ -52,7 +125,7 @@ static func find_path(start: Vector2, end: Vector2, obstacles: Array, bounds: Di
 		for dx in range(-2, 3):
 			for dz in range(-2, 3):
 				var q: Vector2 = point.call(x + dx, z + dz)
-				if _within(q, bounds) and segment_clear(p, q, obstacles):
+				if _within(q, bounds) and clear.call(p, q):
 					var d := p.distance_to(q)
 					if best == null or d < best["d"]:
 						best = {"x": x + dx, "z": z + dz, "p": q, "d": d}
@@ -62,19 +135,15 @@ static func find_path(start: Vector2, end: Vector2, obstacles: Array, bounds: Di
 	if first == null or last == null:
 		return []
 	var target := Vector2i(last["x"], last["z"])
-	var open := [{"x": first["x"], "z": first["z"], "p": first["p"], "g": 0.0, "f": 0.0}]
+	var seq := 0
+	var open := [{"x": first["x"], "z": first["z"], "p": first["p"], "g": 0.0, "f": 0.0, "seq": 0}]
 	var scores := {Vector2i(first["x"], first["z"]): 0.0}
 	var parents := {}
 	var closed := {}
 	var found = null
 	const DIRS := [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]
 	while not open.is_empty():
-		var bi := 0
-		for i in open.size():
-			if open[i]["f"] < open[bi]["f"]:
-				bi = i
-		var current: Dictionary = open[bi]
-		open.remove_at(bi)
+		var current: Dictionary = _heap_pop(open)
 		var id := Vector2i(current["x"], current["z"])
 		if closed.has(id):
 			continue
@@ -88,11 +157,12 @@ static func find_path(start: Vector2, end: Vector2, obstacles: Array, bounds: Di
 			var p: Vector2 = point.call(x, z)
 			var key := Vector2i(x, z)
 			var g: float = current["g"] + Vector2(d[0], d[1]).length() * step
-			if closed.has(key) or not _within(p, bounds) or g >= scores.get(key, INF) or not segment_clear(current["p"], p, obstacles):
+			if closed.has(key) or not _within(p, bounds) or g >= scores.get(key, INF) or not clear.call(current["p"], p):
 				continue
 			scores[key] = g
 			parents[key] = current
-			open.append({"x": x, "z": z, "p": p, "g": g, "f": g + p.distance_to(last["p"])})
+			seq += 1
+			_heap_push(open, {"x": x, "z": z, "p": p, "g": g, "f": g + p.distance_to(last["p"]), "seq": seq})
 	if found == null:
 		return []
 	var route := [end]

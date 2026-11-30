@@ -1546,6 +1546,7 @@ func _open_panel(tab: String) -> void:
 			if str(z["id"]).begins_with("npc:") and world.near_zone(z["id"]):
 				U["npc"] = str(z["id"]).substr(4)
 				break
+		world.greet_npc(U["npc"])   # 이웃 고양이 목록을 열면 이웃이 인사
 	stick_release()
 	world.keys = {}
 	world.cancel_journey()

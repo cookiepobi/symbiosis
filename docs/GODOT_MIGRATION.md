@@ -66,3 +66,22 @@
 - 배포 대상이 정해지면 export 설정(웹은 이모지 글꼴 포함 필요 — 지금은 OS 이모지 글꼴 사용)
 - 팀원 고양이 .blend가 들어오면 프로시저럴 모델을 교체 (셰이더 방식 확정 후)
 - 웹 브라우저 회귀 테스트(`scripts/browser-test.mjs`, `smoke.html`)에 해당하는 Godot UI 자동 테스트
+
+## 2026-12-01 맵 업데이트 (배포판 cookiepobi/symbiosis `map-261201`과 맞춤)
+
+웹 배포판(https://cookiepobi.github.io/symbiosis/)의 새 마을·캐릭터를 Godot에도 옮겼습니다. 에셋은 그 저장소의 `assets/`를 `godot/assets/web/`에 그대로 복사했습니다(GLB 안의 텍스처는 `embedded_image_handling=3`으로 내장, 바닥·털색 텍스처는 밉맵 켬).
+
+| 웹 | Godot | 내용 |
+|---|---|---|
+| `map-layout.js` + `assets/map-layout.json` | `scripts/world/map_layout.gd` | 장소 위치·건물 에셋·둥근 마당·이웃 5자리·배경 에셋 385개·곡선 흙길·광장·바닥 텍스처. 깨진 값은 기본값으로 |
+| `terrain.js` | `scripts/world/terrain.gd` | 3층 계단식 지형(절벽·계단 비탈). 플레이어·고양이·에셋·카메라가 높이를 따라감 |
+| `props.js` | `scripts/render/props.gd` | 카탈로그·크기 배율(WORLD_SCALE 2.4 × 분류)·툰 재질 교체·충돌(solid/trunk/none) |
+| `model-cat.js` | `scripts/render/model_cat.gd` | `newcat3(_kitten).glb`, 유전형별 털색 9종 텍스처, unlit, 활동별 동작 11종. 실행 인자 `--classic-cat`이면 예전 코드 고양이 |
+| `model-human.js`, `npc-models.js` | `scripts/render/human_model.gd` | 집사 Idle·Walk·Wave(+눈웃음), 이웃 7명 중 5명 무작위·키 차이, 이웃 목록을 열면 이웃·집사가 인사 |
+| `world.js` | `scripts/render/world_view.gd` | 잔디·흙길·광장 텍스처(채도 0.75·밝기 1.05), 둥근 마당 울타리·집, 집 바닥 높이·벽(광선 검사), 고양이 길찾기, 이동 속도 3.8 |
+| `village-map.js` | `scripts/ui/village_map_view.gd`, `Locations.map_point` | 새 마을 범위와 곡선 흙길·광장으로 지도 그림 |
+
+- 셰이더(`toon*.gdshader`)에 `smooth_light`(사람 캐릭터: three MeshStandardMaterial처럼 매끈한 N·L), `use_vertex_color`, `tex_saturation/tex_brightness`를 추가했습니다. 사람 캐릭터의 노멀 맵은 쓰지 않습니다.
+- 길찾기(`navigation.gd`)는 장애물 격자 색인과 힙을 써서 빨라졌고, 경로는 예전 계산과 같습니다(무작위 40개 비교).
+- 옮기지 않은 것: 맵 편집기(`?edit=1`, 로컬 전용), 비포/애프터 비교 버튼(`look.js`, 로컬 전용), 자유 모양 마당(`poly`, 지금 배치 파일에서 쓰지 않음).
+- 웹과 같은 문제: 도서관(`book_library_hut`)은 건물 충돌 상자가 입구 자리를 덮어서 지도에서 길찾기를 누르면 "길을 찾지 못했어요"가 나옵니다(웹도 같음).

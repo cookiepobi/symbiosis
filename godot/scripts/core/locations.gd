@@ -33,9 +33,15 @@ static func destination_name(id, npcs: Array) -> String:
 	return PLACE_NAMES.get(tab_of_zone(id), "마을")
 
 
-## 웹 village-map.js 좌표 변환 (600×370 지도)
+## 웹 village-map.js 좌표 변환: 마을 범위(MAP_BOUNDS + 여백 2)를 지도 600×370에 맞춤
+static func map_rect() -> Rect2:
+	var b := MapLayout.MAP_BOUNDS
+	return Rect2(b["minX"] - 2, b["minZ"] - 2, b["maxX"] - b["minX"] + 4, b["maxZ"] - b["minZ"] + 4)
+
+
 static func map_point(p: Vector2) -> Vector2:
-	return Vector2((p.x + 38.0) / 76.0 * 600.0, (p.y + 28.0) / 53.0 * 370.0)
+	var r := map_rect()
+	return Vector2((p.x - r.position.x) / r.size.x * 600.0, (p.y - r.position.y) / r.size.y * 370.0)
 
 
 ## 진행 상황만 반영하는 안내. 보상·규칙은 바꾸지 않는다.

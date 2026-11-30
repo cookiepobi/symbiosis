@@ -47,6 +47,38 @@ static func make(color, opts := {}) -> ShaderMaterial:
 		m.set_shader_parameter("alpha_test", opts["alpha_test"])
 	if opts.has("render_priority"):
 		m.render_priority = opts["render_priority"]
+	if opts.get("smooth", false):
+		m.set_shader_parameter("smooth_light", true)
+	if opts.get("vertex_color", false):
+		m.set_shader_parameter("use_vertex_color", true)
+	if opts.has("tex_saturation"):
+		m.set_shader_parameter("tex_saturation", opts["tex_saturation"])
+		m.set_shader_parameter("tex_brightness", opts.get("tex_brightness", 1.0))
+	return m
+
+
+## glTF로 불러온 재질(StandardMaterial3D)을 같은 색·텍스처의 게임 재질로 바꾼다.
+## mode: "toon"(배경 에셋, 웹 props.js toonify) · "basic"(구운 텍스처 고양이, unlit) · "smooth"(사람, MeshStandardMaterial)
+static func from_gltf(src: Material, mode := "toon", vertex_color := false) -> ShaderMaterial:
+	var opts := {}
+	var color := Color(1, 1, 1)
+	if src is BaseMaterial3D:
+		var b: BaseMaterial3D = src
+		color = b.albedo_color
+		if b.albedo_texture != null:
+			opts["map"] = b.albedo_texture
+		opts["double_sided"] = b.cull_mode == BaseMaterial3D.CULL_DISABLED
+		if b.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
+			opts["alpha_test"] = b.alpha_scissor_threshold
+		elif b.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+			opts["transparent"] = true
+	opts["vertex_color"] = vertex_color   # three: 지오메트리에 color가 있으면 vertexColors
+	if mode == "basic":
+		opts["lit"] = false
+	elif mode == "smooth":
+		opts["smooth"] = true
+	var m := make(color, opts)
+	m.resource_name = src.resource_name if src != null else ""
 	return m
 
 

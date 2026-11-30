@@ -62,7 +62,9 @@ func _capture_steps(path: String, steps: String) -> void:
 				if step == "home":
 					ui._open_panel("home")
 				else:
-					world.teleport({"breed": Vector2(6, 11.6), "shop": Vector2(20, 6.9), "dex": Vector2(-23, 7.6), "npc": Vector2(-19.6, -9.4)}[step].x, {"breed": Vector2(6, 11.6), "shop": Vector2(20, 6.9), "dex": Vector2(-23, 7.6), "npc": Vector2(-19.6, -9.4)}[step].y)
+					var zp = world.zone_pos(("npc:" + g.npcs[0]["id"]) if step == "npc" else step)
+					if zp != null:
+						world.teleport(zp.x, zp.y)
 			"close":
 				ui._close_panel()
 				ui._close_modal()

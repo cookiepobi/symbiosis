@@ -43,7 +43,10 @@ func _part(parent: Node3D, geo: ThreeGeo, mat: Material, pos := Vector3.ZERO, sc
 	return m
 
 
-static func build(cat: Dictionary) -> CatModel:
+## Blender 모델(newcat3.glb)이 있으면 그 모델로, 아니면 아래 코드 고양이로 (웹 buildCat)
+static func build(cat: Dictionary, procedural := false) -> CatModel:
+	if not procedural and ModelCat.ready():
+		return ModelCat.build_model(cat)
 	var m := CatModel.new()
 	m._build(cat)
 	return m

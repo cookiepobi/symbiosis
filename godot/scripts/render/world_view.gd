@@ -1,10 +1,24 @@
 class_name WorldView
 extends Node3D
-## 웹 world.js: 내 우리 + 이웃 우리 + 동물샵·교배집·도서관. 플레이어가 걸어 다니며 다가가면 메뉴가 열림.
+## 웹 world.js: 맵 배치 데이터(assets/web/map-layout.json)대로 계단식 지형·흙길·광장·배경 에셋을 놓고,
+## 우리집·이웃 마당 + 동물샵·교배집·도서관을 만든다. 플레이어가 걸어 다니며 다가가면 메뉴가 열림.
 ## hooks: on_pen_anchor(dict), on_zone(id, clicked), on_location(zones), on_journey(id), on_cat(id), on_focus(id), on_clean(id)
 
 const CAT_SCALE := 0.7
-const BOUNDS := {"minX": -36.0, "maxX": 36.0, "minZ": -26.0, "maxZ": 22.0}
+## 집사 이동 속도(게임 단위/초). 예전 6.2 → Blender 캐릭터 걷기 동작과 어울리게 줄임
+const PLAYER_SPEED := 3.8
+const LAWN := 0.0   # 둥근 마당 잔디 바닥 두께 (0 = 바닥 없음, 마을 잔디 그대로)
+const BOUNDS := MapLayout.MAP_BOUNDS
+const SLOPE_UV := 0.7   # 경사면 텍스처 펼침 비율
+## 바닥(잔디·흙길·광장) 텍스처 색 조절: 채도를 조금 낮추고 살짝 밝게 (웹 softenTexture)
+const GROUND_SATURATION := 0.75
+const GROUND_BRIGHTNESS := 1.05
+const TEXTURE_DIR := "res://assets/web/textures/"
+## 바닥 무늬를 월드 좌표에 고정 (tile = 그림 한 장이 덮는 칸 수)
+const PATH_TILE := 3.2
+const PLAZA_TILE := 5.0
+const GRASS_TILE := 7.0
+const ROAD_BIAS := 0.03   # three polygonOffset(-2, -4) 대신: 길·광장을 지형 위에 그림
 
 var hooks := {}
 var camera: Camera3D
@@ -29,7 +43,9 @@ var view_distance := 15.5
 var orbit := 0.0
 var follow_cat_id = null
 var location_key := ""
-var npc_positions := [-24, -12, 0, 12, 24]
+var npc_positions: Array = []
+var npc_slots: Array = []
+var npc_row_z := -14.0
 var npcs_built := false
 var pen_level := 1
 var litter_tray: Node3D
@@ -40,6 +56,14 @@ var pen_sign: LabelSprite
 var pen_sign_key = null
 var ground_size := Vector2(170, 130)
 var elapsed := 0.0
+var layout: Dictionary
+var terrain: Terrain
+var prop_objects: Array = []
+var prop_colliders: Array = []
+var pen_house := {}
+var pen_house_ry := {}
+var road_mats := {}
+var _hgrid := PackedFloat32Array()   # 바닥 격자(0.5칸) 꼭짓점 높이: 341×261
 var _down = null
 var _last_x := 0.0
 
@@ -57,13 +81,20 @@ func _ready() -> void:
 	camera.far = 200
 	add_child(camera)
 	camera.current = true
+	layout = MapLayout.current()
+	terrain = Terrain.make(layout.get("terrain"))
 	_build_ground()
 	_build_decor()
 	_build_buildings()
 	_build_pens()
-	player = make_avatar(0xf1e3c8, 0xffffff, 0x3a4a63, 0x4a5f8a, 0xf3c9a6)
-	player.position = Vector3(-1, 0, 13)
+	# 집사: Blender 캐릭터(main_human_garden.glb)가 있으면 그걸로, 없으면 코드 아바타
+	player = HumanModel.build_main()
+	if player == null:
+		player = make_avatar(0xf1e3c8, 0xffffff, 0x3a4a63, 0x4a5f8a, 0xf3c9a6)
+	var start: Dictionary = layout["places"]["player"]
+	player.position = Vector3(start["x"], T(start["x"], start["z"]), start["z"])
 	add_child(player)
+	_load_props(layout["props"])
 	snap_camera()
 
 
@@ -72,11 +103,30 @@ func _hook(name: String, args := []) -> void:
 		hooks[name].callv(args)
 
 
+## 지형 높이
+func T(x: float, z: float) -> float:
+	return terrain.height(x, z)
+
+
 static func _box(w: float, h: float, d: float, color, x := 0.0, y := 0.0, z := 0.0, parent: Node3D = null) -> MeshInstance3D:
 	var m := ToonMat.mesh_node(ThreeGeo.box(w, h, d), ToonMat.toon(color), Vector3(x, y + h / 2.0, z))
 	if parent:
 		parent.add_child(m)
 	return m
+
+
+## 웹 label(): 말풍선 스프라이트
+static func _label(text: String, scale: float) -> LabelSprite:
+	return LabelSprite.make(text, "#fffaf0", "#6b4f3a", scale)
+
+
+## 웹 노란 장소 링
+func _ring(x: float, z: float, inner: float, outer: float, seg: int, color, opacity: float) -> MeshInstance3D:
+	var ring := ToonMat.mesh_node(ThreeGeo.ring(inner, outer, seg), ToonMat.basic(color, {"transparent": true, "opacity": opacity, "double_sided": true}),
+		Vector3(x, T(x, z) + 0.07, z), Vector3.ONE, Vector3(-PI / 2, 0, 0))
+	add_child(ring)
+	pulsers.append(ring)
+	return ring
 
 
 # ───── 지형·장식 ─────
@@ -93,28 +143,245 @@ func _grass_texture() -> ImageTexture:
 	return r.texture()
 
 
+## assets/web/textures/ 텍스처 (없으면 null → 단색)
+func _ground_tex(name) -> Texture2D:
+	if not (name is String) or name == "":
+		return null
+	var path: String = TEXTURE_DIR + name
+	if not ResourceLoader.exists(path):
+		push_warning("바닥 텍스처를 불러오지 못했어요: " + name)
+		return null
+	return load(path)
+
+
+func _soft(opts: Dictionary) -> Dictionary:
+	opts["tex_saturation"] = GROUND_SATURATION
+	opts["tex_brightness"] = GROUND_BRIGHTNESS
+	return opts
+
+
 func _build_ground() -> void:
-	var ground := ToonMat.mesh_node(ThreeGeo.plane(170, 130), ToonMat.basic(Color(1, 1, 1), {"map": _grass_texture(), "map_repeat": Vector2(26, 20)}), Vector3.ZERO, Vector3.ONE, Vector3(-PI / 2, 0, 0))
-	add_child(ground)
+	# 지형이 있으면 바닥을 촘촘한 격자(0.5칸)로 만들어 높이를 줌 (계단식 층)
+	var geo := ThreeGeo.new()
+	var nx := 340 if terrain.enabled else 1
+	var nz := 260 if terrain.enabled else 1
+	if terrain.enabled:
+		_hgrid.resize((nx + 1) * (nz + 1))
+	for iy in nz + 1:
+		for ix in nx + 1:
+			var x := -85.0 + ix * 170.0 / nx
+			var z := -65.0 + iy * 130.0 / nz
+			var y := T(x, z)
+			if terrain.enabled:
+				_hgrid[iy * (nx + 1) + ix] = y
+			geo.positions.append(Vector3(x, y, z))
+			geo.normals.append(Vector3.UP)
+			# 비탈·절벽에서 잔디 무늬가 세로로 늘어나지 않게: 높이만큼 v 좌표를 더 펼침
+			geo.uvs.append(Vector2(float(ix) / nx, (65.0 - z + SLOPE_UV * y) / 130.0))
+	for iy in nz:
+		for ix in nx:
+			var a := ix + (nx + 1) * iy
+			var b := ix + (nx + 1) * (iy + 1)
+			var c := (ix + 1) + (nx + 1) * (iy + 1)
+			var d := (ix + 1) + (nx + 1) * iy
+			geo.indices.append_array([a, b, d, b, c, d])
+	var grass := _ground_tex(layout.get("ground", {}).get("grass"))
+	var mat: Material
+	if grass:
+		# 배치 파일에 잔디 텍스처가 있으면 그것으로 (약 7칸마다 반복)
+		mat = ToonMat.basic(Color(1, 1, 1), _soft({"map": grass, "map_repeat": Vector2(170.0 / 7, 130.0 / 7)}))
+	else:
+		mat = ToonMat.basic(Color(1, 1, 1), {"map": _grass_texture(), "map_repeat": Vector2(26, 20)})
+	add_child(ToonMat.mesh_node(geo, mat))
+	_build_paths(layout["paths"])
+	_build_roads(layout.get("roads", []), layout.get("plazas", []))
+
+
+## 지형 바닥 메시(170×130, 0.5칸 격자)가 실제로 그려지는 높이: 격자 칸의 두 삼각형(대각선 왼아래-오른위)을 그대로 보간
+func ground_mesh_y(x: float, z: float) -> float:
+	if not terrain.enabled:
+		return 0.0
+	var S := 0.5
+	var fx := (x + 85) / S
+	var fz := (z + 65) / S
+	var i := floori(fx)
+	var j := floori(fz)
+	var u := fx - i
+	var v := fz - j
+	var H := func(ix: int, iz: int) -> float:
+		if ix >= 0 and iz >= 0 and ix <= 340 and iz <= 260 and not _hgrid.is_empty():
+			return _hgrid[iz * 341 + ix]
+		return T(-85 + ix * S, -65 + iz * S)
+	var a: float = H.call(i, j)
+	var b: float = H.call(i, j + 1)
+	var c: float = H.call(i + 1, j + 1)
+	var d: float = H.call(i + 1, j)
+	return a + (d - a) * u + (b - a) * v if u + v <= 1 else c + (b - c) * (1 - u) + (d - c) * (1 - v)
+
+
+static func _compute_normals(g: ThreeGeo) -> void:
+	g.normals = PackedVector3Array()
+	g.normals.resize(g.positions.size())
+	for i in range(0, g.indices.size(), 3):
+		var a := g.indices[i]
+		var b := g.indices[i + 1]
+		var c := g.indices[i + 2]
+		var n := (g.positions[b] - g.positions[a]).cross(g.positions[c] - g.positions[a])
+		g.normals[a] += n
+		g.normals[b] += n
+		g.normals[c] += n
+
+
+## 곡선 흙길(부드러운 띠)과 둥근 바닥(광장 돌바닥·잔디 섬·모래 마당)
+func _build_roads(roads: Array, plazas: Array) -> void:
+	var mk := func(c) -> ShaderMaterial: return ToonMat.toon(c, {"double_sided": true, "view_bias": ROAD_BIAS})
+	road_mats = {"sand": mk.call(0xe8d3a2), "stone": mk.call(0xeee3cf), "stoneRim": mk.call(0xd9c6a3), "grass": mk.call(0xa9cf6c)}
+	var G: Dictionary = layout.get("ground", {})
+	var path_tex := _ground_tex(G.get("path"))
+	if path_tex:   # 흙길 텍스처: 반복 크기는 UV(월드 좌표)에서 정함
+		road_mats["road"] = ToonMat.toon(Color(1, 1, 1), _soft({"double_sided": true, "view_bias": ROAD_BIAS, "map": path_tex}))
+	var M := road_mats
+	var road_mat: Material = M.get("road", M["sand"])
+	# 텍스처를 쓰는 둥근 바닥은 재질을 따로 만듦
+	var tex_mat := func(base: ShaderMaterial, name) -> ShaderMaterial:
+		var tex := _ground_tex(name)
+		if tex == null:
+			return base
+		return ToonMat.toon(Color(1, 1, 1), _soft({"double_sided": true, "view_bias": ROAD_BIAS, "map": tex}))
+	var disc := func(r: float, mat: Material, x: float, y: float, z: float, tile: float) -> void:
+		var g := ThreeGeo.circle(r, 48).rotate_x(-PI / 2)
+		if tile > 0:
+			for i in g.positions.size():
+				g.uvs[i] = Vector2((g.positions[i].x + x) / tile, -(g.positions[i].z + z) / tile)
+		add_child(ToonMat.mesh_node(g, mat, Vector3(x, y + T(x, z), z)))
+	for q in plazas:
+		var x: float = q["x"]
+		var z: float = q["z"]
+		var r: float = q["r"]
+		match q["kind"]:
+			"grass":
+				disc.call(r, tex_mat.call(M["grass"], G.get("grass")), x, 0.012, z, GRASS_TILE)
+			"lawn":
+				disc.call(r + 0.3, M["stoneRim"], x, 0.04, z, 0.0)
+				disc.call(r, tex_mat.call(M["grass"], G.get("grass")), x, 0.044, z, GRASS_TILE)
+			"stone":   # 테두리는 흙길로 (키아트: 돌바닥이 고리 길로 이어짐)
+				disc.call(r + (1.2 if M.has("road") else 0.45), M.get("road", M["stoneRim"]), x, 0.03, z, PATH_TILE)
+				disc.call(r, tex_mat.call(M["stone"], G.get("plaza")), x, 0.034, z, PLAZA_TILE)
+			"paw":   # 발바닥 돌 타일 (둥근 그림 한 장, 반복 없음)
+				var paw := _ground_tex(G.get("paw"))
+				var m := ToonMat.toon(Color(1, 1, 1), _soft({"double_sided": true, "view_bias": ROAD_BIAS * 1.5, "alpha_test": 0.5, "map": paw}) if paw else {"double_sided": true})
+				disc.call(r, m, x, 0.05, z, 0.0)
+			_:
+				disc.call(r, M["sand"], x, 0.022, z, 0.0)
+	var h_at := func(x: float, z: float) -> float:
+		return maxf(T(x, z), maxf(maxf(ground_mesh_y(x, z), ground_mesh_y(x + 0.18, z)), maxf(maxf(ground_mesh_y(x - 0.18, z), ground_mesh_y(x, z + 0.18)), ground_mesh_y(x, z - 0.18))))
+	for road in roads:
+		var pts := []
+		for p in road["pts"]:
+			pts.append(Vector3(p[0], 0, p[1]))
+		var curve := ThreeGeo.CatmullRom.new(pts)
+		var lens: Array = curve._lengths()
+		var w: float = road["w"]
+		# 길 띠를 가로로도 촘촘히 나누고, 바닥 격자 사이 높이 중 가장 높은 값에 맞춤 → 절벽·비탈에서 잔디가 길을 뚫고 올라오지 않음
+		var n := maxi(8, ceili(lens[lens.size() - 1] / 0.3))
+		var C := maxi(2, ceili(w / 0.35))
+		var g := ThreeGeo.new()
+		for i in n + 1:
+			var p := curve.get_point_at(float(i) / n)
+			var t := curve.get_tangent_at(float(i) / n)
+			var nx := -t.z * w / 2
+			var nz := t.x * w / 2
+			for j in C + 1:
+				var f := 1.0 - 2.0 * j / C
+				var x := p.x + nx * f
+				var z := p.z + nz * f
+				var y: float = h_at.call(x, z)
+				g.positions.append(Vector3(x, y, z))
+				g.uvs.append(Vector2(x / PATH_TILE, (-z + SLOPE_UV * y) / PATH_TILE))   # 비탈에서 흙길 무늬 늘어남 방지
+			if i > 0:
+				for j in C:
+					var a := (i - 1) * (C + 1) + j
+					var b := a + C + 1
+					g.indices.append_array([a, a + 1, b, a + 1, b + 1, b])
+		_compute_normals(g)
+		add_child(ToonMat.mesh_node(g, road_mat, Vector3(0, 0.02, 0)))
+		for e in [road["pts"][0], road["pts"][road["pts"].size() - 1]]:   # 둥근 끝
+			disc.call(w / 2, road_mat, e[0], 0.02, e[1], PATH_TILE)
+
+
+## 흙길: 배치 데이터의 사각형들
+func _build_paths(paths: Array) -> void:
 	var dirt := ToonMat.toon(0xe8d3a2)
-	var path := func(x: float, z: float, w: float, d: float):
-		add_child(ToonMat.mesh_node(ThreeGeo.box(w, 0.04, d), dirt, Vector3(x, 0.02, z)))
-	path.call(0, 13, 64, 3); path.call(-9, 9, 3, 6); path.call(6, 11, 3, 4); path.call(20, 8.5, 3, 9); path.call(0, -2, 3, 30)
-	for x in [-24, -12, 0, 12, 24]:
-		path.call(x, -9, 3, 5)
-	path.call(0, -10.4, 54, 2.4)
+	for i in paths.size():
+		var p: Dictionary = paths[i]
+		add_child(ToonMat.mesh_node(ThreeGeo.box(1, 0.04, 1), dirt, Vector3(p["x"], T(p["x"], p["z"]) + 0.02 + i * 0.0005, p["z"]), Vector3(p["w"], 1, p["d"])))
+
+
+## 배경 에셋 배치. 파일이 없거나 실패한 에셋은 건너뜀(게임은 계속)
+func _load_props(props: Array) -> void:
+	for o in prop_objects:
+		o.queue_free()
+	colliders = colliders.filter(func(c): return not prop_colliders.has(c))
+	prop_objects = []
+	prop_colliders = []
+	for i in props.size():
+		var item: Dictionary = props[i]
+		var obj := Props.make(item)
+		if obj == null:
+			continue
+		obj.position.y = _prop_y(item)
+		add_child(obj)
+		prop_objects.append(obj)
+		var box = Props.collider(item)
+		if box != null:
+			prop_colliders.append(box)
+			colliders.append(box)
+
+
+## 에셋 높이: 지형 높이 + 마당 잔디 두께. 축대·계단은 경계에 걸치므로 아래층 높이에 세움
+func _prop_y(item: Dictionary) -> float:
+	var x: float = item["x"]
+	var z: float = item["z"]
+	var low: bool = item["asset"] == "stone_retaining_wall" or item["asset"] == "stone_wood_steps"
+	var base := minf(T(x, z - 2.2), T(x, z + 2.2)) if low else T(x, z)
+	return base + _garden_y(x, z)
+
+
+## 둥근 마당 위(잔디 바닥 두께)에 놓인 에셋은 그 위에 올림
+func _garden_y(x: float, z: float) -> float:
+	for pen in pens.values():
+		if pen.get("garden", false) and absf(x - pen["cx"]) < pen["w"] / 2 and absf(z - pen["cz"]) < pen["d"] / 2:
+			return LAWN
+	return 0.0
 
 
 func _build_decor() -> void:
+	if not layout.get("randomDecor", true):
+		return
 	var rng := Rng.new("decor")
-	var keep_out := [[-16, -3, 7.5, 7], [0, 12, 12, 12], [14, 27, -2, 8], [-30, 30, -19, -8]]
+	# 장소 주변·흙길에는 나무를 심지 않음 (장소 위치가 바뀌어도 따라감)
+	var P: Dictionary = layout["places"]
+	var around := func(p: Dictionary, hw: float, hd: float) -> Array: return [p["x"] - hw, p["x"] + hw, p["z"] - hd, p["z"] + hd]
+	var keep_out := [
+		around.call(P["home"], MapLayout.PEN_MAX["w"] / 2 + 1, MapLayout.PEN_MAX["d"] / 2 + 3), around.call(P["breed"], 5, 6), around.call(P["shop"], 6, 6), around.call(P["dex"], 6, 6),
+		[P["neighbors"]["x"] - 30, P["neighbors"]["x"] + 30, P["neighbors"]["z"] - 5, P["neighbors"]["z"] + 6],
+	]
+	for p in layout["paths"]:
+		keep_out.append(around.call(p, p["w"] / 2, p["d"] / 2))
+	for q in layout.get("plazas", []):
+		keep_out.append(around.call(q, q["r"], q["r"]))
+	for r in layout.get("roads", []):
+		for i in range(1, r["pts"].size()):
+			var a: Array = r["pts"][i - 1]
+			var b: Array = r["pts"][i]
+			keep_out.append([minf(a[0], b[0]) - r["w"], maxf(a[0], b[0]) + r["w"], minf(a[1], b[1]) - r["w"], maxf(a[1], b[1]) + r["w"]])
 	var free := func(x: float, z: float) -> bool:
 		if not (absf(x) > 27 or z < -20):
 			return false
 		for k in keep_out:
 			if x > k[0] - 2 and x < k[1] + 2 and z > k[2] - 2 and z < k[3] + 2:
 				return false
-		return absf(z - 13) > 2.5 and absf(x) > 3
+		return absf(x) > 3
 	var green := [0x5faa5a, 0x74bd68, 0x6cb865]
 	var trunk_geo := ThreeGeo.cylinder(0.3, 0.42, 2.2, 8)
 	var orange := ThreeGeo.sphere(0.2, 8, 6)
@@ -123,7 +390,7 @@ func _build_decor() -> void:
 		var z := rng.range_f(-30, 25)
 		if not free.call(x, z) or absf(x) < 3:
 			continue
-		var g := ToonMat.group(Vector3(x, 0, z))
+		var g := ToonMat.group(Vector3(x, T(x, z), z))
 		g.add_child(ToonMat.mesh_node(trunk_geo, ToonMat.toon(0xb07c4f), Vector3(0, 1.1, 0)))
 		var c = rng.pick(green)
 		var s := rng.range_f(0.9, 1.35)
@@ -149,7 +416,12 @@ func _build_decor() -> void:
 
 # ───── 건물 ─────
 func house(cx: float, cz: float, w: float, d: float, wall, roof_c, title: String, zone_id: String) -> Node3D:
-	var g := ToonMat.group(Vector3(cx, 0, cz))
+	var g := ToonMat.group(Vector3(cx, T(cx, cz), cz))
+	# 배치 파일에서 고른 에셋이 있으면 그 모양으로 (메뉴·도착 판정은 그 앞에)
+	var look: Dictionary = layout["places"].get(zone_id, {})
+	if look.get("model") and Props.ready(look["model"]):
+		var item := {"asset": look["model"], "x": cx, "z": cz, "ry": look.get("ry", 0.0), "s": look.get("s", 1.0)}
+		return _custom_house(g, item, title, zone_id)
 	_box(w, 3.4, d, wall, 0, 0, 0, g)
 	var roof := ToonMat.mesh_node(ThreeGeo.cone(maxf(w, d) * 0.78, 2.4, 4), ToonMat.toon(roof_c), Vector3(0, 4.6, 0),
 		Vector3(w / maxf(w, d), 1, d / maxf(w, d)), Vector3(0, PI / 4, 0))
@@ -158,7 +430,7 @@ func house(cx: float, cz: float, w: float, d: float, wall, roof_c, title: String
 	_box(1.1, 1.0, 0.12, 0xbfe4f5, -w / 2 + 1.3, 1.5, d / 2 + 0.05, g)
 	_box(1.1, 1.0, 0.12, 0xbfe4f5, w / 2 - 1.3, 1.5, d / 2 + 0.05, g)
 	g.add_child(ToonMat.mesh_node(ThreeGeo.box(w * 0.7, 0.14, 1.5), ToonMat.toon(0xf4a7a0), Vector3(0, 2.7, d / 2 + 0.6), Vector3.ONE, Vector3(0.28, 0, 0)))
-	var lb := LabelSprite.make(title, "#fffaf0", "#6b4f3a", 1.1)
+	var lb := _label(title, 1.1)
 	lb.position = Vector3(0, 7.4, 0)
 	g.add_child(lb)
 	add_child(g)
@@ -166,36 +438,69 @@ func house(cx: float, cz: float, w: float, d: float, wall, roof_c, title: String
 	var zx := cx
 	var zz := cz + d / 2 + 1.6
 	zones.append({"id": zone_id, "x": zx, "z": zz, "r": 1.9})
-	var ring := ToonMat.mesh_node(ThreeGeo.ring(1.1, 1.45, 28), ToonMat.basic(0xffe27a, {"transparent": true, "opacity": 0.85, "double_sided": true}), Vector3(zx, 0.07, zz), Vector3.ONE, Vector3(-PI / 2, 0, 0))
-	add_child(ring)
-	pulsers.append(ring)
+	_ring(zx, zz, 1.1, 1.45, 28, 0xffe27a, 0.85)
+	g.set_meta("zoneId", zone_id)
+	clickables.append(g)
+	return g
+
+
+func _custom_house(g: Node3D, item: Dictionary, title: String, zone_id: String) -> Node3D:
+	var model := Props.make({"asset": item["asset"], "x": 0.0, "z": 0.0, "ry": item["ry"], "s": item["s"]})
+	g.add_child(model)
+	colliders.append(Props.collider(item, true))
+	var e := Props.entry(item["asset"])
+	var S: float = item["s"] * Props.asset_scale(item["asset"])
+	var front: float = maxf(0.5, e["bbox"]["max"][2] * S)
+	var height: float = e["bbox"]["max"][1] * S
+	var ry: float = item["ry"]
+	var zx: float = item["x"] + sin(ry) * (front + 1.6)
+	var zz: float = item["z"] + cos(ry) * (front + 1.6)
+	var lb := _label(title, 1.1)
+	lb.position = Vector3(0, height + 1.6, 0)
+	g.add_child(lb)
+	add_child(g)
+	zones.append({"id": zone_id, "x": zx, "z": zz, "r": 1.9})
+	_ring(zx, zz, 1.1, 1.45, 28, 0xffe27a, 0.85)
 	g.set_meta("zoneId", zone_id)
 	clickables.append(g)
 	return g
 
 
 func _build_buildings() -> void:
-	house(-23, 4, 5.8, 4, 0xf1ead5, 0x8daf9c, "📖 유전 도서관", "dex")
-	house(20, 3, 6.5, 4.6, 0xfbeed1, 0xe58a6a, "🛍️ 동물샵", "shop")
-	house(6, 8, 5.4, 4, 0xffe0e6, 0xf08a9b, "💞 교배집", "breed")
+	var P: Dictionary = layout["places"]
+	house(P["dex"]["x"], P["dex"]["z"], 5.8, 4, 0xf1ead5, 0x8daf9c, "📖 유전 도서관", "dex")
+	house(P["shop"]["x"], P["shop"]["z"], 6.5, 4.6, 0xfbeed1, 0xe58a6a, "🛍️ 동물샵", "shop")
+	house(P["breed"]["x"], P["breed"]["z"], 5.4, 4, 0xffe0e6, 0xf08a9b, "💞 교배집", "breed")
 
 
 # ───── 우리(울타리) ─────
 func build_pen(id: String, cx: float, cz: float, w: float, d: float, title: String, color = 0xf2e2b6) -> void:
-	var g := ToonMat.group()
+	var key := "home" if id == "mine" else "neighbors"
+	var look: Dictionary = layout["places"][key]
+	if MapLayout.is_garden(look):
+		_build_garden_pen(id, cx, cz, title, key)
+		return
+	var by := T(cx, cz)
+	var g := ToonMat.group(Vector3(0, by, 0))
 	add_child(g)
+	var fence_id = look.get("fence") if look.get("fence") and Props.ready(look.get("fence")) else null
 	var obstacles := []
 	g.add_child(ToonMat.mesh_node(ThreeGeo.plane(w, d), ToonMat.basic(color), Vector3(cx, 0.03, cz), Vector3.ONE, Vector3(-PI / 2, 0, 0)))
 	var wood := ToonMat.toon(0xc99a66)
 	var gate := 1.8
 	var post_geo := ThreeGeo.box(0.22, 1.1, 0.22)
 	var rail := func(x: float, z: float, lw: float, ld: float):
-		for y in [0.45, 0.85]:
-			g.add_child(ToonMat.mesh_node(ThreeGeo.box(lw, 0.12, ld), wood, Vector3(x, y, z)))
+		if fence_id != null:
+			_fence_run(g, fence_id, x, z, lw, ld)
+		else:
+			for y in [0.45, 0.85]:
+				g.add_child(ToonMat.mesh_node(ThreeGeo.box(lw, 0.12, ld), wood, Vector3(x, y, z)))
 		var o := [x - lw / 2 - 0.05, x + lw / 2 + 0.05, z - ld / 2 - 0.05, z + ld / 2 + 0.05]
 		colliders.append(o)
 		obstacles.append(o)
-	var post := func(x: float, z: float): g.add_child(ToonMat.mesh_node(post_geo, wood, Vector3(x, 0.55, z)))
+	var post := func(x: float, z: float):
+		if fence_id == null:
+			g.add_child(ToonMat.mesh_node(post_geo, wood, Vector3(x, 0.55, z)))
 	var x0 := cx - w / 2
 	var x1 := cx + w / 2
 	var z0 := cz - d / 2
@@ -218,38 +523,323 @@ func build_pen(id: String, cx: float, cz: float, w: float, d: float, title: Stri
 		post.call(x0, z)
 		post.call(x1, z)
 		z += 1.5
-	var lb := LabelSprite.make(title, "#fffaf0", "#6b4f3a", 0.95)
+	var lb := _label(title, 0.95)
 	lb.position = Vector3(cx, 3.1, z0 + 0.3)
 	g.add_child(lb)
-	pens[id] = {"id": id, "cx": cx, "cz": cz, "w": w, "d": d, "group": g, "obstacles": obstacles,
+	pens[id] = {"id": id, "cx": cx, "cz": cz, "w": w, "d": d, "group": g, "obstacles": obstacles, "baseY": by,
 		"minX": x0 + 1, "maxX": x1 - 1, "minZ": z0 + 1, "maxZ": z1 - 1, "gate": Vector2(cx, z1)}
 	_build_shelters(pens[id])
 
 
+## 우리집 '둥근 마당' 스타일: 바닥·울타리·집만. 크기는 고정이라 우리 레벨이 올라도 모양은 그대로(정원·확장 구매 기능은 그대로)
+func _build_garden_pen(id: String, cx: float, cz: float, title: String, key: String) -> void:
+	var by := T(cx, cz)   # 이 마당이 놓인 층 높이
+	var look: Dictionary = layout["places"][key]
+	var w: float = look.get("gw", MapLayout.GARDEN["w"] if key == "home" else 12.5)
+	var d: float = look.get("gd", MapLayout.GARDEN["d"] if key == "home" else 12.0)
+	var hsc: float = look.get("hs", 1.0)   # 집 크기 배율
+	var g := ToonMat.group(Vector3(0, by, 0))
+	add_child(g)
+	var obstacles := []
+	var x0 := cx - w / 2
+	var x1 := cx + w / 2
+	var z0 := cz - d / 2
+	var z1 := cz + d / 2
+	var r := minf(3.2, minf(w / 4, d / 4))
+	# 울타리: 둥근 테두리를 따라 (앞 가운데 문은 열어 둠)
+	var inset := 0.45
+	var fw := w / 2 - inset
+	var fd := d / 2 - inset
+	var fr := maxf(0.5, r - inset)
+	var gate := 3.0
+	var path: Array = [Vector2(gate / 2, fd), Vector2(fw - fr, fd)]
+	# 앞 → 오른쪽 → 뒤 → 왼쪽 → 앞 순서로, 모서리는 6조각 호
+	for i in range(1, 7):
+		var a := PI / 2 - i / 6.0 * PI / 2
+		path.append(Vector2(fw - fr + cos(a) * fr, fd - fr + sin(a) * fr))
+	path.append(Vector2(fw, -fd + fr))
+	for i in range(1, 7):
+		var a := -i / 6.0 * PI / 2
+		path.append(Vector2(fw - fr + cos(a) * fr, -fd + fr + sin(a) * fr))
+	path.append(Vector2(-fw + fr, -fd))
+	for i in range(1, 7):
+		var a := -PI / 2 - i / 6.0 * PI / 2
+		path.append(Vector2(-fw + fr + cos(a) * fr, -fd + fr + sin(a) * fr))
+	path.append(Vector2(-fw, fd - fr))
+	for i in range(1, 7):
+		var a := PI - i / 6.0 * PI / 2
+		path.append(Vector2(-fw + fr + cos(a) * fr, fd - fr + sin(a) * fr))
+	path.append(Vector2(-gate / 2, fd))
+	var seg := []
+	var total := 0.0
+	for i in range(1, path.size()):
+		seg.append(path[i].distance_to(path[i - 1]))
+		total += seg[i - 1]
+	var at := func(t: float) -> Vector2:
+		var k := 0
+		while k < seg.size() - 1 and t > seg[k]:
+			t -= seg[k]
+			k += 1
+		var f := minf(1.0, t / seg[k])
+		return path[k] + (path[k + 1] - path[k]) * f
+	var fence_id: String = look.get("fence", MapLayout.GARDEN["fence"])
+	var fe := Props.entry(fence_id)
+	var has_fence := not fe.is_empty() and Props.ready(fence_id)
+	var L: float = maxf(0.5, (fe["bbox"]["max"][0] - fe["bbox"]["min"][0]) * Props.asset_scale(fence_id)) if has_fence else 1.5
+	var n := maxi(4, roundi(total / L))
+	var wood := ToonMat.toon(0xf3e3c4)
+	for i in n:
+		var a: Vector2 = at.call(total * i / n)
+		var b: Vector2 = at.call(total * (i + 1) / n)
+		var len := a.distance_to(b)
+		var mx := cx + (a.x + b.x) / 2
+		var mz := cz + (a.y + b.y) / 2
+		var ry := -atan2(b.y - a.y, b.x - a.x)
+		var piece := Props.make({"asset": fence_id, "x": mx, "z": mz, "ry": ry}) if has_fence else null
+		if piece:
+			piece.position.y = LAWN
+			piece.scale.x *= len / L
+			g.add_child(piece)
+		else:
+			for y in [0.65, 1.05]:
+				g.add_child(ToonMat.mesh_node(ThreeGeo.box(len, 0.12, 0.12), wood, Vector3(mx, y, mz), Vector3.ONE, Vector3(0, ry, 0)))
+		var o := [minf(cx + a.x, cx + b.x) - 0.15, maxf(cx + a.x, cx + b.x) + 0.15, minf(cz + a.y, cz + b.y) - 0.15, maxf(cz + a.y, cz + b.y) + 0.15]
+		colliders.append(o)
+		obstacles.append(o)
+	# 뒤쪽 가운데 열린 집 (정면 = 문 쪽). 집 회전은 키아트처럼 광장 쪽으로 살짝
+	var house_id: String = pen_house.get(id, look.get("house", MapLayout.GARDEN["house"]))
+	var he := Props.entry(house_id)
+	var hry: float = look.get("hry", 0.0) if id == "mine" else pen_house_ry.get(id, 0.0)
+	var HS := Props.asset_scale(house_id) * hsc
+	var hw2 := 5.0
+	var hd2 := 5.0
+	var hcx := 0.0
+	var hcz := 0.0
+	if not he.is_empty():
+		var c := cos(hry)
+		var sn := sin(hry)
+		var a0 := INF
+		var a1 := -INF
+		var b0 := INF
+		var b1 := -INF
+		for bx in [he["bbox"]["min"][0], he["bbox"]["max"][0]]:
+			for bz in [he["bbox"]["min"][2], he["bbox"]["max"][2]]:
+				var rx: float = (bx * c + bz * sn) * HS
+				var rz: float = (-bx * sn + bz * c) * HS
+				a0 = minf(a0, rx)
+				a1 = maxf(a1, rx)
+				b0 = minf(b0, rz)
+				b1 = maxf(b1, rz)
+		hw2 = a1 - a0
+		hd2 = b1 - b0
+		hcx = (a0 + a1) / 2
+		hcz = (b0 + b1) / 2
+	var hz := z0 + 0.9 + hd2 / 2 - hcz
+	var house_obj := Props.make({"asset": house_id, "x": cx - hcx, "z": hz, "s": hsc, "ry": hry}) if not he.is_empty() else null
+	if house_obj:
+		house_obj.position.y = LAWN
+		g.add_child(house_obj)
+	var house_back := z0 + 0.9
+	var lb := _label(title, 0.95)
+	lb.position = Vector3(cx, 7.6, z0 + 0.8)
+	g.add_child(lb)
+	# 고양이가 서는 높이(집 바닥·계단)와 집 벽·기둥: 집 메시에 광선을 쏘아 한 번만 재 둠
+	var tri = _house_triangles(house_obj)
+	var surface := _sample_surface(tri, cx, cz, w, d, by)
+	var cat_obstacles := _sample_walls(tri, by)
+	var pen := {"id": id, "cx": cx, "cz": cz, "w": w, "d": d, "group": g, "obstacles": obstacles, "garden": true, "surface": surface,
+		"catObstacles": cat_obstacles, "baseY": by, "minX": x0 + 1.4, "maxX": x1 - 1.4, "minZ": house_back + 0.9, "maxZ": z1 - 1.4,
+		"gate": Vector2(cx, z1), "litterPos": Vector2(x1 - 2.6, z1 - 1.9)}
+	pens[id] = pen
+	# 쉼터 두 자리는 집 안
+	var list := []
+	for index in 2:
+		var side := -1 if index == 0 else 1
+		var spot := ToonMat.group(Vector3(cx + side * minf(1.4, hw2 / 4), by, house_back + 0.9 + hd2 * 0.35))
+		add_child(spot)
+		list.append({"id": "%s:shelter:%d" % [id, index], "pos": Vector2(spot.position.x, spot.position.z), "object": spot})
+	pen["shelters"] = list
+
+
+## 집 메시의 삼각형 (월드 좌표)
+func _house_triangles(house_obj: Node3D):
+	if house_obj == null:
+		return null
+	var faces := PackedVector3Array()
+	for mi in house_obj.find_children("*", "MeshInstance3D", true, false):
+		var xf: Transform3D = mi.global_transform
+		for v in mi.mesh.get_faces():
+			faces.append(xf * v)
+	if faces.is_empty():
+		return null
+	var tm := TriangleMesh.new()
+	tm.create_from_faces(faces)
+	var box := AABB(faces[0], Vector3.ZERO)
+	for v in faces:
+		box = box.expand(v)
+	return {"mesh": tm, "box": box}
+
+
+## 마당 위 높이표(0.25 간격): 기본은 잔디 높이, 집 범위 안은 집 바닥 높이
+func _sample_surface(tri, cx: float, cz: float, w: float, d: float, by: float) -> Dictionary:
+	var step := 0.25
+	var nx := ceili(w / step) + 1
+	var nz := ceili(d / step) + 1
+	var x0 := cx - w / 2
+	var z0 := cz - d / 2
+	var data := PackedFloat32Array()
+	data.resize(nx * nz)
+	data.fill(LAWN)
+	if tri != null:
+		var box: AABB = tri["box"]
+		var top := minf(box.end.y, by + LAWN + 1.4)   # 지붕 아래·바닥 위에서 쏨 (바닥·계단만 맞도록)
+		for i in nx:
+			for k in nz:
+				var x := x0 + i * step
+				var z := z0 + k * step
+				if x < box.position.x or x > box.end.x or z < box.position.z or z > box.end.z:
+					continue
+				var hit: Dictionary = tri["mesh"].intersect_segment(Vector3(x, top, z), Vector3(x, by - 0.5, z))
+				if hit.is_empty():
+					continue
+				var hy: float = hit["position"].y - by   # 층 높이를 뺀 마당 기준 높이
+				if hy > LAWN + 0.02 and hy < 1.2:
+					data[i * nz + k] = hy
+	return {"x0": x0, "z0": z0, "step": step, "nx": nx, "nz": nz, "data": data}
+
+
+## 집 벽·기둥 찾기: 고양이 몸 높이에서 집을 가로·세로로 가로지르는 광선을 쏘아 맞은 곳을 작은 막힘 상자로
+func _sample_walls(tri, by: float) -> Array:
+	if tri == null:
+		return []
+	var box: AABB = tri["box"]
+	var tm: TriangleMesh = tri["mesh"]
+	var out := []
+	var step := 0.25
+	var half := 0.14
+	var all_hits := func(a: Vector3, b: Vector3) -> Array:
+		var hits := []
+		var dir := (b - a).normalized()
+		var p := a
+		for guard in 32:
+			var hit: Dictionary = tm.intersect_segment(p, b)
+			if hit.is_empty():
+				break
+			hits.append(hit["position"])
+			p = hit["position"] + dir * 0.01
+		return hits
+	for y in [by + 0.85, by + 1.25]:
+		var z := box.position.z
+		while z <= box.end.z:
+			for h in all_hits.call(Vector3(box.position.x - 1, y, z), Vector3(box.end.x + 1, y, z)):
+				out.append([h.x - half, h.x + half, z - step / 2, z + step / 2])
+			z += step
+		var x := box.position.x
+		while x <= box.end.x:
+			for h in all_hits.call(Vector3(x, y, box.position.z - 1), Vector3(x, y, box.end.z + 1)):
+				out.append([x - step / 2, x + step / 2, h.z - half, h.z + half])
+			x += step
+	return out
+
+
+## 고양이 이동 경로: 벽에 막히면 집 입구로 돌아서 가는 길을 찾음. 갈 수 없으면 false
+func _route_cat(o: Dictionary, pen: Dictionary) -> bool:
+	var obs: Array = pen.get("catObstacles", [])
+	o["route"] = null
+	if obs.is_empty():
+		return true
+	var a := Vector2(o["holder"].position.x, o["holder"].position.z)
+	var b := Vector2(o["tx"], o["tz"])
+	if not Navigation.segment_clear(a, a, obs, 0.3):
+		return true          # 이미 벽에 걸쳐 있으면 빠져나오도록 그대로
+	if not Navigation.segment_clear(b, b, obs, 0.42):
+		return false         # 목적지가 벽 속
+	if Navigation.segment_clear(a, b, obs, 0.42):
+		return true
+	var r := Navigation.find_path(a, b, obs, {"minX": pen["minX"], "maxX": pen["maxX"], "minZ": pen["minZ"], "maxZ": pen["maxZ"]}, 0.5)
+	if r.is_empty():
+		return false
+	o["route"] = r
+	return true
+
+
+## 고양이가 선 자리의 바닥 높이 (둥근 마당이 아니면 0)
+func _surface_y(pen: Dictionary, x: float, z: float) -> float:
+	var s = pen.get("surface")
+	if s == null:
+		return 0.0
+	var i := roundi((x - s["x0"]) / s["step"])
+	var k := roundi((z - s["z0"]) / s["step"])
+	if i < 0 or k < 0 or i >= s["nx"] or k >= s["nz"]:
+		return 0.0
+	return s["data"][i * s["nz"] + k]
+
+
+## 울타리 에셋을 한 변(길이 lw 또는 ld)에 이어 붙임. 길이에 맞게 조각 수를 정하고 살짝 늘이거나 줄임
+func _fence_run(g: Node3D, asset: String, x: float, z: float, lw: float, ld: float) -> void:
+	var e := Props.entry(asset)
+	var along := lw >= ld
+	var len := maxf(lw, ld)
+	var L := maxf(0.2, (e["bbox"]["max"][0] - e["bbox"]["min"][0]) * Props.asset_scale(asset))
+	var n := maxi(1, roundi(len / L))
+	var piece := len / n
+	for i in n:
+		var t := -len / 2 + piece * (i + 0.5)
+		var obj := Props.make({"asset": asset, "x": x + t if along else x, "z": z if along else z + t, "ry": 0.0 if along else PI / 2})
+		obj.scale.x *= piece / L
+		g.add_child(obj)
+
+
 func _build_shelters(pen: Dictionary) -> void:
+	var look: Dictionary = layout["places"]["home" if pen["id"] == "mine" else "neighbors"]
 	var list := []
 	for index in 2:
 		var side := -1 if index == 0 else 1
 		var x: float = pen["minX"] + .65 if side < 0 else pen["maxX"] - .65
 		var z: float = pen["minZ"] + .55
-		var hut := ToonMat.group(Vector3(x, 0, z))
-		_box(2.1, .12, 1.75, 0xd6ad83, 0, .04, 0, hut)
-		hut.add_child(ToonMat.mesh_node(ThreeGeo.cylinder(.72, .78, .12, 24), ToonMat.toon(0xf4c6cd), Vector3(0, .22, 0), Vector3(1, 1, .8)))
-		for dx in [-.91, .91]:
-			for dz in [-.7, .7]:
-				_box(.12, 1.6, .12, 0xc99a66, dx, .12, dz, hut)
-		hut.add_child(ToonMat.mesh_node(ThreeGeo.cone(1.55, .65, 4), ToonMat.toon(0xa9cbb9), Vector3(0, 1.92, 0), Vector3(1, 1, .85), Vector3(0, PI / 4, 0)))
-		var sign := LabelSprite.make("🌿 조용한 쉼터", "#fffaf0", "#6b4f3a", .48)
-		sign.position = Vector3(0, 2.65, 0)
-		hut.add_child(sign)
+		var hut := ToonMat.group(Vector3(x, pen.get("baseY", 0.0), z))
+		var model := Props.make({"asset": look["shelter"]}) if look.get("shelter") else null
+		if model:
+			# 쉼터 자리(약 2.3×1.9)에 들어가도록 너무 크면 줄임
+			var sb: Dictionary = Props.entry(look["shelter"])["bbox"]
+			var SS := Props.asset_scale(look["shelter"])
+			var k := minf(1, minf(2.3 / ((sb["max"][0] - sb["min"][0]) * SS), 1.9 / ((sb["max"][2] - sb["min"][2]) * SS)))
+			model.position = Vector3.ZERO
+			model.scale *= k
+			hut.add_child(model)
+			var sign := _label("🌿 조용한 쉼터", .48)
+			sign.position = Vector3(0, sb["max"][1] * SS * k + .6, 0)
+			hut.add_child(sign)
+		else:
+			_box(2.1, .12, 1.75, 0xd6ad83, 0, .04, 0, hut)
+			hut.add_child(ToonMat.mesh_node(ThreeGeo.cylinder(.72, .78, .12, 24), ToonMat.toon(0xf4c6cd), Vector3(0, .22, 0), Vector3(1, 1, .8)))
+			for dx in [-.91, .91]:
+				for dz in [-.7, .7]:
+					_box(.12, 1.6, .12, 0xc99a66, dx, .12, dz, hut)
+			hut.add_child(ToonMat.mesh_node(ThreeGeo.cone(1.55, .65, 4), ToonMat.toon(0xa9cbb9), Vector3(0, 1.92, 0), Vector3(1, 1, .85), Vector3(0, PI / 4, 0)))
+			var sign := _label("🌿 조용한 쉼터", .48)
+			sign.position = Vector3(0, 2.65, 0)
+			hut.add_child(sign)
 		add_child(hut)
 		list.append({"id": "%s:shelter:%d" % [pen["id"], index], "pos": Vector2(x, z), "object": hut})
 	pen["shelters"] = list
 
 
 func _build_pens() -> void:
-	build_pen("mine", -9, 2, 12, 9, "🏠 우리 집", 0xf5e6b8)
+	var home: Dictionary = layout["places"]["home"]
+	build_pen("mine", home["x"], home["z"], 12, 9, "🏠 우리 집", 0xf5e6b8)
 	_build_litter_tray()
+	var row: Dictionary = layout["places"]["neighbors"]
+	var step: float = row.get("gw", 12.5) + row.get("gap", 1.6) if MapLayout.is_garden(row) else 12.0
+	# 이웃 자리: slots가 있으면 집마다 따로, 없으면 row 기준 한 줄
+	if not row.get("slots", []).is_empty():
+		npc_slots = row["slots"]
+	else:
+		npc_slots = []
+		for k in [-2, -1, 0, 1, 2]:
+			npc_slots.append({"x": row["x"] + k * step, "z": row["z"]})
+	npc_positions = npc_slots.map(func(q): return q["x"])
+	npc_row_z = row["z"]
 	pen_level = 1
 
 
@@ -267,7 +857,8 @@ func sync_pen(level: int, capacity: int, count: int) -> void:
 		litter_key = null
 		pen_sign = null
 		pen_sign_key = null
-		build_pen("mine", -9, 2, 12 + (level - 1) * .8, 9 + (level - 1) * .3, "🏠 우리 집 Lv.%d" % level, 0xe0e8b9 if level >= 5 else 0xf5e6b8)
+		var home: Dictionary = layout["places"]["home"]
+		build_pen("mine", home["x"], home["z"], 12 + (level - 1) * .8, 9 + (level - 1) * .3, "🏠 우리 집 Lv.%d" % level, 0xe0e8b9 if level >= 5 else 0xf5e6b8)
 		_build_litter_tray()
 		pen_level = level
 		for o in cat_objs.values():
@@ -285,7 +876,7 @@ func sync_pen(level: int, capacity: int, count: int) -> void:
 				for i in 16:
 					var q := p + Vector2(cos(i * PI / 8), sin(i * PI / 8)) * r
 					if Navigation.segment_clear(q, q, colliders):
-						player.position = Vector3(q.x, 0, q.y)
+						player.position = Vector3(q.x, T(q.x, q.y), q.y)
 						moved = true
 						break
 				r += .5
@@ -305,7 +896,8 @@ func sync_pen(level: int, capacity: int, count: int) -> void:
 
 func _build_litter_tray() -> void:
 	var pen: Dictionary = pens["mine"]
-	var tray := ToonMat.group(Vector3(pen["minX"] + .6, 0, pen["maxZ"] - .4))
+	var lp: Vector2 = pen.get("litterPos", Vector2(pen["minX"] + .6, pen["maxZ"] - .4))
+	var tray := ToonMat.group(Vector3(lp.x, pen.get("baseY", 0.0), lp.y))
 	_box(2.1, .18, 1.4, 0x9cbda6, 0, .06, 0, tray)
 	_box(1.85, .04, 1.15, 0xe6cfa3, 0, .25, 0, tray)
 	for x in [-1, 1]:
@@ -357,20 +949,51 @@ func setup_npcs(npcs: Array) -> void:
 	npcs_built = true
 	var hairs := [0x7a4a2b, 0x2d2d3a, 0xd9803a, 0xb8a1e0, 0x5aa07a]
 	var shirts := [0xf6a98d, 0x8cc7ee, 0xf3d36a, 0xe58fb5, 0xa6d9a0]
+	# 이번 판 이웃 NPC: 7명 중에서 이웃 수만큼 무작위로, 겹치지 않게
+	HumanModel.choose_npcs(npc_slots.size() if not npc_slots.is_empty() else 5)
+	# 예전 이웃 앞치마 색: 집사(1번)와 겹치지 않게 2~8번 중에서 서로 다르게 무작위로
+	var aprons := [2, 3, 4, 5, 6, 7, 8]
+	aprons.shuffle()
+	var row: Dictionary = layout["places"]["neighbors"]
+	var garden_row := MapLayout.is_garden(row)
 	for i in npcs.size():
 		var n: Dictionary = npcs[i]
-		var cx: float = npc_positions[i]
-		build_pen("npc:" + n["id"], cx, -14, 9, 7, "%s %s의 우리" % [n["icon"], n["name"]], 0xf0e0c0)
-		var av := make_avatar(hairs[i % 5], shirts[i % 5], shirts[i % 5], 0x6b5a4a, 0xf3c9a6)
-		av.position = Vector3(cx + 5.6, 0, -10.3)
+		var slot: Dictionary = npc_slots[i] if i < npc_slots.size() else {"x": npc_positions[i], "z": npc_row_z}
+		var cx: float = slot["x"]
+		var rz: float = slot["z"]
+		var pid: String = "npc:" + n["id"]
+		if slot.get("house"):
+			pen_house[pid] = slot["house"]
+		if slot.get("ry"):
+			pen_house_ry[pid] = slot["ry"]
+		build_pen(pid, cx, rz, 9, 7, "%s %s의 우리" % [n["icon"], n["name"]], 0xf0e0c0)
+		var av: Node3D = HumanModel.build_npc(i)
+		if av == null:
+			av = HumanModel.build_legacy_npc(aprons[i % aprons.size()])
+		if av == null:
+			av = make_avatar(hairs[i % 5], shirts[i % 5], shirts[i % 5], 0x6b5a4a, 0xf3c9a6)
+		# 둥근 마당이면 이웃은 마당 문 옆(앞쪽)에 서 있음
+		var front: float = rz + row.get("gd", 12.0) / 2
+		var ax: float = cx + 2.8 if garden_row else cx + 5.6
+		var az: float = front + 1.3 if garden_row else rz + 3.7
+		av.position = Vector3(ax, T(ax, az), az)
 		av.rotation.y = 0.3
 		av.set_meta("npcId", n["id"])
 		add_child(av)
 		npc_avatars.append(av)
-		zones.append({"id": "npc:" + n["id"], "x": cx + 4.4, "z": -9.4, "r": 2.6})
-		var ring := ToonMat.mesh_node(ThreeGeo.ring(0.9, 1.2, 24), ToonMat.basic(0xffffff, {"transparent": true, "opacity": 0.8, "double_sided": true}), Vector3(cx + 5.6, 0.07, -10.3), Vector3.ONE, Vector3(-PI / 2, 0, 0))
-		add_child(ring)
-		pulsers.append(ring)
+		zones.append({"id": pid, "x": ax - 0.6 if garden_row else cx + 4.4, "z": az + 0.4 if garden_row else rz + 4.6, "r": 2.6})
+		_ring(ax, az, 0.9, 1.2, 24, 0xffffff, 0.8)
+
+
+## 이웃 인사: 이웃 고양이 목록을 열 때 집사 쪽을 보고 손 흔들기 (새 NPC 모델만)
+func greet_npc(id) -> void:
+	for av in npc_avatars:
+		if av.get_meta("npcId") == id:
+			if av.has_meta("human"):
+				av.get_meta("human").greet(player.position)
+			if player.has_meta("human"):
+				player.get_meta("human").wave()   # 집사도 같이 손 흔들기
+			return
 
 
 # ───── 아바타 ─────
@@ -491,35 +1114,63 @@ func pick(screen: Vector2) -> void:
 		o = o.get_parent()
 		if o == self:
 			break
-	if absf(dir.y) > 1e-6:
-		var t2 := -origin.y / dir.y
-		if t2 > 0:
-			var gp := origin + dir * t2
-			if absf(gp.x) <= ground_size.x / 2 and absf(gp.z) <= ground_size.y / 2:
-				stop_watching()
-				cancel_journey()
-				set_route(Vector2(gp.x, gp.z))
+	var gp = _ground_hit(origin, dir)
+	if gp != null and absf(gp.x) <= ground_size.x / 2 and absf(gp.z) <= ground_size.y / 2:
+		stop_watching()
+		cancel_journey()
+		set_route(Vector2(gp.x, gp.z))
+
+
+## 광선과 지형 바닥의 교점 (웹: ground 메시 raycast). 0.25 간격으로 나아가다 넘으면 이분법
+func _ground_hit(origin: Vector3, dir: Vector3):
+	if dir.y >= -1e-6:
+		return null
+	var t := 0.0
+	var prev := origin
+	while t < 400:
+		t += 0.25
+		var p := origin + dir * t
+		if p.y <= ground_mesh_y(p.x, p.z):
+			var lo := t - 0.25
+			var hi := t
+			for i in 20:
+				var mid := (lo + hi) / 2
+				var q := origin + dir * mid
+				if q.y <= ground_mesh_y(q.x, q.z):
+					hi = mid
+				else:
+					lo = mid
+			return origin + dir * hi
+		prev = p
+	return null
 
 
 func snap_camera() -> void:
-	cam_pos = Vector3(player.position.x, 0, player.position.z)
+	cam_pos = player.position
 	place_camera()
 
 
 func place_camera() -> void:
 	var o := orbit if follow_cat_id != null else 0.0
-	camera.position = Vector3(cam_pos.x + sin(o) * view_distance * .97, view_distance, cam_pos.z + cos(o) * view_distance * .97)
-	camera.look_at(Vector3(cam_pos.x, 1, cam_pos.z - 0.5))
+	camera.position = Vector3(cam_pos.x + sin(o) * view_distance * .97, view_distance + cam_pos.y, cam_pos.z + cos(o) * view_distance * .97)
+	camera.look_at(Vector3(cam_pos.x, 1 + cam_pos.y, cam_pos.z - 0.5))
 
 
 func teleport(x: float, z: float) -> void:
-	player.position = Vector3(x, 0, z)
+	player.position = Vector3(x, T(x, z), z)
 	cancel_journey()
 	snap_camera()
 
 
 func player_xz() -> Vector2:
 	return Vector2(player.position.x, player.position.z)
+
+
+func zone_pos(id: String):
+	for z in zones:
+		if z["id"] == id:
+			return Vector2(z["x"], z["z"])
+	return null
 
 
 func can_open(tab: String) -> bool:
@@ -567,6 +1218,11 @@ func key_of(c: Dictionary) -> String:
 	return "%s|%s|%s" % [c["id"], "baby" if c.get("personality") == null else str(c["personality"]), str(c.get("costume")) if c.get("costume") != null else ""]
 
 
+func _cat_spot_ok(pen: Dictionary, p: Vector2) -> bool:
+	var obs: Array = pen.get("catObstacles", [])
+	return obs.is_empty() or Navigation.segment_clear(p, p, obs, 0.42)
+
+
 ## desired: [{cat, pen}]
 func sync(desired: Array) -> void:
 	var want := {}
@@ -586,7 +1242,12 @@ func sync(desired: Array) -> void:
 		var holder := ToonMat.group()
 		holder.add_child(root)
 		holder.scale = Vector3.ONE * CAT_SCALE
-		holder.position = Vector3(lerpf(pen["minX"], pen["maxX"], randf()), 0, lerpf(pen["minZ"], pen["maxZ"], randf()))
+		var p := Vector2(lerpf(pen["minX"], pen["maxX"], randf()), lerpf(pen["minZ"], pen["maxZ"], randf()))
+		for k in 60:   # 집 벽 속에 놓이지 않게
+			if _cat_spot_ok(pen, p):
+				break
+			p = Vector2(lerpf(pen["minX"], pen["maxX"], randf()), lerpf(pen["minZ"], pen["maxZ"], randf()))
+		holder.position = Vector3(p.x, pen.get("baseY", 0.0) + _surface_y(pen, p.x, p.y), p.y)
 		holder.rotation.y = randf() * 6.28
 		holder.set_meta("catId", d["cat"]["id"])
 		add_child(holder)
@@ -594,7 +1255,8 @@ func sync(desired: Array) -> void:
 		cat_objs[d["cat"]["id"]] = {"id": d["cat"]["id"], "holder": holder, "root": root, "behavior": behavior,
 			"personality": d["cat"].get("personality"), "activity": "idle", "duration": behavior["rest"], "pen": d["pen"],
 			"key": key_of(d["cat"]), "wait": randf() * behavior["rest"], "tx": 0.0, "tz": 0.0, "moving": false,
-			"speed": behavior["speed"], "partnerId": null, "shelterId": null, "socialUntil": 0.0, "chaseUntil": 0.0}
+			"speed": behavior["speed"], "partnerId": null, "shelterId": null, "socialUntil": 0.0, "chaseUntil": 0.0,
+			"route": null, "routeAt": 0.0}
 	if follow_cat_id != null and not cat_objs.has(follow_cat_id):
 		stop_watching()
 
@@ -646,18 +1308,21 @@ func _process(delta: float) -> void:
 	_move_player(dt, t)
 	var followed = cat_objs.get(follow_cat_id) if follow_cat_id != null else null
 	var anchor: Vector3 = followed["holder"].position if followed != null else player.position
-	cam_pos = cam_pos.lerp(Vector3(anchor.x, 0, anchor.z), 1 - exp(-dt * 4))
+	cam_pos = cam_pos.lerp(anchor, 1 - exp(-dt * 4))
 	view_distance = lerpf(view_distance, 7.5 if followed != null else 15.5, 1 - exp(-dt * 4))
 	place_camera()
 	var pen: Dictionary = pens["mine"]
-	var marker := Vector3(pen["maxX"], 2.3, pen["gate"].y)
+	var marker := Vector3(pen["maxX"], 2.3 + pen.get("baseY", 0.0), pen["gate"].y)
 	var vp := get_viewport().get_visible_rect().size
 	var sp := camera.unproject_position(marker)
 	var visible := not camera.is_position_behind(marker) and sp.x >= 0 and sp.x <= vp.x and sp.y >= 0 and sp.y <= vp.y
 	_hook("on_pen_anchor", [{"x": sp.x, "y": sp.y, "visible": visible}])
 	_update_cats(dt, t)
 	for av in npc_avatars:
-		av.get_meta("inner").position.y = sin(t * 2 + av.position.x) * 0.03
+		if av.has_meta("npcModel"):
+			av.get_meta("human").update(dt)
+			continue
+		av.get_meta("inner").position.y = sin(t * 2 + av.position.x) * (0.01 if av.has_meta("human") else 0.03)
 		av.get_meta("head").rotation.z = sin(t * 1.3 + av.position.x) * 0.06
 	for p in pulsers:
 		var s := 1 + sin(t * 3) * 0.12
@@ -698,15 +1363,21 @@ func _move_player(dt: float, t: float) -> void:
 		if l > 1:
 			dx /= l
 			dz /= l
-		var spd := 6.2 * dt
+		var spd := PLAYER_SPEED * dt
 		if follows_route and target != null:
-			spd = minf(6.2 * dt, Vector2(target.x - p.position.x, target.y - p.position.z).length())
+			spd = minf(PLAYER_SPEED * dt, Vector2(target.x - p.position.x, target.y - p.position.z).length())
 		_try_move(dx * spd, 0)
 		_try_move(0, dz * spd)
+		p.position.y = T(p.position.x, p.position.z)   # 계단·층 높이 따라가기
 		var ang := atan2(dx, dz)
 		var da := ang - p.rotation.y
 		da = atan2(sin(da), cos(da))
 		p.rotation.y += da * minf(1, dt * 12)
+	if p.has_meta("human"):
+		# Blender 캐릭터: 걷기 동작은 모델 애니메이션이 담당
+		p.get_meta("human").update(dt, moving)
+		p.get_meta("inner").position.y = 0.0 if moving else sin(t * 2) * 0.01
+		return
 	var sw := sin(t * 12) * 0.7 if moving else 0.0
 	var legs: Array = p.get_meta("legs")
 	var arms: Array = p.get_meta("arms")
@@ -734,6 +1405,7 @@ func _update_cats(dt: float, t: float) -> void:
 		var h: Node3D = o["holder"]
 		var root: CatModel = o["root"]
 		var behavior: Dictionary = o["behavior"]
+		h.position.y = lerpf(h.position.y, pen.get("baseY", 0.0) + _surface_y(pen, h.position.x, h.position.z), minf(1, dt * 12))
 		var hp := Vector2(h.position.x, h.position.z)
 		if not o["moving"]:
 			o["wait"] -= dt
@@ -758,6 +1430,13 @@ func _update_cats(dt: float, t: float) -> void:
 					o["tx"] = plan["target"].x
 					o["tz"] = plan["target"].y
 					o["moving"] = true
+					o["routeAt"] = t
+					if not _route_cat(o, pen):
+						o["moving"] = false
+						o["activity"] = "idle"
+						o["partnerId"] = null
+						o["shelterId"] = null
+						o["wait"] = 0.6
 		else:
 			if o["partnerId"] != null:
 				var friend = cat_objs.get(o["partnerId"])
@@ -770,6 +1449,13 @@ func _update_cats(dt: float, t: float) -> void:
 					var dest := Behavior.social_target(hp, Vector2(friend["holder"].position.x, friend["holder"].position.z), pen)
 					o["tx"] = dest.x
 					o["tz"] = dest.y
+					if not pen.get("catObstacles", []).is_empty() and t - o["routeAt"] > 0.8:
+						o["routeAt"] = t
+						if not _route_cat(o, pen):
+							o["partnerId"] = null
+							o["moving"] = false
+							o["activity"] = "idle"
+							o["wait"] = 1.0
 			if not o["moving"]:
 				root.tick(t, o["activity"], false, dt)
 				continue
@@ -794,13 +1480,24 @@ func _update_cats(dt: float, t: float) -> void:
 					friend2["holder"].rotation.y = h.rotation.y + PI
 				o["partnerId"] = null
 			else:
-				var ang := atan2(ex, ez)
+				# 경로가 있으면 다음 꺾이는 점부터 (마지막 점 = 목적지)
+				var sx := ex
+				var sz := ez
+				var sd := dist
+				var route = o["route"]
+				while route != null and route.size() > 1 and Vector2(route[0].x - h.position.x, route[0].y - h.position.z).length() < 0.15:
+					route.pop_front()
+				if route != null and route.size() > 1:
+					sx = route[0].x - h.position.x
+					sz = route[0].y - h.position.z
+					sd = maxf(Vector2(sx, sz).length(), 1e-6)
+				var ang := atan2(sx, sz)
 				var da := ang - h.rotation.y
 				da = atan2(sin(da), cos(da))
 				h.rotation.y += da * minf(1, dt * 6)
-				var step := minf(dist, o["speed"] * dt)
-				h.position.x += ex / dist * step
-				h.position.z += ez / dist * step
+				var step := minf(sd, o["speed"] * dt)
+				h.position.x += sx / sd * step
+				h.position.z += sz / sd * step
 				root.position.y = absf(sin(t * 9 + o["speed"] * 10)) * behavior["bounce"]
 				root.rotation.z = sin(t * 9 + o["speed"] * 10) * behavior["sway"]
 		root.tick(t, o["activity"], o["moving"], dt)

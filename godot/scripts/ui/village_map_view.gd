@@ -23,13 +23,27 @@ func _draw() -> void:
 	var P := func(v: Vector2) -> Vector2: return off + Locations.map_point(v) * k
 	draw_style_box(UIKit.sb("#dbeacc", int(18 * k)), Rect2(off, Vector2(600, 370) * k))
 	var road := Color("#e9d4aa")
-	draw_line(P.call(Vector2(-32, 13)), P.call(Vector2(32, 13)), road, 22 * k)
-	draw_line(P.call(Vector2(0, 13)), P.call(Vector2(0, -10.4)), road, 22 * k)
-	draw_line(P.call(Vector2(-28, -10.4)), P.call(Vector2(30, -10.4)), road, 22 * k)
+	var MB := Locations.map_rect()
+	var L := MapLayout.current()
+	# 곡선 흙길·둥근 광장: 맵 배치 데이터를 그대로 그림
+	for rd in L.get("roads", []):
+		var pts := PackedVector2Array()
+		for q in rd["pts"]:
+			pts.append(P.call(Vector2(q[0], q[1])))
+		var wpx: float = rd["w"] / MB.size.x * 600 * k
+		draw_polyline(pts, road, wpx, true)
+		for q in pts:   # stroke-linecap/linejoin round
+			draw_circle(q, wpx / 2, road)
+	for q in L.get("plazas", []):
+		if q["kind"] != "grass":
+			draw_circle(P.call(Vector2(q["x"], q["z"])), q["r"] / MB.size.x * 600 * k, Color("#efe4d0") if q["kind"] == "stone" else road)
+	for r0 in L["paths"]:
+		var a: Vector2 = P.call(Vector2(r0["x"] - r0["w"] / 2, r0["z"] - r0["d"] / 2))
+		draw_style_box(UIKit.sb("#e9d4aa", int(4 * k)), Rect2(a, Vector2(r0["w"] / MB.size.x * 600, r0["d"] / MB.size.y * 370) * k))
 	var font := Fonts.body()
 	for pen in pens.values():
 		var p0: Vector2 = P.call(Vector2(pen["cx"] - pen["w"] / 2, pen["cz"] - pen["d"] / 2))
-		var r := Rect2(p0, Vector2(pen["w"] / 76.0 * 600, pen["d"] / 53.0 * 370) * k)
+		var r := Rect2(p0, Vector2(pen["w"] / MB.size.x * 600, pen["d"] / MB.size.y * 370) * k)
 		draw_style_box(UIKit.sb("#f5e3b0" if pen["id"] == "mine" else "#e4ddba", int(6 * k), int(2 * k) + 1, "#b59062"), r)
 	var home: Vector2 = P.call(Vector2(pens["mine"]["cx"], pens["mine"]["cz"]))
 	draw_string(font, home + Vector2(-60, 6) * k, "🏠 우리집", HORIZONTAL_ALIGNMENT_CENTER, 120 * k, int(20 * k), Color("#4e5944"))
