@@ -1,5 +1,5 @@
 // 사람 캐릭터 (집사: assets/models/characters/main_human_garden.glb, 이웃: neighbor_npc.glb)
-// - 집사(2026-12-01 모션 완성본): Idle·Walk·StairsUp/Down·Wave(+눈웃음) 클립을 상황에 맞게 섞어 재생
+// - 집사(2026-12-01 모션 완성본): Idle·Walk·Wave(+눈웃음) 클립을 상황에 맞게 섞어 재생 (계단 동작은 USE_STAIRS로 꺼 둠)
 //   (SitDown·SitIdle·StandUp도 들어 있지만 벤치 상호작용이 아직 없어 사용하지 않음)
 // - Blender 리그 + Walk(제자리 걷기, 0.8초 반복) 동작이 들어 있음
 // - world.js의 기존 아바타와 같은 userData(inner/legs/arms/head)를 갖춰서 나머지 코드는 그대로 동작
@@ -110,6 +110,7 @@ function finishHuman(g, inner, human) {
 const WALK_SPEED = 0.946 * HUMAN_SCALE;    // Walk 한 바퀴에 실제로 나아가는 속도 (player_metrics.json)
 const STAIR_SPEED = 1.615 * HUMAN_SCALE;   // StairsUp/Down 기준 속도
 const MAX_RATE = 2.2;                       // 게임 이동이 더 빨라도 이 이상 빨리 재생하지 않음
+const USE_STAIRS = false;                  // 계단 동작은 일단 끔 (true로 바꾸면 계단에서 StairsUp/Down 재생)
 const STAIR_VY = 0.35;                      // 초당 이만큼 오르내리면 계단 동작으로
 const FADE = 0.18;
 
@@ -149,8 +150,8 @@ function motionHuman(gltf, model, g) {
       if (wantWave > 0) { wantWave -= dt; if (!going) { wantWave = 0; waving = true; setFace(true); to('Wave'); } }
       if (!waving) {
         if (!going) to('Idle');
-        else if (vy > STAIR_VY && A.StairsUp) to('StairsUp');
-        else if (vy < -STAIR_VY && A.StairsDown) to('StairsDown');
+        else if (USE_STAIRS && vy > STAIR_VY && A.StairsUp) to('StairsUp');
+        else if (USE_STAIRS && vy < -STAIR_VY && A.StairsDown) to('StairsDown');
         else to('Walk');
       }
       const ref = cur === 'Walk' ? WALK_SPEED : cur.startsWith('Stairs') ? STAIR_SPEED : 0;
