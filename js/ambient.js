@@ -14,9 +14,22 @@ function softDot() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
+
+/* 연기 한 덩이: 그림처럼 또렷한 흰 구름 (아래쪽만 살짝 그늘) */
+function puffTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.beginPath(); g.arc(64, 64, 58, 0, Math.PI * 2); g.closePath();
+  const gr = g.createLinearGradient(0, 10, 0, 122);
+  gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.6, '#ffffff'); gr.addColorStop(1, '#e6e4ee');
+  g.fillStyle = gr; g.fill();
+  g.beginPath(); g.arc(46, 44, 16, 0, Math.PI * 2); g.fillStyle = 'rgba(255,255,255,0.9)'; g.fill();   // 하이라이트
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
 export class Ambient {
   constructor(scene) {
-    this.scene = scene; this.dot = softDot();
+    this.scene = scene; this.dot = softDot(); this.puff = puffTex();
     this.grass = []; this.mushrooms = []; this.lanterns = []; this.signs = []; this.chimneys = []; this.scan = 0;
     globalThis.__ambientStats = () => ({ chimneys: this.chimneys.length, grass: this.grass.length, mushrooms: this.mushrooms.length, lanterns: this.lanterns.length, signs: this.signs.length });
     this.brick = new THREE.MeshToonMaterial({ color: 0xa8705a }); this.cap = new THREE.MeshToonMaterial({ color: 0x6e4a3c });
@@ -58,7 +71,7 @@ export class Ambient {
       stack.add(body, top, mouth); h.add(stack);
       const puffs = [];
       for (let i = 0; i < PUFFS; i++) {
-        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.dot, color: 0xf2eee8, transparent: true, opacity: 0, depthWrite: false }));
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.puff, color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false }));
         this.scene.add(sp); puffs.push({ sp, age: (i / PUFFS) * PUFF_LIFE + k * 0.37, dx: 0, dz: 0 });
       }
       this.chimneys.push({ stack, mouth, puffs });
@@ -75,8 +88,9 @@ export class Ambient {
         if (p.age > PUFF_LIFE) { p.age -= PUFF_LIFE; p.dx = (Math.random() - 0.5) * 0.3; p.dz = (Math.random() - 0.5) * 0.3; }
         const k = Math.max(0, p.age) / PUFF_LIFE;
         p.sp.position.set(w.x + 0.9 * k + p.dx * k, w.y + 3.0 * k, w.z - 0.4 * k + p.dz * k);
-        p.sp.scale.setScalar(0.45 + 1.6 * k);
-        p.sp.material.opacity = 0.5 * Math.min(1, k * 6) * (1 - k);
+        const grow = k < 0.8 ? 0.35 + 1.1 * k : (0.35 + 0.88) * (1 - (k - 0.8) / 0.2 * 0.6);   // 커지다가 끝에 쪼그라들며 사라짐
+        p.sp.scale.setScalar(grow);
+        p.sp.material.opacity = 0.95 * Math.min(1, k * 8) * (k < 0.8 ? 1 : 1 - (k - 0.8) / 0.2);
       }
     }
     for (const g of this.grass) { g.o.rotation.z = Math.sin(t * 1.7 + g.ph) * 0.07; g.o.rotation.x = Math.sin(t * 1.25 + g.ph * 1.3) * 0.05; }
