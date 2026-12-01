@@ -17,7 +17,9 @@ function softDot() {
 export class Ambient {
   constructor(scene) {
     this.scene = scene; this.dot = softDot();
-    this.grass = []; this.mushrooms = []; this.lanterns = []; this.signs = []; this.chimneys = [];
+    this.grass = []; this.mushrooms = []; this.lanterns = []; this.signs = []; this.chimneys = []; this.scan = 0;
+    globalThis.__ambientStats = () => ({ chimneys: this.chimneys.length, grass: this.grass.length, mushrooms: this.mushrooms.length, lanterns: this.lanterns.length, signs: this.signs.length });
+    this.brick = new THREE.MeshToonMaterial({ color: 0xa8705a }); this.cap = new THREE.MeshToonMaterial({ color: 0x6e4a3c });
   }
 
   /* 소품을 새로 불러올 때마다 호출 */
@@ -36,18 +38,22 @@ export class Ambient {
     });
   }
 
-  /* 집(오두막) 지붕에 굴뚝을 붙이고 연기를 피움. 집이 다 지어진 뒤 한 번 호출 */
+  /* 집(오두막) 지붕에 굴뚝을 붙이고 연기를 피움. 이웃 집은 늦게 지어지므로 update에서 주기적으로 다시 훑음 */
   setHouses() {
-    for (const c of this.chimneys) { c.stack.parent?.remove(c.stack); c.puffs.forEach(p => this.scene.remove(p.sp)); }
-    this.chimneys = [];
+    // 사라진 집의 연기 정리
+    this.chimneys = this.chimneys.filter(c => {
+      let o = c.stack; while (o.parent) o = o.parent;
+      if (o === this.scene) return true;
+      c.puffs.forEach(p => this.scene.remove(p.sp)); return false;
+    });
     const found = [];
-    this.scene.traverse(o => { if (COTTAGES.has(o.name) && !COTTAGES.has(o.parent?.name)) found.push(o); });
-    const brick = new THREE.MeshToonMaterial({ color: 0xa8705a }), cap = new THREE.MeshToonMaterial({ color: 0x6e4a3c });
-    found.forEach((h, k) => {
-      const [cx, cz] = CHIMNEY[h.name] || [0.5, -0.4];
+    this.scene.traverse(o => { if (COTTAGES.has(o.name) && !COTTAGES.has(o.parent?.name) && !o.userData.chimney) found.push(o); });
+    found.forEach(h => {
+      h.userData.chimney = true;
+      const k = this.chimneys.length, [cx, cz] = CHIMNEY[h.name] || [0.5, -0.4];
       const stack = new THREE.Group(); stack.position.set(cx, 1.78, cz);
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.62, 0.26), brick); body.position.y = 0.31;
-      const top = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.07, 0.32), cap); top.position.y = 0.64;
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.62, 0.26), this.brick); body.position.y = 0.31;
+      const top = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.07, 0.32), this.cap); top.position.y = 0.64;
       const mouth = new THREE.Object3D(); mouth.position.y = 0.7;
       stack.add(body, top, mouth); h.add(stack);
       const puffs = [];
@@ -60,6 +66,7 @@ export class Ambient {
   }
 
   update(dt, t, player) {
+    if ((this.scan -= dt) <= 0) { this.scan = 1.5; this.setHouses(); }
     const w = new THREE.Vector3();
     for (const c of this.chimneys) {
       c.mouth.getWorldPosition(w);
