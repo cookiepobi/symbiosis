@@ -147,14 +147,13 @@ export function init({development=false}={}) {
 
 function showCapacityNotice(){
   const pen=penStatus();if(!pen.over)return;
-  openModal(`<h2>📢 우리 정원 변경 안내</h2><p>현재 고양이 ${pen.count}마리 / 정원 ${pen.capacity}마리로, <strong>${pen.over}마리 초과</strong>했어요.</p><p>기존 고양이는 모두 그대로 보호됩니다. 동물샵에서 초과한 고양이를 판매하거나 우리를 확장해 정리해 주세요.</p><p>새끼가 지낼 빈자리가 생길 때까지 교배할 수 없습니다. 정원과 같은 마릿수일 때도 교배가 제한됩니다.</p><button class="btn" data-act="navigate" data-zone="shop">동물샵에서 정리하기</button><button class="btn gray" data-act="close">확인</button>`);
+  openModal(`<h2>📢 우리 정원 변경 안내</h2><p>현재 고양이 ${pen.count}마리 / 정원 ${pen.capacity}마리로, <strong>${pen.over}마리 초과</strong>했어요.</p><p>기존 고양이는 모두 그대로 보호됩니다. 고양이 상세 창에서 초과한 고양이를 판매하거나 우리를 확장해 정리해 주세요.</p><p>새끼가 지낼 빈자리가 생길 때까지 교배할 수 없습니다. 정원과 같은 마릿수일 때도 교배가 제한됩니다.</p><button class="btn" data-act="goto" data-tab="home">우리집에서 정리하기</button><button class="btn gray" data-act="close">확인</button>`);
 }
 
 function handleZone(id) {
   if (U.busy) return;
   if(!U.world.nearZone(id)){navigateTo(id);return;}
-  if (id === 'shop') openPanel('shop');
-  else if (id === 'breed') openPanel('breed');
+  if (id === 'breed') openPanel('breed');
   else if (id === 'dex') openPanel('dex');
   else if (id.startsWith('npc:')) { U.npc = id.slice(4); openPanel('npc'); }
 }
@@ -235,9 +234,9 @@ function homeView() {
   const litter = litterState(cats, t);
   const pen=penStatus();
   const goal=currentGoal(cats);U.goalKey=JSON.stringify(goal);
-  html+=`<div class="pen-status"><h3>🌿 우리 Lv.${pen.level} · ${pen.count}/${pen.capacity}마리</h3><p>${pen.over?`<strong class="warn-msg">정원 ${pen.over}마리 초과 · 판매 또는 확장 후 추가 교배할 수 있어요.</strong>`:`빈자리 ${pen.capacity-pen.count}마리 · 새끼가 지낼 빈자리가 있어야 교배할 수 있어요.`}</p>${pen.next?`<button class="btn sm" data-act="upgradepen" ${G.coins<pen.next.cost?'disabled':''}>우리 확장 · ${pen.next.capacity}마리 (+${pen.next.capacity-pen.capacity}) · ${pen.next.cost}냥</button>${G.coins<pen.next.cost?`<small> ${pen.next.cost-G.coins}냥 더 모으면 확장할 수 있어요.</small>`:''}`:'<p>가장 넓은 우리예요.</p>'}${pen.over?'<button class="btn sm gray" data-act="navigate" data-zone="shop">🛍️ 판매하러 동물샵 가기</button>':''}</div>`;
+  html+=`<div class="pen-status"><h3>🌿 우리 Lv.${pen.level} · ${pen.count}/${pen.capacity}마리</h3><p>${pen.over?`<strong class="warn-msg">정원 ${pen.over}마리 초과 · 판매 또는 확장 후 추가 교배할 수 있어요.</strong>`:`빈자리 ${pen.capacity-pen.count}마리 · 새끼가 지낼 빈자리가 있어야 교배할 수 있어요.`}</p>${pen.next?`<button class="btn sm" data-act="upgradepen" ${G.coins<pen.next.cost?'disabled':''}>우리 확장 · ${pen.next.capacity}마리 (+${pen.next.capacity-pen.capacity}) · ${pen.next.cost}냥</button>${G.coins<pen.next.cost?`<small> ${pen.next.cost-G.coins}냥 더 모으면 확장할 수 있어요.</small>`:''}`:'<p>가장 넓은 우리예요.</p>'}</div>`;
   html += `<p class="hint" id="litterStatus">${litterSummary(litter)}</p>`;
-  html+=`<div class="next-step"><div><strong>다음 할 일 · ${escapeHtml(goal.title)}</strong><p>${escapeHtml(goal.text)}</p></div><button class="btn sm gray" data-act="${goal.act}" ${goal.zone?`data-zone="${goal.zone}"`:''} ${goal.id?`data-id="${goal.id}"`:''}>${goal.label}</button></div>`;
+  html+=`<div class="next-step"><div><strong>다음 할 일 · ${escapeHtml(goal.title)}</strong><p>${escapeHtml(goal.text)}</p></div><button class="btn sm gray" data-act="${goal.act}" ${goal.zone?`data-zone="${goal.zone}"`:''} ${goal.tab?`data-tab="${goal.tab}"`:''} ${goal.id?`data-id="${goal.id}"`:''}>${goal.label}</button></div>`;
   if (saveError) html += `<p role="alert" class="warn-msg">${saveError}</p>`;
   if (c) html += detailBox(c, t);
   html += `<h3>우리 고양이들</h3><div class="grid">` + cats.map((x) => {
@@ -309,7 +308,7 @@ function breedView() {
     <div class="row"><button class="btn peach" data-act="dobreed" ${msg ? 'disabled' : ''}>💞 교배하기</button>
     <button class="btn gray sm" data-act="clearbreed">비우기</button></div>`;
   html += `<h3>${B.slot === 'father' ? '아빠' : '엄마'} 고르기</h3><div class="row" style="margin-bottom:8px">`
-    + [['mine', '🏠 내 고양이'], ['npc', '🏘️ 이웃'], ['shop', '🛍️ 동물샵']].map(([k, n]) => `<button class="chip ${B.src === k ? 'on' : ''}" data-act="src" data-src="${k}">${n}</button>`).join('') + '</div>';
+    + [['mine', '🏠 내 고양이'], ['npc', '🏘️ 이웃']].map(([k, n]) => `<button class="chip ${B.src === k ? 'on' : ''}" data-act="src" data-src="${k}">${n}</button>`).join('') + '</div>';
   const list = candidateList(B.slot, B.src);
   html += '<div class="grid">' + list.map(({ c, reason }) => card(c, {
     dis: !!reason, sel: c.id === B[B.slot], attr: `data-act="pick" data-id="${c.id}"`,
@@ -561,7 +560,6 @@ function onClick(e) {
     case 'close': closeModal(); break;
     case 'goto': closeModal(); gotoTab(d.tab); break;
     case 'sell': {
-      if(!U.world.canOpen('shop')){navigateTo('shop');return;}
       const c = cat(d.id);
       confirmDialog('고양이 판매', `${c.name}을(를) ${sellPrice(c)}냥에 판매할까요? (되돌릴 수 없어요)`, () => {
         const p = sell(d.id);

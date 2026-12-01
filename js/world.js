@@ -244,7 +244,7 @@ export class World {
     // 장소 주변·흙길에는 나무를 심지 않음 (장소 위치가 바뀌어도 따라감)
     const P = this.layout.places, around = (p, hw, hd) => [p.x - hw, p.x + hw, p.z - hd, p.z + hd];
     const keepOut = [
-      around(P.home, PEN_MAX.w / 2 + 1, PEN_MAX.d / 2 + 3), around(P.breed, 5, 6), around(P.shop, 6, 6), around(P.dex, 6, 6),
+      around(P.home, PEN_MAX.w / 2 + 1, PEN_MAX.d / 2 + 3), around(P.breed, 5, 6), around(P.dex, 6, 6),
       [P.neighbors.x - 30, P.neighbors.x + 30, P.neighbors.z - 5, P.neighbors.z + 6],
       ...this.layout.paths.map(p => around(p, p.w / 2, p.d / 2)),
       ...(this.layout.plazas ?? []).map(q => around(q, q.r, q.r)),
@@ -315,7 +315,7 @@ export class World {
   buildBuildings() {
     const P = this.layout.places;
     this.house(P.dex.x, P.dex.z, 5.8, 4, 0xf1ead5, 0x8daf9c, '📖 유전 도서관', 'dex');
-    this.house(P.shop.x, P.shop.z, 6.5, 4.6, 0xfbeed1, 0xe58a6a, '🛍️ 동물샵', 'shop');
+    // 동물샵은 없앰 (2026-12-01) — 자리에는 풍차가 들어감, 판매는 고양이 상세에서
     this.house(P.breed.x, P.breed.z, 5.4, 4, 0xffe0e6, 0xf08a9b, '💞 교배집', 'breed');
   }
 
