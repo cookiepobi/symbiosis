@@ -11,6 +11,7 @@ import { getMapLayout, PEN_MAX, GARDEN, isGarden, MAP_BOUNDS } from './map-layou
 import { makeTerrain } from './terrain.js';
 const SLOPE_UV = 0.7;   // 경사면 텍스처 펼침 비율 (0이면 예전처럼 위에서 수직 투영)
 import { lookUrl } from './look.js';
+import { Ambient } from './ambient.js';
 import { loadCatalog, makeProp, propCollider, propNow, catalogEntry, assetScale } from './props.js';
 import { buildHuman } from './model-human.js';
 import { buildNpcCharacter } from './npc-models.js';
@@ -90,7 +91,9 @@ export class World {
     const start = this.layout.places.player;
     this.player.position.set(start.x, this.T(start.x, start.z), start.z); this.scene.add(this.player);
     this.placeObjects.player = [this.player];
+    this.ambient = new Ambient(this.scene);
     this.propsReady = this.loadProps(this.layout.props);
+    this.ambient.setHouses();
     this.camPos = new THREE.Vector3(); this.snapCamera();
     this.bind();
     this.resize();
@@ -227,6 +230,7 @@ export class World {
       const box = propCollider(item);
       if (box) { this.propColliders.push(box); this.colliders.push(box); }
     });
+    this.ambient?.setProps(this.propObjects);
   }
   /* 에셋 높이: 지형 높이 + 마당 잔디 두께. 축대·계단은 경계에 걸치므로 아래층 높이에 세움 */
   propY(item) {
@@ -621,7 +625,7 @@ export class World {
       this.litterLabel=null;this.litterKey=null;this.penSign=null;this.penSignKey=null;
       const home=this.layout.places.home;
       this.buildPen('mine',home.x,home.z,12+(level-1)*.8,9+(level-1)*.3,`🏠 우리 집 Lv.${level}`,level>=5?0xe0e8b9:0xf5e6b8);
-      this.buildLitterTray();this.penLevel=level;
+      this.buildLitterTray();this.penLevel=level;this.ambient?.setHouses();
       for(const o of this.catObjs.values())if(o.pen==='mine'){o.shelterId=null;o.partnerId=null;o.moving=false;o.activity='idle';o.wait=2;}
       if(!segmentClear(this.player.position,this.player.position,this.colliders)){
         const start=this.player.position.clone();let moved=false;
@@ -860,6 +864,7 @@ export class World {
     if(document.hidden||this.suspended){this.clock.getDelta();return;}
     const dt = Math.min(0.1, this.clock.getDelta()), t = this.clock.elapsedTime;
     for (const s of this.spinners || []) s.rotation.z -= dt * 0.7;
+    this.ambient?.update(dt, t, this.player?.position);
     if (!this.editor) this.movePlayer(dt, t);
     const followed = this.catObjs.get(this.followCatId);
     const anchor = this.editor ? this.editor.focus : followed ? followed.holder.position : this.player.position;
