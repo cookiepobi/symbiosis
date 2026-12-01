@@ -1253,7 +1253,14 @@ func go_to_zone(id: String) -> bool:
 
 
 func set_route(end: Vector2) -> bool:
-	waypoints = Navigation.find_path(player_xz(), end, colliders, BOUNDS)
+	# 집사가 건물 여유 안에 서 있으면(예: 도서관 앞 장소 자리) 가장 가까운 빈 곳까지 먼저 걸어 나가서 출발
+	var start := player_xz()
+	var s2 = Navigation.free_point(start, colliders, BOUNDS)
+	if s2 == null:
+		return false
+	waypoints = Navigation.find_path(s2, end, colliders, BOUNDS)
+	if not waypoints.is_empty() and s2 != start:
+		waypoints.push_front(s2)
 	target = waypoints.pop_front() if not waypoints.is_empty() else null
 	return target != null
 

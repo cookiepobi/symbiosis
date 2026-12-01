@@ -147,24 +147,8 @@ static func free_point(p: Vector2, obstacles: Array, bounds: Dictionary):
 
 
 static func find_path(start: Vector2, end: Vector2, obstacles: Array, bounds: Dictionary, step := 0.75) -> Array:
-	if not _within(start, bounds) or not _within(end, bounds):
+	if not _within(start, bounds) or not _within(end, bounds) or not segment_clear(start, start, obstacles) or not segment_clear(end, end, obstacles):
 		return []
-	# 출발·도착점이 장애물 여유 안이면 가장 가까운 빈 곳에서 시작/끝 (원래 점까지는 그대로 걸어감)
-	if not segment_clear(start, start, obstacles) or not segment_clear(end, end, obstacles):
-		var s2 = free_point(start, obstacles, bounds)
-		var e2 = free_point(end, obstacles, bounds)
-		if s2 == null or e2 == null:
-			return []
-		var inner := find_path(s2, e2, obstacles, bounds, step)
-		if inner.is_empty():
-			return []
-		var out := []
-		if s2 != start:
-			out.append(s2)
-		out.append_array(inner)
-		if e2 != end:
-			out.append(end)
-		return out
 	if segment_clear(start, end, obstacles):
 		return [end]
 	var buckets := _index(obstacles, 0.42)
