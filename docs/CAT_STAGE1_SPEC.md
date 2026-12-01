@@ -136,8 +136,8 @@
 | 칸 | 평소 | 크리스마스 모드 추가 |
 |---|---|---|
 | 일반 스킨 (평소 6 + 크리스마스 5) | 요리사 `chef`, 선장 `navy`, 탐정 `detective`, 한복 `hanbok`, 몬스터 `monster`, 핑크 몬스터 `pinkmonster` | 루돌프 `rudolph`, 캔디케인 `candycane`, 스노우베리 `snowberry`, 눈사람 `snowman`, 축제 전나무 `festivefir` |
-| 희귀 (평소 5 + 크리스마스 4) | 마법사 `wizard`, 왕관 `crown`, 프린세스 `princess`, 선글라스 외계냥이 스킨 `alienglasses`, 오로라 털 (스페셜) | 호두까기 `nutcracker`, 미드나잇 래빗 `midnightrabbit`, 성냥팔이 `matchgirl`, 동화 늑대 `storybookwolf` |
-| 초희귀 | 외계 민트 털, 외계 라임 더듬이, 우주 털 (스페셜) | — |
+| 희귀 (평소 4 + 크리스마스 4) | 마법사 `wizard`, 왕관 `crown`, 프린세스 `princess`, 오로라 털 (스페셜) | 호두까기 `nutcracker`, 미드나잇 래빗 `midnightrabbit`, 성냥팔이 `matchgirl`, 동화 늑대 `storybookwolf` |
+| 초희귀 | 외계 민트 털, 외계 라임 더듬이, 우주 털 (스페셜), 외계 선글라스 세트 `alienglasses` (외계 털 + 선글라스 스킨이 한 번에 나옴) | — |
 | 산타 | — | 산타 `santa` (가장 희귀) |
 
 - 스킨은 털 외형 위에 입는 별도 모델, 스페셜 털은 털 텍스처 교체. 스페셜 털이 나온 고양이는 등급 미시컬.
