@@ -30,6 +30,9 @@ var settings_btn: Button
 var cat_btn: Button
 var map_btn: Button
 var place_btn: Button
+var place_stamp: VBoxContainer
+var place_num: Label
+var place_name: Label
 var panel: PanelContainer
 var panel_head: VBoxContainer
 var panel_banner: Control
@@ -39,6 +42,8 @@ var modal_banner: Control
 var modal_close: Button
 var modal_has_close := true
 var modal_banner_set := false
+var showcase := false   # 결과 화면(어두운 막 + 흰 글자)
+var modal_dim: ColorRect
 var panel_scroll: ScrollContainer
 var panel_body: VBoxContainer
 var care_card: PanelContainer
@@ -184,32 +189,33 @@ func _hud_square(icon: String, cb: Callable, tip := "") -> Button:
 	return b
 
 
-func _hud_pill_button(text: String, cb: Callable, variant := "cream") -> Button:
+func _hud_pill_button(text: String, cb: Callable, variant := "dark") -> Button:
 	var b := Button.new()
 	var parts := UIKit.split_icon(text)
 	b.text = parts[1]
-	var green := variant == "green"
-	var bg := "#4f8a5d" if green else UIKit.CREAM
-	var line := "#3d7049" if green else UIKit.OUTLINE
-	var lip := "#3a6846" if green else "#dcc39c"
-	var col := Color.WHITE if green else Color(UIKit.INK)
-	var bw := 2 if green else 3
-	var pad := Vector4(10, 3, 14, 3)
-	b.add_theme_stylebox_override("normal", UIKit.lip_style(bg, lip, 99, bw, line, pad, 3))
-	b.add_theme_stylebox_override("hover", UIKit.lip_style(Color(bg).lightened(0.06), lip, 99, bw, line, pad, 3))
-	b.add_theme_stylebox_override("pressed", UIKit.lip_style(bg, lip, 99, bw, line, Vector4(pad.x, pad.y + 2, pad.z, pad.w - 2), 1))
-	b.add_theme_stylebox_override("focus", UIKit.sb(Color(0, 0, 0, 0), 99, 2, UIKit.GOLD))
+	var plain := variant == "text"
+	var pad := Vector4(11, 4, 14, 4)
+	var st: StyleBox = StyleBoxEmpty.new() if plain else UIKit.dark_style(99, pad)
+	var hv: StyleBox = StyleBoxEmpty.new() if plain else UIKit.sb(Color(0.12, 0.2, 0.16, 0.8), 99, 0, "#ffffff", pad)
+	b.add_theme_stylebox_override("normal", st)
+	b.add_theme_stylebox_override("hover", hv)
+	b.add_theme_stylebox_override("pressed", hv)
+	b.add_theme_stylebox_override("focus", UIKit.sb(Color(0, 0, 0, 0), 99, 2, UIKit.GOLD, pad))
 	b.add_theme_font_override("font", Fonts.title())
-	b.add_theme_font_size_override("font_size", 14)
+	b.add_theme_font_size_override("font_size", 20 if plain else 14)
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		b.add_theme_color_override(k, col)
+		b.add_theme_color_override(k, Color.WHITE)
+	if plain:
+		b.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.45))
+		b.add_theme_constant_override("shadow_offset_y", 2)
+		b.add_theme_constant_override("shadow_outline_size", 3)
 	if parts[0] != "":
 		b.icon = UIKit.icon_tex(parts[0])
-		b.add_theme_constant_override("icon_max_width", 18)
+		b.add_theme_constant_override("icon_max_width", 22 if plain else 17)
 		b.add_theme_constant_override("h_separation", 6)
 		if parts[0] != "coin":
 			for k in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color"]:
-				b.add_theme_color_override(k, col)
+				b.add_theme_color_override(k, Color.WHITE)
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.pressed.connect(cb)
 	return b
@@ -238,21 +244,39 @@ func _build_layout() -> void:
 	add_child(hud)
 	logo = make_logo(44)
 	hud.add_child(logo)
-	coins_btn = _hud_pill_button("🪙 0냥", func(): _toggle_pop("income"), "green")
+	coins_btn = _hud_pill_button("🪙 0냥", func(): _toggle_pop("income"), "text")
+	coins_btn.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	coins_btn.tooltip_text = "받을 수입 확인"
 	hud.add_child(coins_btn)
-	settings_btn = UIKit.icon_button("gear", _show_settings, 34, UIKit.CREAM, UIKit.INK)
+	settings_btn = UIKit.icon_button("gear", _show_settings, 34, UIKit.DARK, "#ffffff")
 	settings_btn.tooltip_text = "설정"
 	hud.add_child(settings_btn)
-	cat_btn = _hud_square("🐱", func(): if not U["busy"] and not modal.visible: _goto_tab("home"), "내 고양이")
+	cat_btn = _hud_pill_button("🐱 내 고양이", func(): if not U["busy"] and not modal.visible: _goto_tab("home"))
+	cat_btn.custom_minimum_size = Vector2(0, 34)
 	hud.add_child(cat_btn)
-	map_btn = _hud_square("🗺", func(): _act("mapguide"), "마을 지도")
+	map_btn = _hud_pill_button("🗺 지도", func(): _act("mapguide"))
+	map_btn.custom_minimum_size = Vector2(0, 34)
 	hud.add_child(map_btn)
 	place_btn = _hud_pill_button("", func(): _open_place())
-	place_btn.add_theme_font_size_override("font_size", 12)
-	place_btn.custom_minimum_size = Vector2(0, 38)
+	place_btn.custom_minimum_size = Vector2(0, 34)
+	place_btn.add_theme_constant_override("icon_max_width", 17)
+	place_btn.add_theme_constant_override("h_separation", 6)
+	for k in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color"]:
+		place_btn.add_theme_color_override(k, Color.WHITE)
 	place_btn.visible = false
 	hud.add_child(place_btn)
+	place_stamp = VBoxContainer.new()
+	place_stamp.add_theme_constant_override("separation", -4)
+	place_stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	place_num = UIKit.label("01", 30, "#f6a43b", true, false)
+	place_name = UIKit.label("", 14, "#ffffff", true, false)
+	for l in [place_num, place_name]:
+		l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.4))
+		l.add_theme_constant_override("shadow_offset_y", 2)
+		l.add_theme_constant_override("shadow_outline_size", 3)
+		place_stamp.add_child(l)
+	place_stamp.visible = false
+	hud.add_child(place_stamp)
 	if dev:
 		dev_row = HBoxContainer.new()
 		dev_row.modulate.a = 0.75
@@ -262,8 +286,8 @@ func _build_layout() -> void:
 
 	# 월드 위 우리 관리 표지 (문 옆)
 	pen_button = Button.new()
-	var pst := UIKit.lip_style(UIKit.CREAM, "#dcc39c", 99, 2, UIKit.OUTLINE, Vector4(10, 2, 11, 2), 2)
-	var phv := UIKit.lip_style("#fffdf5", "#dcc39c", 99, 2, UIKit.GOLD, Vector4(10, 2, 11, 2), 2)
+	var pst := UIKit.dark_style(99, Vector4(10, 3, 12, 3))
+	var phv := UIKit.sb(Color(0.12, 0.2, 0.16, 0.82), 99, 0, "#ffffff", Vector4(10, 3, 12, 3))
 	pen_button.add_theme_stylebox_override("normal", pst)
 	pen_button.add_theme_stylebox_override("hover", phv)
 	pen_button.add_theme_stylebox_override("pressed", phv)
@@ -271,11 +295,11 @@ func _build_layout() -> void:
 	pen_button.add_theme_font_override("font", Fonts.title())
 	pen_button.add_theme_font_size_override("font_size", 12)
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		pen_button.add_theme_color_override(k, Color(UIKit.INK))
+		pen_button.add_theme_color_override(k, Color.WHITE)
 	pen_button.icon = UIKit.icon_tex("fence")
 	pen_button.add_theme_constant_override("icon_max_width", 15)
 	for k in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color"]:
-		pen_button.add_theme_color_override(k, Color(UIKit.INK))
+		pen_button.add_theme_color_override(k, Color.WHITE)
 	pen_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	pen_button.pressed.connect(func(): _toggle_pop("pen"))
 	pen_button.visible = false
@@ -283,13 +307,13 @@ func _build_layout() -> void:
 
 	# 장소 패널
 	panel = PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", UIKit.panel_style(22, Vector4(12, 28, 6, 12)))
+	panel.add_theme_stylebox_override("panel", UIKit.panel_style(24, Vector4(14, 56, 8, 12)))
 	panel.visible = false
 	add_child(panel)
 	panel_banner = Control.new()
 	panel_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(panel_banner)
-	panel_close = UIKit.icon_button("close", _close_panel, 28, Color(0, 0, 0, 0), UIKit.INK)
+	panel_close = UIKit.icon_button("close", _close_panel, 30, Color(1, 1, 1, 0.75), UIKit.GREEN_INK)
 	add_child(panel_close)
 	panel_rings = NotebookRings.new()
 	panel_rings.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -321,10 +345,11 @@ func _build_layout() -> void:
 
 	# 관찰 중 · 이동 중
 	watching_pill = PanelContainer.new()
-	watching_pill.add_theme_stylebox_override("panel", UIKit.lip_style(UIKit.CREAM, "#dcc39c", 99, 3, UIKit.OUTLINE, Vector4(12, 4, 16, 4), 3))
+	watching_pill.add_theme_stylebox_override("panel", UIKit.dark_style(99, Vector4(12, 4, 16, 4)))
 	watching_label = UIKit.label("", 13, UIKit.INK, true, false)
 	watching_label.add_theme_font_size_override("font_size", 15)
-	watching_pill.add_child(UIKit.hbox([UIKit.icon("cat", 18, UIKit.INK), watching_label], 6))
+	watching_label.add_theme_color_override("font_color", Color.WHITE)
+	watching_pill.add_child(UIKit.hbox([UIKit.icon("cat", 18, "#ffffff"), watching_label], 6))
 	watching_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	watching_pill.visible = false
 	add_child(watching_pill)
@@ -333,9 +358,9 @@ func _build_layout() -> void:
 	watching_back.visible = false
 	add_child(watching_back)
 	journey_bar = PanelContainer.new()
-	journey_bar.add_theme_stylebox_override("panel", UIKit.lip_style("#4f8a5d", "#3a6846", 99, 2, "#3d7049", Vector4(18, 5, 6, 5), 3))
+	journey_bar.add_theme_stylebox_override("panel", UIKit.dark_style(99, Vector4(16, 4, 5, 4)))
 	journey_label = UIKit.label("", 14, "#ffffff", true, false)
-	var jx := UIKit.icon_button("close", func(): world.cancel_journey(), 26, Color("#fffaf0"), UIKit.GREEN_INK)
+	var jx := UIKit.icon_button("close", func(): world.cancel_journey(), 26, Color(1, 1, 1, 0.9), UIKit.INK)
 	journey_bar.add_child(UIKit.hbox([journey_label, jx], 10))
 	journey_bar.visible = false
 	add_child(journey_bar)
@@ -350,10 +375,10 @@ func _build_layout() -> void:
 
 	# 첫 안내 말풍선
 	guide = PanelContainer.new()
-	guide.add_theme_stylebox_override("panel", UIKit.panel_style(14, Vector4(12, 7, 6, 7)))
-	var gx := UIKit.icon_button("×", func(): guide.visible = false; _mark_guide_seen(), 20, Color(0, 0, 0, 0), UIKit.INK2, 11)
+	guide.add_theme_stylebox_override("panel", UIKit.dark_style(99, Vector4(14, 5, 6, 5)))
+	var gx := UIKit.icon_button("×", func(): guide.visible = false; _mark_guide_seen(), 22, Color(0, 0, 0, 0), "#ffffff", 11)
 	var touch := mobile_forced or DisplayServer.is_touchscreen_available()
-	guide.add_child(UIKit.hbox([UIKit.label("고양이를 눌러 만나보세요 · " + ("조이스틱·터치로 이동" if touch else "WASD·클릭으로 이동"), 11, UIKit.INK, true, false), gx], 6))
+	guide.add_child(UIKit.hbox([UIKit.label("고양이를 눌러 만나보세요 · " + ("조이스틱·터치로 이동" if touch else "WASD·클릭으로 이동"), 12, "#ffffff", true, false), gx], 6))
 	guide.visible = not _guide_seen()
 	add_child(guide)
 
@@ -414,13 +439,14 @@ func _build_layout() -> void:
 	modal.visible = false
 	var dim := ColorRect.new()
 	dim.color = Color(0.25, 0.2, 0.12, 0.28)
+	modal_dim = dim
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			_close_modal())
 	modal.add_child(dim)
 	modal_dialog = PanelContainer.new()
-	modal_dialog.add_theme_stylebox_override("panel", UIKit.panel_style(22, Vector4(16, 30, 10, 16)))
+	modal_dialog.add_theme_stylebox_override("panel", UIKit.panel_style(22, Vector4(18, 30, 12, 18)))
 	modal_scroll = ScrollContainer.new()
 	modal_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	modal_dialog.add_child(modal_scroll)
@@ -432,7 +458,7 @@ func _build_layout() -> void:
 	modal_banner = Control.new()
 	modal_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	modal.add_child(modal_banner)
-	modal_close = UIKit.icon_button("close", func(): _close_modal(), 30, UIKit.CREAM, UIKit.INK)
+	modal_close = UIKit.icon_button("close", func(): _close_modal(), 28, Color(0, 0, 0, 0), UIKit.INK)
 	modal.add_child(modal_close)
 	add_child(modal)
 
@@ -461,21 +487,22 @@ func _on_resize() -> void:
 	coins_btn.size = coins_btn.get_combined_minimum_size()
 	coins_btn.size.y = sb_s.y
 	coins_btn.position = Vector2(settings_btn.position.x - 8 - coins_btn.size.x, m)
-	var bs := cat_btn.get_combined_minimum_size()
-	var by := vp.y - m - bs.y
+	var cs := cat_btn.get_combined_minimum_size()
+	var ms := map_btn.get_combined_minimum_size()
+	cat_btn.size = cs
+	map_btn.size = ms
+	place_btn.size = place_btn.get_combined_minimum_size()
+	var by := vp.y - m - cs.y
 	if narrow:
 		# 세로: 오른쪽 아래 [고양이][지도], 왼쪽 아래 조이스틱
-		map_btn.position = Vector2(vp.x - m - bs.x, by)
-		cat_btn.position = Vector2(map_btn.position.x - 8 - bs.x, by)
-		place_btn.size = place_btn.get_combined_minimum_size()
+		map_btn.position = Vector2(vp.x - m - ms.x, by)
+		cat_btn.position = Vector2(map_btn.position.x - 8 - cs.x, by)
 		place_btn.position = Vector2(vp.x - m - place_btn.size.x, by - 8 - place_btn.size.y)
 	else:
 		cat_btn.position = Vector2(m, by)
-		map_btn.position = Vector2(m + bs.x + 8, by)
-		place_btn.size = place_btn.get_combined_minimum_size()
-		place_btn.position = Vector2(map_btn.position.x + bs.x + 8, by)
-	cat_btn.size = bs
-	map_btn.size = bs
+		map_btn.position = Vector2(m + cs.x + 8, by)
+		place_btn.position = Vector2(map_btn.position.x + ms.x + 8, by)
+	place_stamp.position = Vector2(m + 2, logo.position.y + logo.size.y + 6)
 	if dev_row:
 		dev_row.position = Vector2(logo.position.x + logo.size.x + 10, m + 4)
 	# 패널
@@ -484,10 +511,10 @@ func _on_resize() -> void:
 		panel.position = Vector2(8, vp.y - h - 8)
 		panel.size = Vector2(vp.x - 16, h)
 	else:
-		var w := clampf(vp.x * 0.36, 280, 340)
-		var top := m + sb_s.y + 22
-		panel.position = Vector2(vp.x - m - w, top)
-		panel.size = Vector2(w, vp.y - top - m)
+		var w := clampf(vp.x * 0.37, 290, 350)
+		var top := m + sb_s.y + 10
+		panel.position = Vector2(vp.x - w, top)
+		panel.size = Vector2(w, vp.y - top)
 	_layout_care_card()
 	_layout_pop()
 	_layout_bars()
@@ -528,10 +555,12 @@ func _fit_modal() -> void:
 	for b in modal_banner.get_children():
 		var bs: Vector2 = b.get_combined_minimum_size()
 		b.size = bs
-		b.position = Vector2(modal_dialog.position.x + (dw - bs.x) / 2, modal_dialog.position.y - bs.y / 2)
-	modal_close.visible = modal_has_close
+		b.pivot_offset = Vector2(0, bs.y / 2)
+		b.rotation = deg_to_rad(-2.5)
+		b.position = Vector2(modal_dialog.position.x + 16, modal_dialog.position.y - bs.y / 2)
+	modal_close.visible = modal_has_close and not showcase
 	modal_close.size = modal_close.custom_minimum_size
-	modal_close.position = modal_dialog.position + Vector2(dw - modal_close.size.x * 0.7, -modal_close.size.y * 0.3)
+	modal_close.position = modal_dialog.position + Vector2(dw - modal_close.size.x - 8, 6)
 
 
 func _panel_width() -> float:
@@ -554,12 +583,12 @@ func _refresh_hud() -> void:
 # ───────────────────────── 공통 ─────────────────────────
 func toast(msg: String, ok := false) -> void:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", UIKit.panel_style(99, Vector4(14, 6, 16, 7)))
+	p.add_theme_stylebox_override("panel", UIKit.dark_style(99, Vector4(14, 6, 18, 7)))
 	var row := UIKit.hbox([], 8)
 	if ok:
 		row.add_child(UIKit.icon("sparkle_gold", 12))
 		row.add_child(UIKit.icon("check_badge", 22))
-	row.add_child(UIKit.label(msg, 14, UIKit.INK, true, false))
+	row.add_child(UIKit.label(msg, 14, "#ffffff", true, false))
 	if ok:
 		row.add_child(UIKit.icon("sparkle_gold", 12))
 	p.add_child(row)
@@ -720,18 +749,25 @@ func _head(icon: String, title: String, back: Callable = Callable()) -> void:
 	for ch in panel_banner.get_children():
 		panel_banner.remove_child(ch)
 		ch.queue_free()
+	var band := WaveBand.new()
+	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel_banner.add_child(band)
 	var ic: String = UIKit.split_icon(icon)[0] if icon != "" else ""
-	panel_banner.add_child(UIKit.banner(title, ic if ic != "" else "paw", 16))
+	var t := HBoxContainer.new()
+	t.add_theme_constant_override("separation", 7)
+	t.alignment = BoxContainer.ALIGNMENT_CENTER
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if ic != "":
+		t.add_child(UIKit.icon(ic, 18, UIKit.GREEN_INK))
+	t.add_child(UIKit.label(title, 16, UIKit.GREEN_INK, true, false))
+	panel_banner.add_child(t)
 	if back.is_valid():
-		var h := HBoxContainer.new()
-		var bb := UIKit.button("← 뒤로", back, "pale", true)
-		bb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		h.add_child(bb)
-		panel_head.add_child(h)
+		var bb := UIKit.icon_button("back", back, 30, Color(1, 1, 1, 0.75), UIKit.GREEN_INK)
+		bb.set_meta("back", true)
+		panel_banner.add_child(bb)
 	_layout_panel_deco()
 
 
-## 제목 리본은 패널 위 테두리에 걸치게, ×는 오른쪽 위
 func _layout_panel_deco() -> void:
 	panel_banner.visible = panel.visible
 	panel_close.visible = panel.visible
@@ -739,15 +775,25 @@ func _layout_panel_deco() -> void:
 	panel_rings.visible = panel.visible and notebook
 	if not panel.visible:
 		return
-	panel_rings.position = panel.position + Vector2(-12, 34)
-	panel_rings.size = Vector2(24, panel.size.y - 54)
+	panel_rings.position = panel.position + Vector2(-12, 60)
+	panel_rings.size = Vector2(24, panel.size.y - 80)
 	panel_rings.queue_redraw()
+	var band_h := 50.0
 	for b in panel_banner.get_children():
-		var bs: Vector2 = b.get_combined_minimum_size()
-		b.size = bs
-		b.position = Vector2(panel.position.x + (panel.size.x - bs.x) / 2, panel.position.y - bs.y / 2)
+		if b is WaveBand:
+			b.position = panel.position
+			b.size = Vector2(panel.size.x, band_h)
+			b.round_top_left = 24
+			b.queue_redraw()
+		elif b.has_meta("back"):
+			b.size = b.custom_minimum_size
+			b.position = panel.position + Vector2(12, (band_h - 9 - b.size.y) / 2)
+		else:
+			var bs: Vector2 = b.get_combined_minimum_size()
+			b.size = bs
+			b.position = Vector2(panel.position.x + (panel.size.x - bs.x) / 2, panel.position.y + (band_h - 9 - bs.y) / 2)
 	panel_close.size = panel_close.custom_minimum_size
-	panel_close.position = panel.position + Vector2(panel.size.x - panel_close.size.x - 8, 6)
+	panel_close.position = panel.position + Vector2(panel.size.x - panel_close.size.x - 12, (band_h - 9 - panel_close.size.y) / 2)
 
 
 func _modal_head(icon: String, title: String, close := true) -> Control:
@@ -1066,6 +1112,10 @@ func _render_care_card() -> void:
 	var id: String = c["id"]
 	var t := g.now()
 	var gr := Personality.growth_remaining(c, t)
+	if not narrow:
+		_render_care_round(c, gr, t)
+		return
+	care_card.add_theme_stylebox_override("panel", UIKit.panel_style(18, Vector4(10, 9, 10, 10)))
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
 	care_card.add_child(v)
@@ -1117,6 +1167,84 @@ func _render_care_card() -> void:
 		var mc := CenterContainer.new()
 		mc.add_child(more)
 		v.add_child(mc)
+	care_card.visible = true
+	_layout_care_card()
+
+
+## 가로 화면 돌봄: 패널 없이 이름 리본 + 둥근 반투명 버튼 (Piece by Piece 오른쪽 원형 버튼처럼)
+func _render_care_round(c: Dictionary, gr: float, t: float) -> void:
+	var id: String = c["id"]
+	care_card.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	care_card.add_child(v)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 6)
+	head.add_child(UIKit.banner(c["name"] if gr <= 0 else "%s · 아기" % c["name"], "cat", 15))
+	head.add_child(UIKit.icon_button("close", _close_care, 26, UIKit.DARK, "#ffffff"))
+	v.add_child(head)
+	if gr > 0:
+		var pill := PanelContainer.new()
+		pill.add_theme_stylebox_override("panel", UIKit.dark_style(99, Vector4(10, 2, 12, 2)))
+		pill.add_child(UIKit.hbox([UIKit.icon("clock", 13, "#ffffff"), _countdown(float(c["birthTime"]) + Params.GROWTH_WINDOW_MS, "성장까지 ", "", 11, "#ffffff")], 4))
+		pill.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		v.add_child(pill)
+	var acts := []
+	if gr > 0:
+		for a in Personality.CARE_ACTIONS:
+			acts.append({"icon": CARE_ICON.get(a["id"], "paw"), "name": _short_care(a["name"]), "cd": Personality.care_cooldown(c, a["id"], t), "cb": (func(aid): return func(): _do_care(id, aid)).call(a["id"])})
+	for a in Wellbeing.comfort(c, t):
+		if gr > 0 and a["id"] != "clean":
+			continue
+		acts.append({"icon": CARE_ICON.get(a["id"], "paw"), "name": _short_care(a["name"]), "cd": 0.0, "cb": (func(aid): return func(): _do_daily(id, aid)).call(a["id"]), "pct": a["value"]})
+	var grid := GridContainer.new()
+	grid.columns = 2 if acts.size() > 4 else 1
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 6)
+	for a in acts:
+		var cell := HBoxContainer.new()
+		cell.add_theme_constant_override("separation", 6)
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(46, 46)
+		var cd: float = a["cd"]
+		var ring := Color(UIKit.GOLD) if cd <= 0 else Color(1, 1, 1, 0.4)
+		var st := UIKit.sb(Color(1, 1, 1, 0.88), 99, 3, ring)
+		var hv := UIKit.sb(Color(1, 1, 1, 1), 99, 3, UIKit.GREEN)
+		for k in ["normal", "focus"]:
+			b.add_theme_stylebox_override(k, st)
+		b.add_theme_stylebox_override("hover", hv)
+		b.add_theme_stylebox_override("pressed", hv)
+		b.add_theme_stylebox_override("disabled", UIKit.sb(Color(1, 1, 1, 0.45), 99, 3, Color(1, 1, 1, 0.3)))
+		b.icon = UIKit.icon_tex(a["icon"] if cd <= 0 else "clock")
+		b.expand_icon = true
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		for k in ["normal", "focus", "hover", "pressed", "disabled"]:
+			var s2: StyleBox = b.get_theme_stylebox(k)
+			s2.content_margin_left = 11
+			s2.content_margin_right = 11
+			s2.content_margin_top = 11
+			s2.content_margin_bottom = 11
+		for k in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color", "icon_disabled_color"]:
+			b.add_theme_color_override(k, Color(UIKit.INK))
+		b.disabled = cd > 0
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		b.pressed.connect(a["cb"])
+		if a.has("pct"):
+			b.tooltip_text = "편안함 %d%%" % a["pct"]
+		cell.add_child(b)
+		var lab := UIKit.label(a["name"] if cd <= 0 else UIKit.fmt(cd), 14, "#ffffff", true, false)
+		lab.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.5))
+		lab.add_theme_constant_override("shadow_offset_y", 2)
+		lab.add_theme_constant_override("shadow_outline_size", 3)
+		lab.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		cell.add_child(lab)
+		if cd > 0:
+			cooldown_buttons.append({"button": b, "until": t + cd})
+		grid.add_child(cell)
+	v.add_child(grid)
+	var more := _hud_pill_button("상세 보기", func(): U["sel"] = id; U["homeMode"] = "detail"; _open_panel("home"))
+	more.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	v.add_child(more)
 	care_card.visible = true
 	_layout_care_card()
 
@@ -1176,9 +1304,9 @@ func _layout_care_card() -> void:
 		care_card.size = Vector2(w, h)
 		care_card.position = Vector2(8, vp.y - h - 8)
 	else:
-		care_card.size = Vector2(170, 0)
-		care_card.size = Vector2(170, care_card.get_combined_minimum_size().y)
-		care_card.position = Vector2(14, 70)
+		var cm := care_card.get_combined_minimum_size()
+		care_card.size = cm
+		care_card.position = Vector2(14, 156)
 
 
 # ───── 작은 팝업: 수입 받기 · 우리 관리 ─────
@@ -1448,41 +1576,69 @@ func _run_breed() -> void:
 func _show_result(r: Dictionary) -> void:
 	audio.play("birth")
 	var k: Dictionary = r["kitten"]
-	var items := [_modal_head("🐱", "새 가족")]
 	var pen := g.pen_status()
-	var mat := PanelContainer.new()
-	mat.add_theme_stylebox_override("panel", UIKit.sb("#f6ead2", 99, 0, "#ffffff", Vector4(10, 0, 10, 0)))
-	var big := UIKit.thumb(k, 220, 120)
-	var center := CenterContainer.new()
-	center.add_child(big)
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 10)
-	var left := UIKit.vbox([center, UIKit.rich("[center][b]%s[/b] %s[/center]" % [k["name"], UIKit.sex_text(k)], 15)], 2)
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(left)
+	var W := "#ffffff"
+	var orn := func(text: String) -> Control:
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 8)
+		var a := Panel.new()
+		a.custom_minimum_size = Vector2(0, 2)
+		a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		a.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		a.add_theme_stylebox_override("panel", UIKit.sb(Color(1, 1, 1, 0.85)))
+		var b2 := a.duplicate()
+		h.add_child(a)
+		h.add_child(UIKit.icon("leaf", 16, W))
+		if text != "":
+			h.add_child(UIKit.label(text, 20, W, true, false))
+		h.add_child(UIKit.icon("leaf", 16, W))
+		h.add_child(b2)
+		return h
+	var items := []
+	items.append(orn.call("새 가족이 태어났어요"))
+	var stage := HBoxContainer.new()
+	stage.alignment = BoxContainer.ALIGNMENT_CENTER
+	stage.add_theme_constant_override("separation", 14)
+	stage.add_child(UIKit.thumb(k, 256, 170))
+	var stamp := UIKit.icon("check_badge", 54)
+	stage.add_child(stamp)
+	items.append(stage)
+	items.append(UIKit.rich("[center][b]%s[/b] %s[/center]" % [k["name"], UIKit.sex_text(k)], 20, W))
+	items.append(UIKit.center_label("%s · %s · %s" % [CatEngine.grade_label(k), _coat_text(k), _pattern_text(k)], 13, Color(1, 1, 1, 0.85), true))
+	var par := HBoxContainer.new()
+	par.alignment = BoxContainer.ALIGNMENT_CENTER
+	par.add_theme_constant_override("separation", 6)
+	par.add_child(UIKit.label("부모", 12, Color(1, 1, 1, 0.75), true, false))
+	par.add_child(UIKit.thumb(r["father"], 96, 34))
+	par.add_child(UIKit.label("×", 13, W, true, false))
+	par.add_child(UIKit.thumb(r["mother"], 96, 34))
+	items.append(par)
 	if r["reward"]:
-		var rw := UIKit.box([UIKit.center_label("📖", 22, UIKit.INK), UIKit.center_label("새 도감", 13, UIKit.GREEN_INK, true), UIKit.center_label("🪙 +%d냥" % r["reward"], 14, UIKit.INK, true)], "#eef6e6", "#cfe3c0", 14, 1, 10)
-		rw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		top.add_child(rw)
-	items.append(top)
-	var parents := UIKit.hbox([UIKit.badge("부모", "#b08a5a"), UIKit.thumb(r["father"], 96, 30), UIKit.label("×", 12, UIKit.INK2, false, false), UIKit.thumb(r["mother"], 96, 30)], 6)
-	var trait_box := UIKit.vbox([UIKit.info_row("", "무늬", "%s · %s" % [_pattern_text(k), _coat_text(k)], 11), UIKit.info_row("", "희귀도", CatEngine.grade_label(k), 11)], 2)
-	trait_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	items.append(UIKit.box([UIKit.hbox([parents, trait_box], 10)], UIKit.PANEL_2, UIKit.PANEL_2, 12, 0, 8))
-	if not _tags(k).is_empty():
-		items.append(UIKit.row(_tags(k), 4))
-	if r["cost"]:
-		items.append(UIKit.center_label("교배 비용 %d냥" % r["cost"], 10, UIKit.INK2))
+		var rw := PanelContainer.new()
+		rw.add_theme_stylebox_override("panel", UIKit.sb(Color(1, 1, 1, 0.16), 99, 0, "#ffffff", Vector4(14, 4, 16, 4)))
+		rw.add_child(UIKit.hbox([UIKit.icon("book", 16, W), UIKit.label("새 도감 등록!", 13, W, true, false), UIKit.icon("coin", 16), UIKit.label("+%d냥" % r["reward"], 13, W, true, false)], 6))
+		rw.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		items.append(rw)
 	if pen["over"] > 0:
-		items.append(UIKit.label("정원을 %d마리 초과했어요. 새끼는 임시 보호 중이에요. 판매하거나 확장해야 추가 교배할 수 있어요." % pen["over"], 11, UIKit.RED))
-	items.append(UIKit.center_label("🍼 앞으로 1시간 동안 돌봐 주면 성격이 정해져요", 10, UIKit.INK2))
+		items.append(UIKit.center_label("정원을 %d마리 초과했어요. 판매하거나 확장해야 추가 교배할 수 있어요." % pen["over"], 12, "#ffd2c4", true))
+	items.append(UIKit.center_label("앞으로 1시간 동안 돌봐 주면 성격이 정해져요", 11, Color(1, 1, 1, 0.75), true))
+	items.append(orn.call(""))
 	var kid: String = k["id"]
-	items.append(UIKit.button("🏠  우리집으로", func(): _close_modal(); _open_care(kid), "leaf"))
-	modal_width = 340
+	var go := UIKit.button("🏠 우리집으로", func(): _close_modal(); _open_care(kid), "leaf")
+	go.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	go.custom_minimum_size = Vector2(180, 0)
+	items.append(go)
+	showcase = true
+	modal_dim.color = Color(0.07, 0.18, 0.16, 0.78)
+	modal_dialog.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	modal_width = 460
+	for ch in modal_banner.get_children():
+		modal_banner.remove_child(ch)
+		ch.queue_free()
+	modal_banner_set = true
 	_open_modal(items)
 
 
-# ───── 도감 ─────
 func _dex_view() -> void:
 	var tot := g.dex_totals()
 	var total_kinds: int = Genetics.PHENOTYPE_ORDER.size() + 8
@@ -1662,9 +1818,7 @@ func _npc_view() -> void:
 	var face := PanelContainer.new()
 	face.add_theme_stylebox_override("panel", UIKit.sb(UIKit.PANEL_2, 18, 0, "#ffffff", Vector4(2, 2, 2, 0)))
 	face.add_child(UIKit.npc_portrait(_npc_index(nid), 192, 84))
-	var name_pill := PanelContainer.new()
-	name_pill.add_theme_stylebox_override("panel", UIKit.sb("#ffffff", 99, 1, UIKit.LINE, Vector4(10, 1, 10, 1)))
-	name_pill.add_child(UIKit.label(n["name"], 12, UIKit.INK, true, false))
+	var name_pill := UIKit.banner(n["name"], "", 13)
 	name_pill.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	var talk := UIKit.vbox([name_pill, UIKit.label("함께 교환하거나\n교배할까요?", 12, UIKit.INK, false, true)], 5)
 	talk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1683,7 +1837,11 @@ func _npc_view() -> void:
 	var sel = g.cat(U["npcSel"]) if U["npcSel"] != null else null
 	if sel != null:
 		var sid: String = sel["id"]
-		panel_body.add_child(UIKit.hbox([UIKit.thumb(sel, 96, 40), UIKit.vbox([UIKit.rich("[b]%s[/b] %s" % [sel["name"], UIKit.sex_text(sel)], 12), UIKit.label(_desc(sel), 10, UIKit.INK2, false, false)], 0), UIKit.expand(), _badge(sel)], 6))
+		var info := UIKit.vbox([UIKit.rich_inline("[b]%s[/b] %s" % [sel["name"], UIKit.sex_text(sel)], 13), UIKit.label(_desc(sel), 11, UIKit.INK2, false, false)], 0)
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var badge := _badge(sel)
+		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		panel_body.add_child(UIKit.hbox([UIKit.thumb(sel, 96, 40), info, badge], 6))
 		panel_body.add_child(UIKit.pair(UIKit.button("🔄  교환", func(): _open_trade(nid, sid), "leaf"), UIKit.button("💗  교배 신청", func(): _npc_breed(sid), "gray")))
 		panel_body.add_child(UIKit.button("자세히 보기", func(): _show_detail(sid, true), "pale", true))
 	panel_body.add_child(UIKit.hint("이웃은 교환과 교배 신청을 언제나 수락해요."))
@@ -1721,6 +1879,10 @@ func _close_modal() -> void:
 	if not modal.visible:
 		return
 	modal.visible = false
+	if showcase:
+		showcase = false
+		modal_dim.color = Color(0.25, 0.2, 0.12, 0.28)
+		modal_dialog.add_theme_stylebox_override("panel", UIKit.panel_style(22, Vector4(18, 30, 12, 18)))
 	modal_width = 340
 	for ch in modal_body.get_children():
 		ch.queue_free()
@@ -2440,7 +2602,12 @@ func _update_location_menus() -> void:
 			break
 	place_btn.visible = here != "" and not (U["open"] and U["tab"] == here) and watching_id == null and not (narrow and (U["open"] or U["care"] != null))
 	if here != "":
-		place_btn.text = PLACE_BTN[here]
+		var parts := UIKit.split_icon(PLACE_BTN[here])
+		place_btn.text = parts[1]
+		place_btn.icon = UIKit.icon_tex(parts[0]) if parts[0] != "" else null
+		place_num.text = "%02d" % {"breed": 1, "shop": 2, "dex": 3, "npc": 4}[here]
+		place_name.text = _place_short(here if here != "npc" else ("npc:" + str(U["npc"] if U["npc"] != null else g.npcs[0]["id"])))
+	place_stamp.visible = here != "" and watching_id == null and not (narrow and U["open"])
 	if U["open"] and U["tab"] != "home" and not world.can_open(U["tab"]):
 		U["open"] = false
 		render()
@@ -2574,4 +2741,5 @@ func _every_second() -> void:
 				render()
 				return
 			var left2: float = b["until"] - t
-			b["button"].text = UIKit.fmt(left2)
+			if narrow:
+				b["button"].text = UIKit.fmt(left2)

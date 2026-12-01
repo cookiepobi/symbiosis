@@ -177,6 +177,11 @@ func _capture_steps(path: String, steps: String) -> void:
 			"tray":
 				var tp: Vector3 = world.litter_tray.global_position
 				world.teleport(tp.x + 0.8, tp.z + 1.6)
+			"atbreed":
+				var zb = world.zone_pos("breed")
+				world.teleport(zb.x, zb.y)
+			"skipbreed":
+				ui.breed_stage.clear()
 			"mobile":
 				get_window().size = Vector2i(430, 900)
 			"detail":

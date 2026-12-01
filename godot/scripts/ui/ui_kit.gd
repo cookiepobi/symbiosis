@@ -1,8 +1,9 @@
 class_name UIKit
 extends RefCounted
-## 공통 UI 모양 (2026-12 UI 개편 · MEOW VILLAGE 컨셉 시트 아트 스타일).
-## - 크림 패널 + 따뜻한 갈색 테두리 + 부드러운 그림자, 제목은 위 테두리에 걸친 리본(배너)
-## - 통통한 버튼: 아래쪽 두꺼운 입술(눌린 듯한 입체감), 주요 동작은 부드러운 초록, 보조는 세이지
+## 공통 UI 모양 (2026-12 UI 개편 · 레퍼런스: Steam "Piece by Piece"(수리 가게 게임) + MEOW VILLAGE 컨셉 시트).
+## - 테두리 없는 평평한 크림 패널 + 부드러운 그림자, 패널 머리는 민트 띠 + 물결 가장자리
+## - 목록은 베이지 알약 줄, 선택은 민트. 이름표·제목은 기울어진 초록 리본
+## - 작은 HUD·안내는 반투명 어두운 알약 + 흰 글자, 결과 화면은 어두운 막 + 흰 선 장식 + 도장
 ## - 이모지 대신 둥근 선 아이콘(assets/ui/icons), 글자는 둥근 Jua
 ## 크기는 컨셉 시트 화면(가로 약 900 논리 px)의 90% 기준 (확대는 GameUI가 content_scale_factor로)
 
@@ -24,6 +25,11 @@ const PEACH := "#f2a68a"        # 주의·강조
 const PEACH_D := "#d68468"
 const PEACH_BG := "#fde3d6"
 const GOLD := "#f1b649"         # 선택 표시
+const ROW := "#f2e3c8"          # 목록 줄·보조 버튼 (베이지)
+const MINT := "#c3e6cb"         # 선택된 줄
+const MINT_BAND := "#d6edd9"    # 패널 머리 띠
+const RIBBON := "#4f8a5d"       # 이름표 리본
+const DARK := Color(0.12, 0.2, 0.16, 0.66)   # 반투명 어두운 알약
 const RED := "#d4573f"
 const HUD := Color("#fff8ea")
 # 예전 이름(다른 스크립트 호환)
@@ -66,15 +72,19 @@ static func sb(bg, radius := 0, border := 0, border_color = "#ffffff", pad := Ve
 
 
 ## 떠 있는 패널·팝업 바탕 (크림 + 갈색 테두리 + 부드러운 그림자)
-static func panel_style(radius := 20, pad := Vector4(14, 12, 14, 12)) -> StyleBoxFlat:
-	var s := sb(PANEL, radius, 3, OUTLINE, pad)
-	s.shadow_color = Color(0.33, 0.22, 0.1, 0.22)
-	s.shadow_size = 12
-	s.shadow_offset = Vector2(0, 5)
+static func panel_style(radius := 22, pad := Vector4(14, 12, 14, 12)) -> StyleBoxFlat:
+	var s := sb(PANEL, radius, 0, "#ffffff", pad)
+	s.shadow_color = Color(0.25, 0.17, 0.08, 0.22)
+	s.shadow_size = 16
+	s.shadow_offset = Vector2(0, 6)
 	return s
 
 
-## 입체 버튼 바탕: 아래쪽 입술(lip)을 단색 그림자로
+## 반투명 어두운 알약 (HUD 버튼·안내·토스트)
+static func dark_style(radius := 99, pad := Vector4(12, 4, 14, 4)) -> StyleBoxFlat:
+	return sb(DARK, radius, 0, "#ffffff", pad)
+
+
 static func lip_style(bg, lip, radius := 14, border := 0, border_color = "#ffffff", pad := Vector4(16, 7, 16, 7), lip_h := 4) -> StyleBoxFlat:
 	var s := sb(bg, radius, border, border_color, pad)
 	s.shadow_color = Color(lip) if lip is String else lip
@@ -252,8 +262,8 @@ static func section(text: String) -> Control:
 ## [바탕, 입술, 글자, 테두리]
 const BTN := {
 	"leaf": [GREEN, GREEN_D, "#ffffff", GREEN_D], "green": [GREEN, GREEN_D, "#ffffff", GREEN_D], "blue": [GREEN, GREEN_D, "#ffffff", GREEN_D],
-	"peach": [PEACH, PEACH_D, "#ffffff", PEACH_D], "gray": [SAGE, SAGE_D, SAGE_INK, SAGE_D], "sage": [SAGE, SAGE_D, SAGE_INK, SAGE_D],
-	"pale": ["#fffaf0", LINE, INK, LINE],
+	"peach": [PEACH, PEACH_D, "#ffffff", PEACH_D], "gray": [ROW, "#dcc69f", INK, ROW], "sage": [ROW, "#dcc69f", INK, ROW],
+	"pale": ["#fffaf0", "#e9dbbe", INK, "#fffaf0"],
 }
 
 
@@ -265,11 +275,12 @@ static func button(text: String, cb: Callable = Callable(), variant := "leaf", s
 	var c: Array = BTN[variant]
 	var pad := Vector4(11, 4, 11, 4) if small else Vector4(16, 7, 16, 7)
 	var r := 11 if small else 14
-	var lip := 3 if small else 4
-	b.add_theme_stylebox_override("normal", lip_style(c[0], c[1], r, 2, c[3], pad, lip))
-	b.add_theme_stylebox_override("hover", lip_style(Color(c[0]).lightened(0.07), c[1], r, 2, c[3], pad, lip))
-	b.add_theme_stylebox_override("pressed", lip_style(Color(c[0]).darkened(0.03), c[1], r, 2, c[3], Vector4(pad.x, pad.y + 2, pad.z, pad.w - 2), 1))
-	b.add_theme_stylebox_override("disabled", lip_style("#ebe3d3", "#d5c9b2", r, 2, "#d5c9b2", pad, lip))
+	var lip := 2 if small else 3
+	r = 99
+	b.add_theme_stylebox_override("normal", lip_style(c[0], c[1], r, 0, c[3], pad, lip))
+	b.add_theme_stylebox_override("hover", lip_style(Color(c[0]).lightened(0.07), c[1], r, 0, c[3], pad, lip))
+	b.add_theme_stylebox_override("pressed", lip_style(Color(c[0]).darkened(0.03), c[1], r, 0, c[3], Vector4(pad.x, pad.y + 2, pad.z, pad.w - 2), 1))
+	b.add_theme_stylebox_override("disabled", lip_style("#ece5d6", "#ddd2bd", r, 0, "#ddd2bd", pad, lip))
 	b.add_theme_stylebox_override("focus", sb(Color(0, 0, 0, 0), r, 2, GOLD, pad))
 	b.add_theme_font_override("font", Fonts.title())
 	b.add_theme_font_size_override("font_size", 12 if small else 15)
@@ -296,8 +307,8 @@ static func icon_button(text: String, cb: Callable, size := 26, bg = Color(0, 0,
 	var b := Button.new()
 	var name: String = text if icon_tex(text) != null and text.length() > 1 else (split_icon(text)[0] if split_icon(text)[0] != "" else "")
 	var clear: bool = bg is Color and bg.a == 0
-	var st := sb(bg, 99) if clear else sb(bg, 99, 2, OUTLINE)
-	var hv := sb(Color(SAGE), 99) if clear else sb(Color(bg).lightened(0.06) if bg is String else bg.lightened(0.06), 99, 2, OUTLINE)
+	var st := sb(bg, 99)
+	var hv := sb(Color(ROW), 99) if clear else sb(Color(bg).lightened(0.08) if bg is String else bg.lightened(0.08), 99)
 	b.add_theme_stylebox_override("normal", st)
 	b.add_theme_stylebox_override("hover", hv)
 	b.add_theme_stylebox_override("pressed", hv)
@@ -328,28 +339,28 @@ static func icon_button(text: String, cb: Callable, size := 26, bg = Color(0, 0,
 
 
 ## 제목 리본: 위 테두리에 걸치는 크림색 알약 (아이콘 + 제목)
-static func banner(title: String, icon_name := "paw", size := 17) -> PanelContainer:
+static func banner(title: String, icon_name := "paw", size := 15) -> PanelContainer:
 	var p := PanelContainer.new()
-	var s := sb("#fff7e4", 99, 3, OUTLINE, Vector4(18, 4, 20, 5))
-	s.shadow_color = Color(0.33, 0.22, 0.1, 0.12)
-	s.shadow_size = 4
+	var s := sb(RIBBON, 5, 0, "#ffffff", Vector4(14, 3, 16, 4))
+	s.skew = Vector2(0.22, 0)
+	s.shadow_color = Color(0.1, 0.2, 0.12, 0.25)
+	s.shadow_size = 3
 	s.shadow_offset = Vector2(0, 2)
 	p.add_theme_stylebox_override("panel", s)
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 7)
+	h.add_theme_constant_override("separation", 6)
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	if icon_name != "":
-		h.add_child(icon(icon_name, int(size * 1.15), INK))
-	h.add_child(label(title, size, INK, true, false))
+		h.add_child(icon(icon_name, int(size * 1.1), "#ffffff"))
+	h.add_child(label(title, size, "#ffffff", true, false))
 	p.add_child(h)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return p
 
 
-## 분할 탭 (목록|상세 등). items: [[key, text], ...]
 static func segmented(items: Array, current: String, cb: Callable, size := 13) -> Control:
 	var bg := PanelContainer.new()
-	bg.add_theme_stylebox_override("panel", sb("#f6ead3", 12, 2, LINE, Vector4(3, 3, 3, 3)))
+	bg.add_theme_stylebox_override("panel", sb(ROW, 99, 0, "#ffffff", Vector4(3, 3, 3, 3)))
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 3)
 	bg.add_child(h)
@@ -360,9 +371,9 @@ static func segmented(items: Array, current: String, cb: Callable, size := 13) -
 		var b := Button.new()
 		b.text = parts[1]
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var st := lip_style(GREEN, GREEN_D, 10, 0, "#ffffff", Vector4(10, 3, 10, 3), 2) if on else sb(Color(0, 0, 0, 0), 10, 0, "#ffffff", Vector4(10, 3, 10, 3))
+		var st := lip_style(GREEN, GREEN_D, 99, 0, "#ffffff", Vector4(10, 3, 10, 3), 2) if on else sb(Color(0, 0, 0, 0), 99, 0, "#ffffff", Vector4(10, 3, 10, 3))
 		b.add_theme_stylebox_override("normal", st)
-		b.add_theme_stylebox_override("hover", st if on else sb("#efe2c8", 10, 0, "#ffffff", Vector4(10, 3, 10, 3)))
+		b.add_theme_stylebox_override("hover", st if on else sb("#ead6b2", 99, 0, "#ffffff", Vector4(10, 3, 10, 3)))
 		b.add_theme_stylebox_override("pressed", st)
 		b.add_theme_stylebox_override("focus", st)
 		b.add_theme_font_override("font", Fonts.title())
@@ -381,26 +392,30 @@ static func segmented(items: Array, current: String, cb: Callable, size := 13) -
 	return bg
 
 
-## 폴더 탭 (내 고양이 | 이웃 | 동물샵) — 위가 둥근 탭, 선택은 초록
 static func folder_tabs(items: Array, current: String, cb: Callable, size := 12) -> Control:
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 4)
+	h.add_theme_constant_override("separation", 6)
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	for it in items:
 		var key: String = it[0]
 		var on := key == current
+		var parts := split_icon(it[1])
 		var b := Button.new()
-		b.text = it[1]
+		b.text = parts[1]
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var st := sb(GREEN if on else "#f3e6cc", 0, 2, GREEN_D if on else LINE, Vector4(8, 4, 8, 4))
-		st.corner_radius_top_left = 12
-		st.corner_radius_top_right = 12
-		st.border_width_bottom = 0
+		var st := lip_style(GREEN if on else ROW, GREEN_D if on else "#dcc69f", 12, 0, "#ffffff", Vector4(8, 5, 8, 5), 3)
 		for k in ["normal", "hover", "pressed", "focus"]:
 			b.add_theme_stylebox_override(k, st)
 		b.add_theme_font_override("font", Fonts.title())
 		b.add_theme_font_size_override("font_size", size)
+		var col := Color.WHITE if on else Color(INK)
 		for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-			b.add_theme_color_override(k, Color.WHITE if on else Color(INK))
+			b.add_theme_color_override(k, col)
+		if parts[0] != "":
+			b.icon = icon_tex(parts[0])
+			b.add_theme_constant_override("icon_max_width", size + 4)
+			for k in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color"]:
+				b.add_theme_color_override(k, col)
 		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		b.pressed.connect(func(): cb.call(key))
 		h.add_child(b)
@@ -408,9 +423,9 @@ static func folder_tabs(items: Array, current: String, cb: Callable, size := 12)
 
 
 static func chip(text: String, on := false, cb: Callable = Callable()) -> Control:
-	var bg := GREEN if on else "#fffaf0"
-	var border := GREEN_D if on else LINE
-	var color := "#ffffff" if on else INK
+	var bg := MINT if on else ROW
+	var border := MINT if on else ROW
+	var color := GREEN_INK if on else INK
 	if cb.is_valid():
 		var b := Button.new()
 		b.text = text
@@ -452,7 +467,9 @@ static func tab_pill(text: String, color: String) -> Control:
 
 static func box(children: Array, bg := "#ffffff", border := LINE, radius := 14, border_w := 2, pad := 10) -> PanelContainer:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", sb(bg, radius, border_w, border, Vector4(pad, pad, pad, pad)))
+	# Piece by Piece처럼 테두리 없이 면으로: 흰 칸은 연한 베이지로
+	var fill = "#fbf3e3" if (bg is String and bg == "#ffffff") else bg
+	p.add_theme_stylebox_override("panel", sb(fill, radius, 0, border, Vector4(pad, pad, pad, pad)))
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 5)
 	for c in children:
@@ -507,7 +524,7 @@ static func expand() -> Control:
 static func bar(ratio: float, height := 10) -> Control:
 	var back := Panel.new()
 	back.custom_minimum_size = Vector2(0, height)
-	back.add_theme_stylebox_override("panel", sb("#efe3cb", 99, 2, LINE))
+	back.add_theme_stylebox_override("panel", sb("#efe3cb", 99))
 	back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -516,9 +533,9 @@ static func bar(ratio: float, height := 10) -> Control:
 	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	back.add_child(fill)
 	back.resized.connect(func():
-		fill.position = Vector2(2, 2)
-		var w := (back.size.x - 4) * clampf(ratio, 0, 1)
-		fill.size = Vector2(maxf(back.size.y - 4, w) if ratio > 0 else 0.0, back.size.y - 4))
+		fill.position = Vector2.ZERO
+		var w := back.size.x * clampf(ratio, 0, 1)
+		fill.size = Vector2(maxf(back.size.y, w) if ratio > 0 else 0.0, back.size.y))
 	return back
 
 
@@ -559,7 +576,7 @@ static func thumb(cat: Dictionary, px := 130, display := 0) -> TextureRect:
 ## 고양이 그림 칸: 밝은 크림 바탕 + 아래쪽 따뜻한 그라데이션 (컨셉 카드처럼)
 static func thumb_bg(cat: Dictionary, px := 130, display := 0, radius := 12) -> PanelContainer:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", sb("#fdf6e8", radius, 2, LINE))
+	p.add_theme_stylebox_override("panel", sb("#f7ecd6", radius))
 	p.add_child(thumb(cat, px, display))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return p
