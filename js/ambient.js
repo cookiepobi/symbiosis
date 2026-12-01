@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 
 const COTTAGES = new Set(['red_hip_cottage', 'red_hip_cottage_2', 'red_timber_cottage', 'green_hip_cottage', 'green_timber_cottage']);
-// 굴뚝 자리 (에셋 원래 좌표 x, z, 그 자리 지붕 높이) — 지붕 위로 0.5쯤 솟게
-const CHIMNEY = { red_hip_cottage: [0.5, -0.42, 2.02], red_hip_cottage_2: [0.52, -0.42, 1.97], green_hip_cottage: [0.52, -0.45, 2.02], red_timber_cottage: [0.9, -0.28, 1.76], green_timber_cottage: [0.9, -0.28, 1.78] };
+// 집 모델에 원래 있는 흰 굴뚝 꼭대기 (에셋 좌표 x, z, 굴뚝 윗면 높이)
+const CHIMNEY = { red_hip_cottage: [0.52, -0.95, 2.16], red_hip_cottage_2: [0.53, -0.87, 2.18], green_hip_cottage: [0.55, -0.77, 2.16], red_timber_cottage: [0.77, -0.53, 2.38], green_timber_cottage: [0.65, -0.67, 2.38] };
 const PUFFS = 7, PUFF_LIFE = 3.6;
 
 function softDot() {
@@ -32,7 +32,6 @@ export class Ambient {
     this.scene = scene; this.dot = softDot(); this.puff = puffTex();
     this.grass = []; this.mushrooms = []; this.lanterns = []; this.signs = []; this.chimneys = []; this.scan = 0;
     globalThis.__ambientStats = () => ({ chimneys: this.chimneys.length, grass: this.grass.length, mushrooms: this.mushrooms.length, lanterns: this.lanterns.length, signs: this.signs.length });
-    this.brick = new THREE.MeshToonMaterial({ color: 0xa8705a }); this.cap = new THREE.MeshToonMaterial({ color: 0x6e4a3c });
   }
 
   /* 소품을 새로 불러올 때마다 호출 */
@@ -42,16 +41,15 @@ export class Ambient {
       const a = o.userData.prop?.asset, ph = i * 1.7 % (Math.PI * 2);
       if (a === 'tall_grass_clump') this.grass.push({ o, ph });
       else if (a === 'mushroom_red' || a === 'mushroom_brown_cluster') this.mushrooms.push({ o, base: o.scale.x, x: 0, v: 0 });
-      else if (a === 'wood_lantern_post') {
-        const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.dot, color: 0xffc56a, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending }));
-        glow.position.set(-0.3, 1.2, 0.02); glow.scale.setScalar(0.55); o.add(glow);
-        this.lanterns.push({ glow, ph });
+      else if (a === 'apple') {   // 바닥 사과: 하나하나 살짝 다른 각도로 기울임
+        const r1 = Math.sin(i * 12.9898) * 43758.5453, r2 = Math.sin(i * 78.233) * 12345.678;
+        o.rotation.x = (r1 - Math.floor(r1) - 0.5) * 0.7; o.rotation.z = (r2 - Math.floor(r2) - 0.5) * 0.7;
       }
       const swing = o.getObjectByName('swing'); if (swing) this.signs.push({ s: swing, ph });
     });
   }
 
-  /* 집(오두막) 지붕에 굴뚝을 붙이고 연기를 피움. 이웃 집은 늦게 지어지므로 update에서 주기적으로 다시 훑음 */
+  /* 집(오두막)의 원래 굴뚝에서 연기를 피움. 이웃 집은 늦게 지어지므로 update에서 주기적으로 다시 훑음 */
   setHouses() {
     // 사라진 집의 연기 정리
     this.chimneys = this.chimneys.filter(c => {
@@ -63,18 +61,14 @@ export class Ambient {
     this.scene.traverse(o => { if (COTTAGES.has(o.name) && !COTTAGES.has(o.parent?.name) && !o.userData.chimney) found.push(o); });
     found.forEach(h => {
       h.userData.chimney = true;
-      const k = this.chimneys.length, [cx, cz, ry] = CHIMNEY[h.name] || [0.5, -0.4, 2.0];
-      const stack = new THREE.Group(); stack.position.set(cx, ry - 0.18, cz);
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.62, 0.26), this.brick); body.position.y = 0.31;
-      const top = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.07, 0.32), this.cap); top.position.y = 0.64;
-      const mouth = new THREE.Object3D(); mouth.position.y = 0.7;
-      stack.add(body, top, mouth); h.add(stack);
+      const k = this.chimneys.length, [cx, cz, top] = CHIMNEY[h.name] || [0.5, -0.8, 2.2];
+      const mouth = new THREE.Object3D(); mouth.position.set(cx, top + 0.04, cz); h.add(mouth);
       const puffs = [];
       for (let i = 0; i < PUFFS; i++) {
         const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.puff, color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false }));
         this.scene.add(sp); puffs.push({ sp, age: (i / PUFFS) * PUFF_LIFE + k * 0.37, dx: 0, dz: 0 });
       }
-      this.chimneys.push({ stack, mouth, puffs });
+      this.chimneys.push({ stack: mouth, mouth, puffs });
     });
   }
 

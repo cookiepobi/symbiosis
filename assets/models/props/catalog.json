@@ -5,7 +5,7 @@
    "id": "apple_tree",
    "name": "사과나무",
    "category": "nature",
-   "file": "apple_tree.glb",
+   "file": "apple_tree_v2.glb",
    "thumb": null,
    "size": [
     2.204,
@@ -1005,7 +1005,7 @@
    "id": "apple_crate",
    "name": "사과 상자",
    "category": "furniture",
-   "file": "apple_crate.glb",
+   "file": "apple_crate_v2.glb",
    "thumb": null,
    "size": [
     0.92,
@@ -1167,7 +1167,7 @@
    "id": "apple_cart",
    "name": "사과 수레",
    "category": "furniture",
-   "file": "apple_cart.glb",
+   "file": "apple_cart_v2.glb",
    "thumb": null,
    "size": [
     1.3,
@@ -1194,7 +1194,7 @@
    "id": "picnic_set",
    "name": "피크닉 세트",
    "category": "furniture",
-   "file": "picnic_set.glb",
+   "file": "picnic_set_v2.glb",
    "thumb": null,
    "size": [
     1.35,
@@ -1221,7 +1221,7 @@
    "id": "apple",
    "name": "사과",
    "category": "furniture",
-   "file": "apple_v3.glb",
+   "file": "apple_v4.glb",
    "thumb": null,
    "size": [
     0.24,
