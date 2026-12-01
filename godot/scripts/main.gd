@@ -180,6 +180,25 @@ func _capture_steps(path: String, steps: String) -> void:
 			"atbreed":
 				var zb = world.zone_pos("breed")
 				world.teleport(zb.x, zb.y)
+			"gonav":
+				ui._navigate("shop")
+			"fxcare", "fxclick", "fxarrive":
+				var cid = g.mine[g.mine.size() - 1]
+				if step == "fxcare":
+					ui._open_care(cid)
+					await get_tree().create_timer(0.6).timeout
+					ui._do_daily(cid, "pet")
+				elif step == "fxclick":
+					var pp: Vector2 = world.player_xz() + Vector2(2.5, 1.5)
+					world.fx.click_ripple(pp)
+					var sp: Vector2 = world.camera.unproject_position(Vector3(pp.x, world.T(pp.x, pp.y), pp.y))
+					FxBurst.spawn(ui.click_layer, sp, {"lines": 8, "r0": 5, "r1": 18, "width": 2.4, "life": 0.38, "color": Color("#f6c445"), "ring": true})
+				else:
+					world.fx.arrive_burst(world.player_xz())
+					world.hooks["on_arrive"].call("shop")
+				await get_tree().create_timer(0.18).timeout
+				get_viewport().get_texture().get_image().save_png(path.replace(".png", "_%d.png" % n))
+				n += 1
 			"skipbreed":
 				ui.breed_stage.clear()
 			"mobile":

@@ -73,6 +73,7 @@ var stick_knob: Panel
 var breed_overlay: Control
 var breed_stage: BreedStage
 var lab_layer: Control
+var click_layer: Control   # 모든 창 위: 클릭 반짝임
 var dev_row: HBoxContainer
 
 var countdowns: Array = []       # {label, until, prefix, suffix}
@@ -110,6 +111,10 @@ func _ready() -> void:
 			journey_label.text = "%s(으)로 이동 중" % _place_short(id) if id != null else " "
 			_layout_bars(),
 		"on_cat": _on_world_cat,
+		"on_arrive": func(_id):
+			# 도착: 집사 머리 위로 금색 선이 크게 퍼지고 발자국이 톡
+			var sp: Vector2 = world.player_screen_pos(2.4)
+			FxBurst.spawn(fx_layer, sp, {"lines": 12, "r0": 10, "r1": 46, "width": 3.0, "life": 0.7, "ring": true, "icon": UIKit.icon_tex("pin_paw"), "icon_size": 30, "rise": 16}),
 		"on_focus": func(id):
 			watching_id = id
 			watching_pill.visible = id != null
@@ -149,6 +154,23 @@ func _ready() -> void:
 
 
 ## 창 크기에 맞춰 UI 배율을 정함: 가로 화면은 논리 900×506, 세로 화면은 논리 너비 470
+func _input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		FxBurst.spawn(click_layer, e.position, {"lines": 8, "r0": 5, "r1": 18, "width": 2.4, "life": 0.38, "color": Color("#f6c445"), "ring": true})
+
+
+## 돌봄 이펙트: 고양이 머리 위에서 하트가 톡 튀어 오르고 분홍·금색 선이 퍼짐 (컨셉 09)
+func _care_fx(id: String, action: String) -> void:
+	var sp = world.cat_screen_pos(id, 1.5)
+	if sp == null:
+		sp = get_viewport_rect().size / 2
+	var icon_name := "heart_pink"
+	FxBurst.spawn(fx_layer, sp, {"lines": 10, "r0": 8, "r1": 34, "width": 2.6, "life": 0.9, "color": Color("#f6a9b9"), "icon": UIKit.icon_tex(icon_name), "icon_size": 26, "rise": 34})
+	FxBurst.spawn(fx_layer, sp + Vector2(0, -6), {"lines": 6, "r0": 14, "r1": 40, "width": 2.0, "life": 0.6, "color": Color("#f6c445")})
+	if action == "clean":
+		FxBurst.spawn(fx_layer, sp + Vector2(18, -10), {"lines": 0, "life": 0.8, "icon": UIKit.icon_tex("sparkle_gold"), "icon_size": 18, "rise": 20})
+
+
 func _apply_scale() -> void:
 	var win := get_window()
 	var phys := Vector2(win.size)
@@ -521,13 +543,16 @@ func _build_layout() -> void:
 	lab_layer = Control.new()
 	lab_layer.visible = false
 	add_child(lab_layer)
+	click_layer = Control.new()
+	click_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(click_layer)
 
 
 func _on_resize() -> void:
 	var vp := get_viewport_rect().size
 	position = Vector2.ZERO
 	size = vp
-	for full in [modal, breed_overlay, lab_layer, fx_layer, hud]:
+	for full in [modal, breed_overlay, lab_layer, fx_layer, hud, click_layer]:
 		full.position = Vector2.ZERO
 		full.size = vp
 	narrow = vp.x < 600 or vp.y > vp.x * 1.05
@@ -1148,6 +1173,8 @@ func _family_tree(c: Dictionary) -> Control:
 # ───── 돌봄 카드 (월드에서 고양이를 누르면) ─────
 func _open_care(id: String) -> void:
 	U["care"] = id
+	if world.fx:
+		world.fx.focus_cat(id, true)
 	U["sel"] = id
 	if narrow:
 		U["open"] = false
@@ -1163,6 +1190,8 @@ func _close_care() -> void:
 
 
 func _render_care_card() -> void:
+	if world.fx and world.fx.cat_id != U["care"]:
+		world.fx.focus_cat(U["care"], false)
 	for ch in care_card.get_children():
 		care_card.remove_child(ch)
 		ch.queue_free()
@@ -2371,7 +2400,7 @@ func _do_care(id: String, a: String) -> void:
 	if not r["ok"]:
 		toast(r["msg"])
 	else:
-		fx(r["fx"], 5)
+		_care_fx(id, a)
 		audio.play(a)
 		world.react(id, a)
 	render()
@@ -2380,7 +2409,7 @@ func _do_care(id: String, a: String) -> void:
 func _do_daily(id: String, a: String) -> void:
 	var r := g.care_daily(id, a)
 	if r["ok"]:
-		fx(r["fx"])
+		_care_fx(id, a)
 		audio.play(a)
 		world.react(id, a)
 		if a == "clean":

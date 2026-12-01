@@ -28,7 +28,8 @@ var pens := {}
 var cat_objs := {}
 var npc_avatars: Array = []
 var pulsers: Array = []
-var near_items: Array = []   # 도착했을 때만 보이는 이름표·바닥 표시 [{node, zone, dist}]
+var near_items: Array = []
+var fx: WorldFx   # 클릭·이동·도착·돌봄 이펙트   # 도착했을 때만 보이는 이름표·바닥 표시 [{node, zone, dist}]
 var clickables: Array = []
 var keys := {}
 var target = null              # Vector2 또는 null
@@ -103,6 +104,8 @@ func _ready() -> void:
 	player.position = Vector3(start["x"], T(start["x"], start["z"]), start["z"])
 	add_child(player)
 	_load_props(layout["props"])
+	fx = WorldFx.new().setup(self)
+	add_child(fx)
 	snap_camera()
 
 
@@ -1164,6 +1167,8 @@ func pick(screen: Vector2) -> void:
 		stop_watching()
 		cancel_journey()
 		set_route(Vector2(gp.x, gp.z))
+		if fx:
+			fx.click_ripple(Vector2(gp.x, gp.z))
 
 
 ## 광선과 지형 바닥의 교점 (웹: ground 메시 raycast). 0.25 간격으로 나아가다 넘으면 이분법
@@ -1241,6 +1246,8 @@ func go_to_zone(id: String) -> bool:
 	if not set_route(Vector2(zone["x"], zone["z"])):
 		return false
 	destination = id
+	if fx:
+		fx.set_journey(([target] if target != null else []) + waypoints, Vector2(zone["x"], zone["z"]))
 	_hook("on_journey", [id])
 	return true
 
@@ -1255,6 +1262,8 @@ func cancel_journey() -> void:
 	target = null
 	waypoints = []
 	destination = null
+	if fx:
+		fx.clear_journey()
 	_hook("on_journey", [null])
 
 
@@ -1316,6 +1325,21 @@ func react(id: String, action: String) -> void:
 	o["activity"] = "care"
 	o["partnerId"] = null
 	o["shelterId"] = null
+
+
+## 화면 좌표 (이펙트용). 안 보이면 null
+func cat_screen_pos(id, lift := 1.4):
+	var o = cat_objs.get(id)
+	if o == null:
+		return null
+	var p: Vector3 = o["holder"].global_position + Vector3(0, lift, 0)
+	if camera.is_position_behind(p):
+		return null
+	return camera.unproject_position(p)
+
+
+func player_screen_pos(lift := 1.2) -> Vector2:
+	return camera.unproject_position(player.position + Vector3(0, lift, 0))
 
 
 func activity_of(id) -> String:
@@ -1628,6 +1652,9 @@ func check_zones() -> void:
 		_hook("on_location", [nearby])
 	if destination != null and nearby.any(func(z): return z["id"] == destination):
 		var id = destination
+		if fx:
+			fx.arrive_burst(p)
+		_hook("on_arrive", [id])
 		cancel_journey()
 		if enabled:
 			_hook("on_zone", [id, false])
