@@ -24,6 +24,12 @@ func setup(p: Dictionary, z: Array, pl: Vector2, n: Array) -> VillageMapView:
 	return self
 
 
+static func zone_icon(id) -> String:
+	if str(id).begins_with("npc:"):
+		return "home"
+	return {"shop": "shop", "breed": "heart", "dex": "book", "home": "fence"}.get(str(id), "pin")
+
+
 func _label_text(id) -> String:
 	if str(id).begins_with("npc:"):
 		for i in npcs.size():
@@ -37,7 +43,7 @@ func _draw() -> void:
 	var k := minf(size.x / 600.0, size.y / 370.0)
 	var off := Vector2((size.x - 600 * k) / 2, (size.y - 370 * k) / 2)
 	var P := func(v: Vector2) -> Vector2: return off + Locations.map_point(v) * k
-	draw_style_box(UIKit.sb("#cfe5b8", int(12 * k)), Rect2(off, Vector2(600, 370) * k))
+	draw_style_box(UIKit.sb("#cfe5b8", int(14 * k), 3, UIKit.OUTLINE), Rect2(off, Vector2(600, 370) * k))
 	var road := Color("#ead7ae")
 	var MB := Locations.map_rect()
 	var L := MapLayout.current()
@@ -74,12 +80,17 @@ func _draw() -> void:
 		var p: Vector2 = P.call(Vector2(zone["x"], zone["z"]))
 		var npc: bool = str(id).begins_with("npc:")
 		var sel: bool = id == selected
-		draw_circle(p, (6.0 if npc else 8.0) * k + 2, Color.WHITE)
-		draw_circle(p, (6.0 if npc else 8.0) * k, Color(UIKit.GREEN) if sel else (Color("#c9a77a") if npc else Color("#e7a98f")))
+		# 장소 표시: 크림 원 + 갈색 테두리 + 선 아이콘 (컨셉 지도처럼)
+		var rr := (11.0 if not npc else 9.0) * maxf(k, 0.7)
+		draw_circle(p, rr + 2, Color(UIKit.GREEN_D) if sel else Color(UIKit.OUTLINE))
+		draw_circle(p, rr, Color(UIKit.GREEN) if sel else Color("#fff8ea"))
+		var tex := UIKit.icon_tex(zone_icon(id))
+		if tex:
+			draw_texture_rect(tex, Rect2(p - Vector2(rr, rr) * 0.7, Vector2(rr, rr) * 1.4), false, Color.WHITE if sel else Color(UIKit.INK))
 		var text := _label_text(id)
 		var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		var box := Rect2(p + Vector2(-tw / 2 - 7, -(fs + 6) - 9 * k), Vector2(tw + 14, fs + 6))
-		draw_style_box(UIKit.sb(UIKit.GREEN if sel else "#fffdf6", 99, 1, UIKit.GREEN_D if sel else "#e3d3b4"), box)
+		var box := Rect2(p + Vector2(-tw / 2 - 7, -(fs + 6) - rr - 4), Vector2(tw + 14, fs + 6))
+		draw_style_box(UIKit.sb(UIKit.GREEN if sel else "#fffdf6", 99, 2, UIKit.GREEN_D if sel else UIKit.OUTLINE), box)
 		draw_string(font, box.position + Vector2(7, fs + 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE if sel else Color(UIKit.INK))
 		if id != "home":
 			_hits.append({"rect": box.grow(4).merge(Rect2(p - Vector2(10, 10), Vector2(20, 20))), "id": id})

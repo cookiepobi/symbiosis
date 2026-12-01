@@ -1,29 +1,50 @@
 class_name UIKit
 extends RefCounted
-## 공통 UI 모양 (2026-12 UI 개편 · MEOW VILLAGE 컨셉 시트).
-## 크림색 패널 + 부드러운 초록 포인트, 반투명 HUD. 크기는 컨셉 시트 화면(가로 약 900 논리 px)의 90% 기준으로 정함.
-## (게임 화면의 실제 확대는 GameUI가 창 크기에 맞춰 content_scale_factor로 맞춤)
+## 공통 UI 모양 (2026-12 UI 개편 · MEOW VILLAGE 컨셉 시트 아트 스타일).
+## - 크림 패널 + 따뜻한 갈색 테두리 + 부드러운 그림자, 제목은 위 테두리에 걸친 리본(배너)
+## - 통통한 버튼: 아래쪽 두꺼운 입술(눌린 듯한 입체감), 주요 동작은 부드러운 초록, 보조는 세이지
+## - 이모지 대신 둥근 선 아이콘(assets/ui/icons), 글자는 둥근 Jua
+## 크기는 컨셉 시트 화면(가로 약 900 논리 px)의 90% 기준 (확대는 GameUI가 content_scale_factor로)
 
-const CREAM := "#fffaf0"
-const PANEL := "#fffaf1"
-const PANEL_2 := "#f8f1e2"      # 패널 안 칸
-const LINE := "#efe2c8"
-const INK := "#5b4636"
-const INK2 := "#9a836c"
-const GREEN := "#79b98a"        # 주요 동작 (부드러운 초록)
-const GREEN_D := "#5f9e71"
-const GREEN_INK := "#3f7350"
-const SAGE := "#e3eed6"         # 보조 동작
-const SAGE_D := "#c9dbb7"
-const PEACH := "#f4ab90"        # 주의·강조
-const PEACH_D := "#e08f73"
+const CREAM := "#fff8ea"
+const PANEL := "#fffaf0"
+const PANEL_2 := "#f7ecd6"      # 패널 안 칸
+const LINE := "#e3cfaa"         # 카드 테두리
+const OUTLINE := "#c49d72"      # 패널·HUD 테두리 (따뜻한 갈색)
+const OUTLINE_D := "#9c7650"
+const INK := "#5a4030"
+const INK2 := "#9a7f63"
+const GREEN := "#6dab7b"        # 주요 동작 (부드러운 초록)
+const GREEN_D := "#4f8a5d"      # 입술·테두리
+const GREEN_INK := "#3d7049"
+const SAGE := "#dde9c9"         # 보조 동작
+const SAGE_D := "#a9c08d"
+const SAGE_INK := "#4d6a3e"
+const PEACH := "#f2a68a"        # 주의·강조
+const PEACH_D := "#d68468"
 const PEACH_BG := "#fde3d6"
-const RED := "#d6644a"
-const HUD := Color(1, 1, 1, 0.82)   # 반투명 HUD 바탕
+const GOLD := "#f1b649"         # 선택 표시
+const RED := "#d4573f"
+const HUD := Color("#fff8ea")
 # 예전 이름(다른 스크립트 호환)
 const LEAF := GREEN
 const LEAF_D := GREEN_D
 const BLUE := GREEN
+
+const ICON_DIR := "res://assets/ui/icons/"
+## 글자 앞 이모지 → 선 아이콘
+const EMOJI_ICON := {
+	"🐱": "cat", "🐈": "cat", "🗺": "map", "⚙": "gear", "🪙": "coin", "🐾": "paw", "👀": "eye", "💞": "heart", "💗": "heart",
+	"💕": "heart", "💌": "heart", "🏡": "fence", "🏠": "home", "🏘": "people", "🏪": "shop", "🛍": "shop", "📖": "book", "🕒": "clock",
+	"🧹": "broom", "🐟": "bowl", "🧶": "yarn", "🤲": "hand", "🔍": "search", "🔎": "search", "≡": "list", "🔒": "lock", "✔": "check",
+	"×": "close", "←": "back", "🔄": "swap", "🏷": "tag", "🔊": "sound", "❔": "help", "💾": "save", "📂": "folder", "⬇": "download",
+	"⬆": "upload", "📍": "pin", "💡": "bulb", "🍼": "bottle", "🎨": "palette", "◐": "pattern", "🌳": "family", "🧬": "dna",
+	"🧪": "flask", "📈": "chart", "🎁": "gift", "🌙": "moon", "⏩": "skip", "⚠": "warn", "ⓘ": "info", "☆": "star", "⭐": "star",
+	"🍙": "body", "〰": "hair", "＋": "plus", "🎵": "music", "🌿": "leaf", "📄": "file", "▽": "filter", "▶": "play", "⚡": "lightning",
+	"✨": "sparkle", "🍬": "star", "👒": "star", "🎀": "heart",
+}
+
+static var _icons := {}
 
 
 static func sb(bg, radius := 0, border := 0, border_color = "#ffffff", pad := Vector4(0, 0, 0, 0), shadow := 0, shadow_color := Color(0.55, 0.42, 0.28, 0.16)) -> StyleBoxFlat:
@@ -44,21 +65,30 @@ static func sb(bg, radius := 0, border := 0, border_color = "#ffffff", pad := Ve
 	return s
 
 
-## 떠 있는 패널·팝업 바탕 (크림 + 얇은 테두리 + 부드러운 그림자)
-static func panel_style(radius := 18, pad := Vector4(14, 12, 14, 12)) -> StyleBoxFlat:
-	var s := sb(PANEL, radius, 2, LINE, pad)
-	s.shadow_color = Color(0.36, 0.26, 0.15, 0.18)
-	s.shadow_size = 10
-	s.shadow_offset = Vector2(0, 4)
+## 떠 있는 패널·팝업 바탕 (크림 + 갈색 테두리 + 부드러운 그림자)
+static func panel_style(radius := 20, pad := Vector4(14, 12, 14, 12)) -> StyleBoxFlat:
+	var s := sb(PANEL, radius, 3, OUTLINE, pad)
+	s.shadow_color = Color(0.33, 0.22, 0.1, 0.22)
+	s.shadow_size = 12
+	s.shadow_offset = Vector2(0, 5)
+	return s
+
+
+## 입체 버튼 바탕: 아래쪽 입술(lip)을 단색 그림자로
+static func lip_style(bg, lip, radius := 14, border := 0, border_color = "#ffffff", pad := Vector4(16, 7, 16, 7), lip_h := 4) -> StyleBoxFlat:
+	var s := sb(bg, radius, border, border_color, pad)
+	s.shadow_color = Color(lip) if lip is String else lip
+	s.shadow_size = 1
+	s.shadow_offset = Vector2(0, lip_h)
 	return s
 
 
 static func base_theme() -> Theme:
 	var t := Theme.new()
-	t.default_font = Fonts.body()
+	t.default_font = Fonts.title()
 	t.default_font_size = 12
-	var field := sb("#fffdf8", 10, 2, LINE, Vector4(10, 6, 10, 6))
-	var focus := sb("#fffdf8", 10, 2, GREEN, Vector4(10, 6, 10, 6))
+	var field := sb("#fffdf6", 12, 2, LINE, Vector4(10, 6, 10, 6))
+	var focus := sb("#fffdf6", 12, 2, GREEN, Vector4(10, 6, 10, 6))
 	for type in ["LineEdit", "OptionButton", "SpinBox"]:
 		t.set_stylebox("normal", type, field)
 		t.set_stylebox("focus", type, focus)
@@ -71,31 +101,85 @@ static func base_theme() -> Theme:
 		t.set_color("font_focus_color", type, Color(INK))
 		t.set_color("font_placeholder_color", type, Color(INK2))
 		t.set_color("caret_color", type, Color(INK))
-	t.set_stylebox("panel", "PopupMenu", sb("#fffdf8", 10, 2, LINE, Vector4(6, 6, 6, 6)))
+	t.set_stylebox("panel", "PopupMenu", sb("#fffdf6", 10, 2, OUTLINE, Vector4(6, 6, 6, 6)))
 	t.set_stylebox("hover", "PopupMenu", sb(SAGE, 6))
 	t.set_color("font_color", "PopupMenu", Color(INK))
 	t.set_color("font_hover_color", "PopupMenu", Color(INK))
-	t.set_stylebox("background", "ProgressBar", sb("#ebe4d3", 99))
+	t.set_stylebox("background", "ProgressBar", sb("#ece0c7", 99))
 	t.set_stylebox("fill", "ProgressBar", sb(GREEN, 99))
 	t.set_color("font_color", "ProgressBar", Color(0, 0, 0, 0))
 	t.set_stylebox("scroll", "VScrollBar", sb(Color(0, 0, 0, 0), 99, 0, "#ffffff", Vector4(2, 0, 2, 0)))
-	t.set_stylebox("grabber", "VScrollBar", sb("#e8d8b8", 99))
-	t.set_stylebox("grabber_highlight", "VScrollBar", sb("#dcc79f", 99))
-	t.set_stylebox("grabber_pressed", "VScrollBar", sb("#dcc79f", 99))
-	t.set_constant("scroll_speed", "VScrollBar", 30)
-	t.set_stylebox("slider", "HSlider", sb("#ebe4d3", 99, 0, "#ffffff", Vector4(0, 3, 0, 3)))
-	t.set_stylebox("grabber_area", "HSlider", sb(GREEN, 99, 0, "#ffffff", Vector4(0, 3, 0, 3)))
-	t.set_stylebox("grabber_area_highlight", "HSlider", sb(GREEN, 99, 0, "#ffffff", Vector4(0, 3, 0, 3)))
+	t.set_stylebox("grabber", "VScrollBar", sb("#e3cfa9", 99))
+	t.set_stylebox("grabber_highlight", "VScrollBar", sb("#d6bd90", 99))
+	t.set_stylebox("grabber_pressed", "VScrollBar", sb("#d6bd90", 99))
+	t.set_stylebox("slider", "HSlider", sb("#ece0c7", 99, 0, "#ffffff", Vector4(0, 4, 0, 4)))
+	t.set_stylebox("grabber_area", "HSlider", sb(GREEN, 99, 0, "#ffffff", Vector4(0, 4, 0, 4)))
+	t.set_stylebox("grabber_area_highlight", "HSlider", sb(GREEN, 99, 0, "#ffffff", Vector4(0, 4, 0, 4)))
 	t.set_color("font_color", "LinkButton", Color(GREEN_INK))
 	t.set_color("font_color", "TooltipLabel", Color(INK))
-	t.set_stylebox("panel", "TooltipPanel", sb(PANEL, 8, 1, LINE, Vector4(8, 4, 8, 4)))
+	t.set_stylebox("panel", "TooltipPanel", sb(PANEL, 8, 2, OUTLINE, Vector4(8, 4, 8, 4)))
+	for type in ["CheckBox", "CheckButton"]:
+		t.set_color("font_color", type, Color(INK))
+		t.set_color("font_hover_color", type, Color(INK))
+		t.set_color("font_pressed_color", type, Color(INK))
+		t.set_color("font_focus_color", type, Color(INK))
 	return t
 
 
+# ───── 아이콘 ─────
+static func icon_tex(name: String) -> Texture2D:
+	if not _icons.has(name):
+		var p := ICON_DIR + name + ".svg"
+		_icons[name] = load(p) if ResourceLoader.exists(p) else null
+	return _icons[name]
+
+
+static func icon(name: String, size := 16, color = INK) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = icon_tex(name)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.custom_minimum_size = Vector2(size, size)
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if name not in ["coin", "sparkle_gold", "check_badge"]:
+		t.modulate = Color(color) if color is String else color
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return t
+
+
+## "🐾 돌보기" → ["paw", "돌보기"]. 앞 이모지가 아이콘으로 바뀌지 않으면 ["", 원문]
+static func split_icon(text: String) -> Array:
+	var t := text.strip_edges()
+	if t.is_empty():
+		return ["", text]
+	var first := t.substr(0, 1)
+	if EMOJI_ICON.has(first):
+		var rest := t.substr(1)
+		if rest.begins_with("️"):
+			rest = rest.substr(1)
+		return [EMOJI_ICON[first], rest.strip_edges()]
+	return ["", text]
+
+
+## 앞 이모지를 아이콘으로 바꾼 한 줄 (아이콘 + 글자)
+static func ilabel(text: String, size := 12, color = INK, icon_color = null) -> Control:
+	var s := split_icon(text)
+	var l := label(s[1], size, color, true, false)
+	if s[0] == "":
+		return l
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", int(size * 0.4))
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(icon(s[0], int(size * 1.25), icon_color if icon_color != null else color))
+	h.add_child(l)
+	return h
+
+
+# ───── 글자 ─────
 static func label(text: String, size := 12, color = INK, title := false, wrap := true) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_override("font", Fonts.title() if title else Fonts.body())
+	l.add_theme_font_override("font", Fonts.title())
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", Color(color) if color is String else color)
 	if wrap:
@@ -118,7 +202,7 @@ static func rich(bbcode: String, size := 12, color := INK) -> RichTextLabel:
 	r.fit_content = true
 	r.scroll_active = false
 	r.text = bbcode
-	r.add_theme_font_override("normal_font", Fonts.body())
+	r.add_theme_font_override("normal_font", Fonts.title())
 	r.add_theme_font_override("bold_font", Fonts.title())
 	r.add_theme_font_size_override("normal_font_size", size)
 	r.add_theme_font_size_override("bold_font_size", size)
@@ -147,32 +231,59 @@ static func hint(text: String) -> Label:
 	return label(text, 10, INK2)
 
 
+## 가운데 글자 + 양옆 선 ("── 함께할 수 있는 고양이 ──")
+static func section(text: String) -> Control:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	var a := divider()
+	a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	a.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var b := divider()
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(a)
+	h.add_child(label(text, 11, INK, true, false))
+	h.add_child(b)
+	return h
+
+
+# ───── 버튼 ─────
 ## 변형: leaf/green(주요) · gray/sage(보조) · pale(크림) · peach(주의) · blue(=green, 예전 이름)
+## [바탕, 입술, 글자, 테두리]
 const BTN := {
-	"leaf": [GREEN, GREEN_D, "#ffffff"], "green": [GREEN, GREEN_D, "#ffffff"], "blue": [GREEN, GREEN_D, "#ffffff"],
-	"peach": [PEACH, PEACH_D, "#ffffff"], "gray": [SAGE, SAGE_D, GREEN_INK], "sage": [SAGE, SAGE_D, GREEN_INK],
-	"pale": ["#fffdf7", LINE, INK],
+	"leaf": [GREEN, GREEN_D, "#ffffff", GREEN_D], "green": [GREEN, GREEN_D, "#ffffff", GREEN_D], "blue": [GREEN, GREEN_D, "#ffffff", GREEN_D],
+	"peach": [PEACH, PEACH_D, "#ffffff", PEACH_D], "gray": [SAGE, SAGE_D, SAGE_INK, SAGE_D], "sage": [SAGE, SAGE_D, SAGE_INK, SAGE_D],
+	"pale": ["#fffaf0", LINE, INK, LINE],
 }
 
 
 static func button(text: String, cb: Callable = Callable(), variant := "leaf", small := false, disabled := false) -> Button:
 	var b := Button.new()
-	b.text = text
+	var parts := split_icon(text)
+	b.text = parts[1]
 	b.focus_mode = Control.FOCUS_ALL
 	var c: Array = BTN[variant]
-	var pad := Vector4(10, 4, 10, 4) if small else Vector4(16, 7, 16, 7)
-	var r := 10 if small else 12
-	var border := 1 if variant == "pale" else 0
-	b.add_theme_stylebox_override("normal", sb(c[0], r, border, LINE, pad, 3, Color(c[1])))
-	b.add_theme_stylebox_override("hover", sb(Color(c[0]).lightened(0.07), r, border, LINE, pad, 3, Color(c[1])))
-	b.add_theme_stylebox_override("pressed", sb(Color(c[0]).darkened(0.04), r, border, LINE, Vector4(pad.x, pad.y + 2, pad.z, pad.w - 2), 1, Color(c[1])))
-	b.add_theme_stylebox_override("disabled", sb("#e6dfd0", r, 0, "#ffffff", pad, 3, Color("#d4cab6")))
-	b.add_theme_stylebox_override("focus", sb(Color(0, 0, 0, 0), r, 2, GREEN, pad))
+	var pad := Vector4(11, 4, 11, 4) if small else Vector4(16, 7, 16, 7)
+	var r := 11 if small else 14
+	var lip := 3 if small else 4
+	b.add_theme_stylebox_override("normal", lip_style(c[0], c[1], r, 2, c[3], pad, lip))
+	b.add_theme_stylebox_override("hover", lip_style(Color(c[0]).lightened(0.07), c[1], r, 2, c[3], pad, lip))
+	b.add_theme_stylebox_override("pressed", lip_style(Color(c[0]).darkened(0.03), c[1], r, 2, c[3], Vector4(pad.x, pad.y + 2, pad.z, pad.w - 2), 1))
+	b.add_theme_stylebox_override("disabled", lip_style("#ebe3d3", "#d5c9b2", r, 2, "#d5c9b2", pad, lip))
+	b.add_theme_stylebox_override("focus", sb(Color(0, 0, 0, 0), r, 2, GOLD, pad))
 	b.add_theme_font_override("font", Fonts.title())
-	b.add_theme_font_size_override("font_size", 12 if small else 14)
+	b.add_theme_font_size_override("font_size", 12 if small else 15)
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(k, Color(c[2]))
-	b.add_theme_color_override("font_disabled_color", Color("#b3a68f"))
+	b.add_theme_color_override("font_disabled_color", Color("#b5a78e"))
+	if parts[0] != "":
+		b.icon = icon_tex(parts[0])
+		b.expand_icon = false
+		b.add_theme_constant_override("icon_max_width", 15 if small else 18)
+		b.add_theme_constant_override("h_separation", 6)
+		for k in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color"]:
+			b.add_theme_color_override(k, Color(c[2]))
+		b.add_theme_color_override("icon_disabled_color", Color("#b5a78e"))
 	b.disabled = disabled
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	if cb.is_valid():
@@ -180,60 +291,130 @@ static func button(text: String, cb: Callable = Callable(), variant := "leaf", s
 	return b
 
 
-## 동그란 아이콘 버튼 (닫기 ×, 뒤로 ←, 설정 ⚙ 등)
+## 동그란 아이콘 버튼. text가 아이콘 이름(예: "close")이거나 이모지/글자
 static func icon_button(text: String, cb: Callable, size := 26, bg = Color(0, 0, 0, 0), color := INK, font_size := 14) -> Button:
 	var b := Button.new()
-	b.text = text
-	var st := sb(bg, 99)
-	var hv := sb(Color(SAGE) if (bg is Color and bg.a == 0) else (Color(bg).lightened(0.08) if bg is String else bg.lightened(0.08)), 99)
+	var name: String = text if icon_tex(text) != null and text.length() > 1 else (split_icon(text)[0] if split_icon(text)[0] != "" else "")
+	var clear: bool = bg is Color and bg.a == 0
+	var st := sb(bg, 99) if clear else sb(bg, 99, 2, OUTLINE)
+	var hv := sb(Color(SAGE), 99) if clear else sb(Color(bg).lightened(0.06) if bg is String else bg.lightened(0.06), 99, 2, OUTLINE)
 	b.add_theme_stylebox_override("normal", st)
 	b.add_theme_stylebox_override("hover", hv)
 	b.add_theme_stylebox_override("pressed", hv)
-	b.add_theme_stylebox_override("focus", sb(Color(0, 0, 0, 0), 99, 2, GREEN))
-	b.add_theme_font_override("font", Fonts.title())
-	b.add_theme_font_size_override("font_size", font_size)
-	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		b.add_theme_color_override(k, Color(color))
+	b.add_theme_stylebox_override("focus", sb(Color(0, 0, 0, 0), 99, 2, GOLD))
+	if name != "":
+		b.icon = icon_tex(name)
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.expand_icon = true
+		var pad := int(size * 0.24)
+		for k in ["normal", "hover", "pressed", "focus"]:
+			var s: StyleBox = b.get_theme_stylebox(k)
+			s.content_margin_left = pad
+			s.content_margin_right = pad
+			s.content_margin_top = pad
+			s.content_margin_bottom = pad
+		for k in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color"]:
+			b.add_theme_color_override(k, Color(color))
+	else:
+		b.text = text
+		b.add_theme_font_override("font", Fonts.title())
+		b.add_theme_font_size_override("font_size", font_size)
+		for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			b.add_theme_color_override(k, Color(color))
 	b.custom_minimum_size = Vector2(size, size)
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.pressed.connect(cb)
 	return b
 
 
-## 분할 탭 (목록|상세, 외형|유전|가계도 등). items: [[key, text], ...]
-static func segmented(items: Array, current: String, cb: Callable, size := 12) -> Control:
+## 제목 리본: 위 테두리에 걸치는 크림색 알약 (아이콘 + 제목)
+static func banner(title: String, icon_name := "paw", size := 17) -> PanelContainer:
+	var p := PanelContainer.new()
+	var s := sb("#fff7e4", 99, 3, OUTLINE, Vector4(18, 4, 20, 5))
+	s.shadow_color = Color(0.33, 0.22, 0.1, 0.12)
+	s.shadow_size = 4
+	s.shadow_offset = Vector2(0, 2)
+	p.add_theme_stylebox_override("panel", s)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 7)
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	if icon_name != "":
+		h.add_child(icon(icon_name, int(size * 1.15), INK))
+	h.add_child(label(title, size, INK, true, false))
+	p.add_child(h)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return p
+
+
+## 분할 탭 (목록|상세 등). items: [[key, text], ...]
+static func segmented(items: Array, current: String, cb: Callable, size := 13) -> Control:
 	var bg := PanelContainer.new()
-	bg.add_theme_stylebox_override("panel", sb(PANEL_2, 12, 0, "#ffffff", Vector4(3, 3, 3, 3)))
+	bg.add_theme_stylebox_override("panel", sb("#f6ead3", 12, 2, LINE, Vector4(3, 3, 3, 3)))
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 3)
 	bg.add_child(h)
 	for it in items:
 		var key: String = it[0]
 		var on := key == current
+		var parts := split_icon(it[1])
 		var b := Button.new()
-		b.text = it[1]
+		b.text = parts[1]
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var st := sb(GREEN if on else Color(0, 0, 0, 0), 10, 0, "#ffffff", Vector4(10, 3, 10, 3))
-		for k in ["normal", "hover", "pressed", "focus"]:
-			b.add_theme_stylebox_override(k, st if on or k == "normal" else sb(SAGE, 10, 0, "#ffffff", Vector4(10, 3, 10, 3)))
+		var st := lip_style(GREEN, GREEN_D, 10, 0, "#ffffff", Vector4(10, 3, 10, 3), 2) if on else sb(Color(0, 0, 0, 0), 10, 0, "#ffffff", Vector4(10, 3, 10, 3))
+		b.add_theme_stylebox_override("normal", st)
+		b.add_theme_stylebox_override("hover", st if on else sb("#efe2c8", 10, 0, "#ffffff", Vector4(10, 3, 10, 3)))
+		b.add_theme_stylebox_override("pressed", st)
+		b.add_theme_stylebox_override("focus", st)
 		b.add_theme_font_override("font", Fonts.title())
 		b.add_theme_font_size_override("font_size", size)
+		var col := Color.WHITE if on else Color(INK)
 		for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-			b.add_theme_color_override(k, Color.WHITE if on else Color(INK2))
+			b.add_theme_color_override(k, col)
+		if parts[0] != "":
+			b.icon = icon_tex(parts[0])
+			b.add_theme_constant_override("icon_max_width", size + 2)
+			for k in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color"]:
+				b.add_theme_color_override(k, col)
 		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		b.pressed.connect(func(): cb.call(key))
 		h.add_child(b)
 	return bg
 
 
+## 폴더 탭 (내 고양이 | 이웃 | 동물샵) — 위가 둥근 탭, 선택은 초록
+static func folder_tabs(items: Array, current: String, cb: Callable, size := 12) -> Control:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 4)
+	for it in items:
+		var key: String = it[0]
+		var on := key == current
+		var b := Button.new()
+		b.text = it[1]
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var st := sb(GREEN if on else "#f3e6cc", 0, 2, GREEN_D if on else LINE, Vector4(8, 4, 8, 4))
+		st.corner_radius_top_left = 12
+		st.corner_radius_top_right = 12
+		st.border_width_bottom = 0
+		for k in ["normal", "hover", "pressed", "focus"]:
+			b.add_theme_stylebox_override(k, st)
+		b.add_theme_font_override("font", Fonts.title())
+		b.add_theme_font_size_override("font_size", size)
+		for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			b.add_theme_color_override(k, Color.WHITE if on else Color(INK))
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		b.pressed.connect(func(): cb.call(key))
+		h.add_child(b)
+	return h
+
+
 static func chip(text: String, on := false, cb: Callable = Callable()) -> Control:
-	var bg := GREEN if on else "#ffffff"
-	var border := GREEN if on else LINE
+	var bg := GREEN if on else "#fffaf0"
+	var border := GREEN_D if on else LINE
 	var color := "#ffffff" if on else INK
 	if cb.is_valid():
 		var b := Button.new()
 		b.text = text
-		var st := sb(bg, 99, 1, border, Vector4(9, 1, 9, 1))
+		var st := sb(bg, 99, 2, border, Vector4(10, 1, 10, 1))
 		for k in ["normal", "hover", "pressed", "focus"]:
 			b.add_theme_stylebox_override(k, st)
 		b.add_theme_font_override("font", Fonts.title())
@@ -244,22 +425,32 @@ static func chip(text: String, on := false, cb: Callable = Callable()) -> Contro
 		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		return b
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", sb(bg, 99, 1, border, Vector4(8, 1, 8, 1)))
-	p.add_child(label(text, 11, color, true, false))
+	p.add_theme_stylebox_override("panel", sb(bg, 99, 2, border, Vector4(9, 1, 9, 1)))
+	p.add_child(ilabel(text, 11, color))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return p
 
 
 static func badge(text: String, color: String) -> Control:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", sb(Color(color).lerp(Color.WHITE, 0.72), 99, 0, "#ffffff", Vector4(7, 0, 7, 0)))
-	p.add_child(label(text, 10, Color(color).darkened(0.25), true, false))
+	p.add_theme_stylebox_override("panel", sb(Color(color).lerp(Color("#fff8ea"), 0.7), 99, 0, "#ffffff", Vector4(8, 0, 8, 1)))
+	p.add_child(label(text, 10, Color(color).darkened(0.3), true, false))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	return p
 
 
-static func box(children: Array, bg := "#ffffff", border := LINE, radius := 14, border_w := 1, pad := 10) -> PanelContainer:
+## 카드 머리표 ("아빠"·"엄마" 같은 알약)
+static func tab_pill(text: String, color: String) -> Control:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", sb(color, 99, 0, "#ffffff", Vector4(10, 0, 10, 1)))
+	p.add_child(label(text, 11, "#ffffff", true, false))
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	return p
+
+
+static func box(children: Array, bg := "#ffffff", border := LINE, radius := 14, border_w := 2, pad := 10) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", sb(bg, radius, border_w, border, Vector4(pad, pad, pad, pad)))
 	var v := VBoxContainer.new()
@@ -291,7 +482,6 @@ static func hbox(children: Array, sep := 6) -> HBoxContainer:
 	return r
 
 
-## 두 버튼을 같은 폭으로 나란히 (취소 | 확인)
 static func pair(a: Control, b: Control, sep := 8) -> HBoxContainer:
 	a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -317,7 +507,7 @@ static func expand() -> Control:
 static func bar(ratio: float, height := 10) -> Control:
 	var back := Panel.new()
 	back.custom_minimum_size = Vector2(0, height)
-	back.add_theme_stylebox_override("panel", sb("#efe6d2", 99))
+	back.add_theme_stylebox_override("panel", sb("#efe3cb", 99, 2, LINE))
 	back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -326,8 +516,9 @@ static func bar(ratio: float, height := 10) -> Control:
 	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	back.add_child(fill)
 	back.resized.connect(func():
-		fill.position = Vector2.ZERO
-		fill.size = Vector2(maxf(back.size.y, back.size.x * clampf(ratio, 0, 1)) if ratio > 0 else 0.0, back.size.y))
+		fill.position = Vector2(2, 2)
+		var w := (back.size.x - 4) * clampf(ratio, 0, 1)
+		fill.size = Vector2(maxf(back.size.y - 4, w) if ratio > 0 else 0.0, back.size.y - 4))
 	return back
 
 
@@ -365,9 +556,10 @@ static func thumb(cat: Dictionary, px := 130, display := 0) -> TextureRect:
 	return t
 
 
+## 고양이 그림 칸: 밝은 크림 바탕 + 아래쪽 따뜻한 그라데이션 (컨셉 카드처럼)
 static func thumb_bg(cat: Dictionary, px := 130, display := 0, radius := 12) -> PanelContainer:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", sb(PANEL_2, radius))
+	p.add_theme_stylebox_override("panel", sb("#fdf6e8", radius, 2, LINE))
 	p.add_child(thumb(cat, px, display))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return p
@@ -385,11 +577,11 @@ static func npc_portrait(index: int, px := 128, display := 64) -> TextureRect:
 
 
 static func sex_text(c: Dictionary) -> String:
-	return "[color=#6aa8de]♂[/color]" if c["sex"] == "M" else "[color=#ec86a6]♀[/color]"
+	return "[color=#5d9ad6]♂[/color]" if c["sex"] == "M" else "[color=#e57a9c]♀[/color]"
 
 
 static func sex_label(c: Dictionary, size := 12) -> Label:
-	return label("♂" if c["sex"] == "M" else "♀", size, "#6aa8de" if c["sex"] == "M" else "#ec86a6", true, false)
+	return label("♂" if c["sex"] == "M" else "♀", size, "#5d9ad6" if c["sex"] == "M" else "#e57a9c", true, false)
 
 
 static func fmt(ms: float) -> String:
@@ -406,21 +598,23 @@ static func spacer(h := 6) -> Control:
 	return c
 
 
-## 가는 구분선
 static func divider() -> Control:
 	var c := Panel.new()
-	c.custom_minimum_size = Vector2(0, 1)
-	c.add_theme_stylebox_override("panel", sb(LINE))
+	c.custom_minimum_size = Vector2(0, 2)
+	c.add_theme_stylebox_override("panel", sb("#eadbbd", 1))
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return c
 
 
-## 정보 줄: 왼쪽 이름 · 오른쪽 값
-static func info_row(icon: String, name: String, value, size := 11) -> HBoxContainer:
+## 정보 줄: 아이콘 이름 · 오른쪽 값 (컨셉의 상세 표)
+static func info_row(icon_text: String, name: String, value, size := 12) -> HBoxContainer:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 6)
-	var n := label("%s  %s" % [icon, name] if icon != "" else name, size, INK2, false, false)
-	n.custom_minimum_size = Vector2(70, 0)
+	var ic: String = split_icon(icon_text)[0] if icon_text != "" else ""
+	if ic != "":
+		h.add_child(icon(ic, size + 4, INK2))
+	var n := label(name, size, INK2, true, false)
+	n.custom_minimum_size = Vector2(62, 0)
 	h.add_child(n)
 	if value is Control:
 		h.add_child(value)
