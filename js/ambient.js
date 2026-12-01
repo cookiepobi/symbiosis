@@ -18,7 +18,7 @@ export class Ambient {
   constructor(scene) {
     this.scene = scene; this.dot = softDot();
     this.grass = []; this.mushrooms = []; this.lanterns = []; this.signs = []; this.chimneys = []; this.scan = 0;
-    globalThis.__ambientStats = () => ({ chimneys: this.chimneys.length, grass: this.grass.length, mushrooms: this.mushrooms.length, lanterns: this.lanterns.length, signs: this.signs.length });
+    globalThis.__ambientStats = () => ({ chimneys: this.chimneys.length, grass: this.grass.length, mushrooms: this.mushrooms.length, lanterns: this.lanterns.length, signs: this.signs.length, names: (() => { const n = []; this.scene.traverse(o => { if (/cottage/.test(o.name)) n.push(o.name + '<' + (o.parent?.name || o.parent?.type) + (o.userData.chimney ? '*' : '')); }); return n; })() });
     this.brick = new THREE.MeshToonMaterial({ color: 0xa8705a }); this.cap = new THREE.MeshToonMaterial({ color: 0x6e4a3c });
   }
 
