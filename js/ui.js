@@ -180,7 +180,7 @@ function showMap(){
   openModal(`<h2>🧭 마을 지도</h2><p class="hint">아래 목적지를 고르면 실제로 걸어가요. 파란 점은 집사의 현재 위치입니다.</p>${villageMap(U.world.pens,destinations,U.world.player.position,G.npcs)}<div class="map-destinations">${destinations.map(z=>`<button class="btn gray" data-act="navigate" data-zone="${z.id}">${escapeHtml(destinationName(z.id,G.npcs))}<small>${U.world.nearZone(z.id)?'현재 이곳에 있어요':Math.round(Math.hypot(z.x-U.world.player.position.x,z.z-U.world.player.position.z))+'m · 길찾기'}</small></button>`).join('')}</div><button class="btn gray" data-act="close">닫기</button>`);
 }
 function showPenLevels(){
-  openModal(`<h2>🌿 우리 확장 계획</h2><p>현재 Lv.${G.penLevel} · 정원 ${penStatus().capacity}마리</p><p class="hint">냥은 시간 수입·새 도감 보상·동물샵 판매로 모아요. 시작 4마리, 첫 정원 6마리. 처음 확장하면 1마리, 그다음부터 2마리씩 늘어요.</p><table><thead><tr><th>레벨</th><th>정원</th><th>이번 확장 비용</th></tr></thead><tbody>${PARAMS.penLevels.map((level,index)=>`<tr ${index+1===G.penLevel?'aria-current="step"':''}><td>Lv.${index+1}${index+1===G.penLevel?' · 현재':''}</td><td>${level.capacity}마리</td><td>${index?level.cost.toLocaleString()+'냥':'시작 우리'}</td></tr>`).join('')}</tbody></table><p class="hint">초과한 고양이를 자동으로 팔거나 삭제하지 않아요. 초과분을 판매하거나 확장하기 전에는 추가 교배·교환을 쉬어 주세요.</p><button class="btn gray" data-act="close">닫기</button>`);
+  openModal(`<h2>🌿 우리 확장 계획</h2><p>현재 Lv.${G.penLevel} · 정원 ${penStatus().capacity}마리</p><p class="hint">냥은 시간 수입·새 도감 보상·고양이 판매로 모아요. 시작 4마리, 첫 정원 6마리. 처음 확장하면 1마리, 그다음부터 2마리씩 늘어요.</p><table><thead><tr><th>레벨</th><th>정원</th><th>이번 확장 비용</th></tr></thead><tbody>${PARAMS.penLevels.map((level,index)=>`<tr ${index+1===G.penLevel?'aria-current="step"':''}><td>Lv.${index+1}${index+1===G.penLevel?' · 현재':''}</td><td>${level.capacity}마리</td><td>${index?level.cost.toLocaleString()+'냥':'시작 우리'}</td></tr>`).join('')}</tbody></table><p class="hint">초과한 고양이를 자동으로 팔거나 삭제하지 않아요. 초과분을 판매하거나 확장하기 전에는 추가 교배·교환을 쉬어 주세요.</p><button class="btn gray" data-act="close">닫기</button>`);
 }
 
 export function render() {
@@ -358,7 +358,7 @@ function render0() { $('#coins').textContent = G.coins.toLocaleString()+'냥'; }
 function showResult(r) {
   sound.play('birth');
   const k = r.kitten;
-  openModal(`<h2>🎉 새 가족이 태어났어요!</h2>${penStatus().over?`<p class="warn-msg">정원을 ${penStatus().over}마리 초과했어요. 새끼는 임시 보호 중이에요. 동물샵에서 판매하거나 우리를 확장해야 추가 교배할 수 있어요.</p>`:''}
+  openModal(`<h2>🎉 새 가족이 태어났어요!</h2>${penStatus().over?`<p class="warn-msg">정원을 ${penStatus().over}마리 초과했어요. 새끼는 임시 보호 중이에요. 고양이 상세 창에서 판매하거나 우리를 확장해야 추가 교배할 수 있어요.</p>`:''}
     <div class="row" style="align-items:flex-start"><img src="${thumbnail(k, 220)}" style="width:200px;border-radius:20px;background:#fdeccd">
     <div style="flex:1"><div style="font-size:22px">${k.name} ${sexIcon(k)} ${badge(k)}</div>
     <div class="row" style="margin:6px 0">${tags(k)}</div><div class="hint">${desc(k)}</div>
