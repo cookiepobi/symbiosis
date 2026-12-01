@@ -214,7 +214,7 @@ export class World {
   async loadProps(props) {
     for (const o of this.propObjects) this.scene.remove(o);
     this.colliders = this.colliders.filter(c => !this.propColliders.includes(c));
-    this.propObjects = []; this.propColliders = [];
+    this.propObjects = []; this.propColliders = []; this.spinners = [];
     if (!props.length) return;
     await loadCatalog();
     const token = this.propsToken = {};
@@ -223,6 +223,7 @@ export class World {
     props.forEach((item, i) => {
       const obj = objs[i]; if (!obj) return;
       obj.userData.propIndex = i; obj.position.y = this.propY(item); this.scene.add(obj); this.propObjects.push(obj);
+      const blades = obj.getObjectByName('blades'); if (blades) this.spinners.push(blades);   // 풍차 날개: 매 프레임 회전
       const box = propCollider(item);
       if (box) { this.propColliders.push(box); this.colliders.push(box); }
     });
@@ -858,6 +859,7 @@ export class World {
   frame() {
     if(document.hidden||this.suspended){this.clock.getDelta();return;}
     const dt = Math.min(0.1, this.clock.getDelta()), t = this.clock.elapsedTime;
+    for (const s of this.spinners || []) s.rotation.z -= dt * 0.7;
     if (!this.editor) this.movePlayer(dt, t);
     const followed = this.catObjs.get(this.followCatId);
     const anchor = this.editor ? this.editor.focus : followed ? followed.holder.position : this.player.position;
