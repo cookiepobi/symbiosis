@@ -1356,6 +1356,11 @@ func _process(delta: float) -> void:
 	var anchor: Vector3 = followed["holder"].position if followed != null else player.position
 	cam_pos = cam_pos.lerp(anchor, 1 - exp(-dt * 4))
 	view_distance = lerpf(view_distance, 7.5 if followed != null else 15.5, 1 - exp(-dt * 4))
+	# 세로 화면(모바일)은 가로 시야를 고정해 마을이 너무 확대되지 않게
+	var vps := get_viewport().get_visible_rect().size
+	var portrait := vps.y > vps.x
+	camera.keep_aspect = Camera3D.KEEP_WIDTH if portrait else Camera3D.KEEP_HEIGHT
+	camera.fov = 40.0 if portrait else 36.0
 	place_camera()
 	_frustum = camera.get_frustum()
 	var pen: Dictionary = pens["mine"]

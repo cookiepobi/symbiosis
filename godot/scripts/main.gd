@@ -7,6 +7,7 @@ var ui: GameUI
 var audio: GameAudio
 var layer: CanvasLayer
 var dev := false
+var title: Control
 
 
 func _ready() -> void:
@@ -47,12 +48,68 @@ func _start() -> void:
 	ui.setup(g, world, audio, dev)
 	layer.add_child(ui)
 	if OS.get_environment("NYANG_CAPTURE") != "":
+		if OS.get_environment("NYANG_TITLE") != "":
+			_show_title()
 		_capture_steps(OS.get_environment("NYANG_CAPTURE"), OS.get_environment("NYANG_STEPS"))
+	elif OS.get_environment("NYANG_BENCH") == "":
+		_show_title()
+
+
+## 시작 화면: 마을 위에 로고만. 화면을 누르거나 아무 키나 누르면 게임으로
+func _show_title() -> void:
+	world.enabled = false
+	title = Control.new()
+	title.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	title.mouse_filter = Control.MOUSE_FILTER_STOP
+	layer.add_child(title)
+	var dim := ColorRect.new()
+	dim.color = Color(1.0, 0.97, 0.9, 0.28)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title.add_child(dim)
+	var logo: Control = GameUI.make_logo(200)
+	title.add_child(logo)
+	var place := func():
+		var vp := title.get_viewport_rect().size
+		var w := minf(vp.x * 0.72, 560.0)
+		var h: float = w * logo.custom_minimum_size.y / maxf(1.0, logo.custom_minimum_size.x)
+		logo.size = Vector2(w, h)
+		logo.pivot_offset = logo.size / 2
+		logo.position = (vp - logo.size) / 2 - Vector2(0, vp.y * 0.04)
+	place.call()
+	title.resized.connect(place)
+	logo.scale = Vector2(0.92, 0.92)
+	logo.modulate.a = 0
+	var tw := title.create_tween()
+	tw.tween_property(logo, "modulate:a", 1.0, 0.5)
+	tw.parallel().tween_property(logo, "scale", Vector2.ONE, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var bob := title.create_tween().set_loops()
+	bob.tween_property(logo, "position:y", 6.0, 1.4).as_relative().set_trans(Tween.TRANS_SINE)
+	bob.tween_property(logo, "position:y", -6.0, 1.4).as_relative().set_trans(Tween.TRANS_SINE)
+	title.gui_input.connect(func(e):
+		if (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed):
+			_leave_title())
+
+
+func _leave_title() -> void:
+	if title == null:
+		return
+	var t := title
+	title = null
+	world.enabled = true
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tw := t.create_tween()
+	tw.tween_property(t, "modulate:a", 0.0, 0.35)
+	tw.tween_callback(t.queue_free)
 
 
 ## 개발용: NYANG_CAPTURE=파일경로 NYANG_STEPS="home,shot,breed,shot" 로 화면을 찍고 종료
 func _capture_steps(path: String, steps: String) -> void:
 	var n := 0
+	var sz := OS.get_environment("NYANG_SIZE")
+	if sz != "":
+		var wh := sz.split("x")
+		get_window().size = Vector2i(int(wh[0]), int(wh[1]))
 	for step in (steps if steps != "" else "shot").split(","):
 		await get_tree().create_timer(1.5).timeout
 		match step:
@@ -71,6 +128,51 @@ func _capture_steps(path: String, steps: String) -> void:
 				ui._close_modal()
 			"map":
 				ui._show_map()
+			"care":
+				ui._open_care(g.mine[g.mine.size() - 1])
+			"settings":
+				ui._show_settings()
+			"pen":
+				ui._toggle_pop("pen")
+			"income":
+				ui._toggle_pop("income")
+			"upgrade":
+				ui._act("upgradepen")
+			"full":
+				ui._show_full_notice()
+			"pick":
+				var f = g.my_cats().filter(func(c): return c["sex"] == "M")[0]
+				var m = g.my_cats().filter(func(c): return c["sex"] == "F")[0]
+				ui.U["breed"]["father"] = f["id"]
+				ui.U["breed"]["mother"] = m["id"]
+				ui.render()
+			"confirm":
+				ui._confirm_breed()
+			"sell":
+				ui.U["shopMode"] = "sell"
+				ui.U["sellSel"] = g.mine[0]
+				ui.render()
+			"shopdetail":
+				ui.U["shopMode"] = "buy"
+				ui.U["shopSel"] = g.shop[0] if not g.shop.is_empty() else null
+				ui.render()
+			"trade":
+				var nn: Dictionary = g.npcs[0]
+				ui._open_trade(nn["id"], nn["cats"][0])
+			"dexdetail":
+				ui.U["dexSel"] = g.mine[0]
+				ui.render()
+			"homedetail":
+				ui.U["homeMode"] = "detail"
+				ui.render()
+			"gene":
+				ui.U["detailTab"] = "gene"
+				ui.render()
+			"family":
+				ui.U["detailTab"] = "family"
+				ui.render()
+			"mobile":
+				get_window().size = Vector2i(430, 900)
 			"detail":
 				ui._show_detail(g.mine[0], false)
 			"lab":
@@ -97,6 +199,11 @@ func _capture_steps(path: String, steps: String) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if ui == null or world == null:
+		return
+	if title != null:
+		if event is InputEventKey and event.pressed and not event.echo:
+			_leave_title()
+			get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey:
 		if event.pressed and event.keycode == KEY_ESCAPE:

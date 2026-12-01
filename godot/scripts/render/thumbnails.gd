@@ -37,6 +37,19 @@ static func get_texture(cat: Dictionary, size := 180) -> Texture2D:
 	return instance._request(cat, size)
 
 
+## 이웃 NPC 얼굴(상반신) 이미지: 실제 월드의 NPC 모델(HumanModel.build_npc(i))을 찍는다. 미소 짓는 얼굴로
+static func get_npc_texture(index: int, size := 128) -> Texture2D:
+	var key := "npc|%d|%d" % [index, size]
+	if instance._cache.has(key):
+		return instance._cache[key]
+	var tex := ImageTexture.create_from_image(Image.create(size, size, false, Image.FORMAT_RGBA8))
+	instance._cache[key] = tex
+	instance._queue.append({"npc": index, "size": size, "tex": tex})
+	if not instance._busy:
+		instance._pump()
+	return tex
+
+
 func _request(cat: Dictionary, size: int) -> Texture2D:
 	var key := key_of(cat, size)
 	if _cache.has(key):
@@ -55,9 +68,17 @@ func _pump() -> void:
 	_busy = true
 	while not _queue.is_empty():
 		var job: Dictionary = _queue.pop_front()
-		var model := CatModel.build(job["cat"])
-		model.rotation.y = 0.35
-		model.tick(0.2)
+		var model: Node3D
+		if job.has("npc"):
+			model = _npc_model(job["npc"])
+			if model == null:
+				continue
+		else:
+			model = CatModel.build(job["cat"])
+			model.rotation.y = 0.35
+			model.tick(0.2)
+			_cam.look_at_from_position(Vector3(0, 1.6, 5.6), Vector3(0, 0.95, 0))
+			_cam.fov = 30
 		_vp.add_child(model)
 		_vp.size = Vector2i(job["size"], job["size"])
 		_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -68,3 +89,25 @@ func _pump() -> void:
 			img.convert(Image.FORMAT_RGBA8)
 			job["tex"].set_image(img)
 	_busy = false
+
+
+func _npc_model(i: int) -> Node3D:
+	var h := HumanModel.build_npc(i)
+	if h == null:
+		h = HumanModel.build_legacy_npc(2 + i)
+	if h == null:
+		return null
+	h.rotation.y = 0.25
+	h._set_face(true)
+	if h.anim:
+		h.anim.advance(0.5)
+	# 머리 높이: 모델 키(게임 단위) 기준으로 얼굴~어깨를 찍음
+	var top := 0.0
+	for mi in h.find_children("*", "MeshInstance3D", true, false):
+		var bb: AABB = mi.global_transform * mi.get_aabb() if mi.is_inside_tree() else mi.get_aabb()
+		top = maxf(top, bb.end.y)
+	var height: float = h.npc_info.get("gameHeight", HumanModel.BASE_HEIGHT)
+	var head_y := height * 0.86
+	_cam.fov = 26
+	_cam.look_at_from_position(Vector3(0, head_y + 0.05, 2.6), Vector3(0, head_y - 0.08, 0))
+	return h
