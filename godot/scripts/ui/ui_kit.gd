@@ -151,7 +151,7 @@ static func icon(name: String, size := 16, color = INK) -> TextureRect:
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	t.custom_minimum_size = Vector2(size, size)
 	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	if name not in ["coin", "sparkle_gold", "check_badge"]:
+	if name not in ["coin", "sparkle_gold", "check_badge", "stamp", "stamp_white"]:
 		t.modulate = Color(color) if color is String else color
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return t
@@ -189,7 +189,7 @@ static func ilabel(text: String, size := 12, color = INK, icon_color = null) -> 
 static func label(text: String, size := 12, color = INK, title := false, wrap := true) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_override("font", Fonts.title())
+	l.add_theme_font_override("font", Fonts.title() if title else Fonts.body())
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", Color(color) if color is String else color)
 	if wrap:
@@ -212,7 +212,7 @@ static func rich(bbcode: String, size := 12, color := INK) -> RichTextLabel:
 	r.fit_content = true
 	r.scroll_active = false
 	r.text = bbcode
-	r.add_theme_font_override("normal_font", Fonts.title())
+	r.add_theme_font_override("normal_font", Fonts.body())
 	r.add_theme_font_override("bold_font", Fonts.title())
 	r.add_theme_font_size_override("normal_font_size", size)
 	r.add_theme_font_size_override("bold_font_size", size)
@@ -252,7 +252,9 @@ static func section(text: String) -> Control:
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(a)
+	h.add_child(icon("leaf", 11, "#a9c08d"))
 	h.add_child(label(text, 11, INK, true, false))
+	h.add_child(icon("leaf", 11, "#a9c08d"))
 	h.add_child(b)
 	return h
 
@@ -273,7 +275,8 @@ static func button(text: String, cb: Callable = Callable(), variant := "leaf", s
 	b.text = parts[1]
 	b.focus_mode = Control.FOCUS_ALL
 	var c: Array = BTN[variant]
-	var pad := Vector4(11, 4, 11, 4) if small else Vector4(16, 7, 16, 7)
+	var chip: bool = parts[0] != "" and not small
+	var pad := Vector4(9, 3, 10, 3) if small else Vector4(30 if chip else 15, 6, 15, 6)
 	var r := 11 if small else 14
 	var lip := 2 if small else 3
 	r = 99
@@ -283,23 +286,45 @@ static func button(text: String, cb: Callable = Callable(), variant := "leaf", s
 	b.add_theme_stylebox_override("disabled", lip_style("#ece5d6", "#ddd2bd", r, 0, "#ddd2bd", pad, lip))
 	b.add_theme_stylebox_override("focus", sb(Color(0, 0, 0, 0), r, 2, GOLD, pad))
 	b.add_theme_font_override("font", Fonts.title())
-	b.add_theme_font_size_override("font_size", 12 if small else 15)
+	b.add_theme_font_size_override("font_size", 11 if small else 13)
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(k, Color(c[2]))
 	b.add_theme_color_override("font_disabled_color", Color("#b5a78e"))
-	if parts[0] != "":
+	if parts[0] != "" and small:
 		b.icon = icon_tex(parts[0])
 		b.expand_icon = false
-		b.add_theme_constant_override("icon_max_width", 15 if small else 18)
-		b.add_theme_constant_override("h_separation", 6)
+		b.add_theme_constant_override("icon_max_width", 13)
+		b.add_theme_constant_override("h_separation", 5)
 		for k in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color"]:
 			b.add_theme_color_override(k, Color(c[2]))
 		b.add_theme_color_override("icon_disabled_color", Color("#b5a78e"))
+	elif chip:
+		_icon_chip(b, parts[0], Color(c[2]), variant in ["leaf", "green", "blue", "peach"])
+	if not small and variant in ["leaf", "green", "blue", "peach"]:
+		Stitch.add_to(b, Color(1, 1, 1, 0.5), 3.0, 40.0, 1.2)
 	b.disabled = disabled
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	if cb.is_valid():
 		b.pressed.connect(cb)
 	return b
+
+
+## 버튼 왼쪽 동그란 칩 안의 아이콘 (Piece by Piece 버튼의 키 표시처럼)
+static func _icon_chip(b: Button, name: String, color: Color, on_color: bool) -> void:
+	var holder := Panel.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_theme_stylebox_override("panel", sb(Color(1, 1, 1, 0.28) if on_color else Color(1, 1, 1, 0.85), 99))
+	holder.custom_minimum_size = Vector2(20, 20)
+	holder.size = Vector2(20, 20)
+	var ic := icon(name, 13, color)
+	ic.position = Vector2(3.5, 3.5)
+	ic.size = Vector2(13, 13)
+	holder.add_child(ic)
+	b.add_child(holder)
+	var place := func():
+		holder.position = Vector2(6, (b.size.y - 20) / 2.0 - 1)
+	b.resized.connect(place)
+	place.call()
 
 
 ## 동그란 아이콘 버튼. text가 아이콘 이름(예: "close")이거나 이모지/글자
@@ -339,7 +364,7 @@ static func icon_button(text: String, cb: Callable, size := 26, bg = Color(0, 0,
 
 
 ## 제목 리본: 위 테두리에 걸치는 크림색 알약 (아이콘 + 제목)
-static func banner(title: String, icon_name := "paw", size := 15) -> PanelContainer:
+static func banner(title: String, icon_name := "paw", size := 13) -> PanelContainer:
 	var p := PanelContainer.new()
 	var s := sb(RIBBON, 5, 0, "#ffffff", Vector4(14, 3, 16, 4))
 	s.skew = Vector2(0.22, 0)
@@ -358,7 +383,7 @@ static func banner(title: String, icon_name := "paw", size := 15) -> PanelContai
 	return p
 
 
-static func segmented(items: Array, current: String, cb: Callable, size := 13) -> Control:
+static func segmented(items: Array, current: String, cb: Callable, size := 11) -> Control:
 	var bg := PanelContainer.new()
 	bg.add_theme_stylebox_override("panel", sb(ROW, 99, 0, "#ffffff", Vector4(3, 3, 3, 3)))
 	var h := HBoxContainer.new()
@@ -392,7 +417,7 @@ static func segmented(items: Array, current: String, cb: Callable, size := 13) -
 	return bg
 
 
-static func folder_tabs(items: Array, current: String, cb: Callable, size := 12) -> Control:
+static func folder_tabs(items: Array, current: String, cb: Callable, size := 11) -> Control:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 6)
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -433,7 +458,7 @@ static func chip(text: String, on := false, cb: Callable = Callable()) -> Contro
 		for k in ["normal", "hover", "pressed", "focus"]:
 			b.add_theme_stylebox_override(k, st)
 		b.add_theme_font_override("font", Fonts.title())
-		b.add_theme_font_size_override("font_size", 11)
+		b.add_theme_font_size_override("font_size", 10)
 		for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 			b.add_theme_color_override(k, Color(color))
 		b.pressed.connect(cb)
@@ -624,7 +649,7 @@ static func divider() -> Control:
 
 
 ## 정보 줄: 아이콘 이름 · 오른쪽 값 (컨셉의 상세 표)
-static func info_row(icon_text: String, name: String, value, size := 12) -> HBoxContainer:
+static func info_row(icon_text: String, name: String, value, size := 11) -> HBoxContainer:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 6)
 	var ic: String = split_icon(icon_text)[0] if icon_text != "" else ""

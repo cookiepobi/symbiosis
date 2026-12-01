@@ -221,6 +221,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			if ui.handle_escape():
 				get_viewport().set_input_as_handled()
 			return
+		if ui.handle_shortcut(event):
+			get_viewport().set_input_as_handled()
+			return
 		if (not event.pressed or world.enabled) and world.handle_key(event):
 			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton or event is InputEventMouseMotion:

@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://d2g2gka5w8w5x"
-path="res://.godot/imported/DongleGame-Bold.ttf-13df876a726f97e887f7fdc74178152a.fontdata"
+uid="uid://doq16efvgebef"
+path="res://.godot/imported/IBMPlexSansKR-SemiBold.ttf-2ae98c67b6dbb38fb2d6f5dbe43ddce9.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/DongleGame-Bold.ttf"
-dest_files=["res://.godot/imported/DongleGame-Bold.ttf-13df876a726f97e887f7fdc74178152a.fontdata"]
+source_file="res://assets/fonts/IBMPlexSansKR-SemiBold.ttf"
+dest_files=["res://.godot/imported/IBMPlexSansKR-SemiBold.ttf-2ae98c67b6dbb38fb2d6f5dbe43ddce9.fontdata"]
 
 [params]
 

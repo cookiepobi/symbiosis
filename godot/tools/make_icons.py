@@ -75,6 +75,28 @@ COLOR = {
     "check_badge": '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#5f9e6f" stroke="#fff" stroke-width="2"/><path d="M7 12.4l3.3 3.3L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 }
 
+
+def scallop(r_out, r_in, n, cx=12, cy=12):
+    """핑킹 가위처럼 가장자리가 물결진 원 (도장 모양)"""
+    import math
+    pts = []
+    for i in range(n * 2):
+        a = math.pi * 2 * i / (n * 2) - math.pi / 2
+        r = r_out if i % 2 == 0 else r_in
+        pts.append("%.2f,%.2f" % (cx + math.cos(a) * r, cy + math.sin(a) * r))
+    return " ".join(pts)
+
+
+# 도장: 초록 물결 원 + 흰 체크 / 흰 테두리 도장(결과 화면)
+COLOR["stamp"] = ('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24">'
+                  '<polygon points="%s" fill="#5f9e6f" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/>'
+                  '<circle cx="12" cy="12" r="7.6" fill="none" stroke="#fff" stroke-width="0.9" stroke-dasharray="1.6 1.2"/>'
+                  '<path d="M8 12.3l2.7 2.7L16.2 9.4" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>') % scallop(11.4, 10.0, 16)
+COLOR["stamp_white"] = ('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24">'
+                        '<polygon points="%s" fill="none" stroke="#fff" stroke-width="1.3" stroke-linejoin="round"/>'
+                        '<circle cx="12" cy="12" r="8.2" fill="none" stroke="#fff" stroke-width="1.1"/>'
+                        '<path d="M8 12.3l2.7 2.7L16.2 9.4" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>') % scallop(11.4, 10.0, 16)
+
 os.makedirs(OUT, exist_ok=True)
 for k, v in I.items():
     open(os.path.join(OUT, k + ".svg"), "w").write(S % v)
