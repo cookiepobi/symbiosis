@@ -14,7 +14,7 @@
 > - 전환 계획·유전 규칙(고양이 유전 가이드 기준): [docs/GODOT_MIGRATION.md](docs/GODOT_MIGRATION.md)
 > - 팀원 에셋(.blend/.fbx/.obj) 업로드·크기 확인: [docs/ASSET_WORKFLOW.md](docs/ASSET_WORKFLOW.md)
 > - 셰이더 참고: [docs/SHADER_NOTES.md](docs/SHADER_NOTES.md)
-> - **고양이 1단계 구현 명세** (유전 + newcat4 최종 텍스처, 5등급, 같은 등급 교배 뽑기, 크리스마스·전시 모드) · [등급표 이미지](docs/images/cat_grade_sheet.png): [docs/CAT_STAGE1_SPEC.md](docs/CAT_STAGE1_SPEC.md)
+> - **고양이 1단계 구현 명세** (유전 + newcat4 최종 텍스처, 5등급, 같은 등급 교배 보너스(털 색 → 스킨 가챠), 일반·크리스마스 맵 스킨 풀, 전시 모드) · [등급표 이미지](docs/images/cat_grade_sheet.png): [docs/CAT_STAGE1_SPEC.md](docs/CAT_STAGE1_SPEC.md)
 
 ## 실행
 
