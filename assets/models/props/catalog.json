@@ -1221,28 +1221,28 @@
    "id": "apple",
    "name": "사과",
    "category": "furniture",
-   "file": "apple.glb",
+   "file": "apple_v2.glb",
    "thumb": null,
    "size": [
-    0.667,
-    0.668,
-    0.75
+    0.285,
+    0.285,
+    0.32
    ],
    "bbox": {
     "min": [
-     -0.333,
+     -0.142,
      0.0,
-     -0.334
+     -0.142
     ],
     "max": [
-     0.333,
-     0.75,
-     0.334
+     0.142,
+     0.32,
+     0.142
     ]
    },
    "tris": 794,
    "collider": "none",
-   "bytes": 76940
+   "bytes": 76956
   },
   {
    "id": "mushroom_red",
