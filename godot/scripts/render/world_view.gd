@@ -28,6 +28,7 @@ var pens := {}
 var cat_objs := {}
 var npc_avatars: Array = []
 var pulsers: Array = []
+var near_items: Array = []   # 도착했을 때만 보이는 이름표·바닥 표시 [{node, zone, dist}]
 var clickables: Array = []
 var keys := {}
 var target = null              # Vector2 또는 null
@@ -476,12 +477,13 @@ func house(cx: float, cz: float, w: float, d: float, wall, roof_c, title: String
 	var lb := _label(title, 1.1)
 	lb.position = Vector3(0, 7.4, 0)
 	g.add_child(lb)
+	_near(lb, zone_id)
 	add_child(g)
 	colliders.append([cx - w / 2, cx + w / 2, cz - d / 2, cz + d / 2])
 	var zx := cx
 	var zz := cz + d / 2 + 1.6
 	zones.append({"id": zone_id, "x": zx, "z": zz, "r": 1.9})
-	_ring(zx, zz, 1.1, 1.45, 28, 0xffe27a, 0.85)
+	_near(_ring(zx, zz, 1.1, 1.45, 28, 0xffe27a, 0.85), zone_id, NEAR_RING)
 	g.set_meta("zoneId", zone_id)
 	clickables.append(g)
 	return g
@@ -501,9 +503,10 @@ func _custom_house(g: Node3D, item: Dictionary, title: String, zone_id: String) 
 	var lb := _label(title, 1.1)
 	lb.position = Vector3(0, height + 1.6, 0)
 	g.add_child(lb)
+	_near(lb, zone_id)
 	add_child(g)
 	zones.append({"id": zone_id, "x": zx, "z": zz, "r": 1.9})
-	_ring(zx, zz, 1.1, 1.45, 28, 0xffe27a, 0.85)
+	_near(_ring(zx, zz, 1.1, 1.45, 28, 0xffe27a, 0.85), zone_id, NEAR_RING)
 	g.set_meta("zoneId", zone_id)
 	clickables.append(g)
 	return g
@@ -566,9 +569,11 @@ func build_pen(id: String, cx: float, cz: float, w: float, d: float, title: Stri
 		post.call(x0, z)
 		post.call(x1, z)
 		z += 1.5
-	var lb := _label(title, 0.95)
-	lb.position = Vector3(cx, 3.1, z0 + 0.3)
-	g.add_child(lb)
+	if id != "mine":   # 우리집 이름표는 띄우지 않음. 이웃 우리 이름표는 그 집에 도착했을 때만
+		var lb := _label(title, 0.95)
+		lb.position = Vector3(cx, 3.1, z0 + 0.3)
+		g.add_child(lb)
+		_near(lb, id)
 	pens[id] = {"id": id, "cx": cx, "cz": cz, "w": w, "d": d, "group": g, "obstacles": obstacles, "baseY": by,
 		"minX": x0 + 1, "maxX": x1 - 1, "minZ": z0 + 1, "maxZ": z1 - 1, "gate": Vector2(cx, z1)}
 	_build_shelters(pens[id])
@@ -683,9 +688,11 @@ func _build_garden_pen(id: String, cx: float, cz: float, title: String, key: Str
 		house_obj.position.y = LAWN
 		g.add_child(house_obj)
 	var house_back := z0 + 0.9
-	var lb := _label(title, 0.95)
-	lb.position = Vector3(cx, 7.6, z0 + 0.8)
-	g.add_child(lb)
+	if id != "mine":
+		var lb := _label(title, 0.95)
+		lb.position = Vector3(cx, 7.6, z0 + 0.8)
+		g.add_child(lb)
+		_near(lb, id)
 	# 고양이가 서는 높이(집 바닥·계단)와 집 벽·기둥: 집 메시에 광선을 쏘아 한 번만 재 둠
 	var tri = _house_triangles(house_obj)
 	var surface := _sample_surface(tri, cx, cz, w, d, by)
@@ -850,9 +857,6 @@ func _build_shelters(pen: Dictionary) -> void:
 			model.position = Vector3.ZERO
 			model.scale *= k
 			hut.add_child(model)
-			var sign := _label("🌿 조용한 쉼터", .48)
-			sign.position = Vector3(0, sb["max"][1] * SS * k + .6, 0)
-			hut.add_child(sign)
 		else:
 			_box(2.1, .12, 1.75, 0xd6ad83, 0, .04, 0, hut)
 			hut.add_child(ToonMat.mesh_node(ThreeGeo.cylinder(.72, .78, .12, 24), ToonMat.toon(0xf4c6cd), Vector3(0, .22, 0), Vector3(1, 1, .8)))
@@ -860,9 +864,6 @@ func _build_shelters(pen: Dictionary) -> void:
 				for dz in [-.7, .7]:
 					_box(.12, 1.6, .12, 0xc99a66, dx, .12, dz, hut)
 			hut.add_child(ToonMat.mesh_node(ThreeGeo.cone(1.55, .65, 4), ToonMat.toon(0xa9cbb9), Vector3(0, 1.92, 0), Vector3(1, 1, .85), Vector3(0, PI / 4, 0)))
-			var sign := _label("🌿 조용한 쉼터", .48)
-			sign.position = Vector3(0, 2.65, 0)
-			hut.add_child(sign)
 		add_child(hut)
 		list.append({"id": "%s:shelter:%d" % [pen["id"], index], "pos": Vector2(x, z), "object": hut})
 	pen["shelters"] = list
@@ -931,9 +932,7 @@ func sync_pen(level: int, capacity: int, count: int) -> void:
 	var pen: Dictionary = pens["mine"]
 	if pen_sign != null:
 		pen_sign.queue_free()
-	pen_sign = LabelSprite.make("우리집", "#fffaf0", "#6b4f3a", .8)
-	pen_sign.position = Vector3(pen["cx"] - 3, 2, pen["gate"].y + .1)
-	pen["group"].add_child(pen_sign)
+	pen_sign = null   # "우리집" 표지는 띄우지 않음 (화면 최소화)
 	pen_sign_key = key
 
 
@@ -975,9 +974,12 @@ func sync_litter(state: Dictionary) -> void:
 			pile.add_child(ToonMat.mesh_node(CatModel._cached("pile%d" % i, func(): return ThreeGeo.sphere(.14 - i * .035, 10, 8)), ToonMat.toon(0x987252), Vector3(i * .015, i * .1, 0), Vector3(1, .65, 1)))
 		litter_piles.add_child(pile)
 	var total: int = state["total"]
-	litter_label = LabelSprite.make("🧹 청소 %d" % total if total else "✨ 깨끗한 화장실", "#ffe5c7" if total else "#edf5df", "#6b4f3a", .62)
-	litter_label.position = Vector3(0, 1.6, 0)
-	litter_tray.add_child(litter_label)
+	litter_label = null
+	if total:   # 치울 것이 있을 때만, 우리집 가까이 왔을 때만
+		litter_label = LabelSprite.make("🧹 청소 %d" % total, "#ffe5c7", "#6b4f3a", .62)
+		litter_label.position = Vector3(0, 1.6, 0)
+		litter_tray.add_child(litter_label)
+		_near(litter_label, "tray", 2.8)
 	if state["items"].is_empty():
 		if litter_tray.has_meta("cleanCatId"):
 			litter_tray.remove_meta("cleanCatId")
@@ -1025,7 +1027,7 @@ func setup_npcs(npcs: Array) -> void:
 		add_child(av)
 		npc_avatars.append(av)
 		zones.append({"id": pid, "x": ax - 0.6 if garden_row else cx + 4.4, "z": az + 0.4 if garden_row else rz + 4.6, "r": 2.6})
-		_ring(ax, az, 0.9, 1.2, 24, 0xffffff, 0.8)
+		_near(_ring(ax, az, 0.9, 1.2, 24, 0xffffff, 0.8), pid, NEAR_RING)
 
 
 ## 이웃 인사: 이웃 고양이 목록을 열 때 집사 쪽을 보고 손 흔들기 (새 NPC 모델만)
@@ -1380,6 +1382,52 @@ func _process(delta: float) -> void:
 		var s := 1 + sin(t * 3) * 0.12
 		p.scale = Vector3(s, s, 1)
 	check_zones()
+	if _frame_no % 6 == 0:
+		_update_near()
+
+
+const NEAR_RING := 7.0    # 도착 표시(바닥 고리)는 가까이 오면
+const NEAR_HOME := 9.0    # 우리집 화장실 표시는 우리 근처에서
+
+
+## 이름표·바닥 표시는 그 장소에 도착(또는 가까이)했을 때만 보이게
+func _near(node: Node3D, zone_id: String, dist := -1.0) -> void:
+	near_items.append({"node": node, "zone": zone_id, "dist": dist})
+	node.visible = false
+
+
+func near_home(dist := NEAR_HOME) -> bool:
+	if not pens.has("mine"):
+		return false
+	var pen: Dictionary = pens["mine"]
+	return player_xz().distance_to(Vector2(pen["cx"], pen["cz"])) < dist + maxf(pen["w"], pen["d"]) * 0.35
+
+
+## 우리 문 앞에 서 있을 때 (우리 관리 표지)
+func at_gate(dist := 2.2) -> bool:
+	if not pens.has("mine"):
+		return false
+	var pen: Dictionary = pens["mine"]
+	return player_xz().distance_to(Vector2(pen["maxX"], pen["gate"].y + 1.0)) < dist
+
+
+func _update_near() -> void:
+	var p := player_xz()
+	near_items = near_items.filter(func(it): return is_instance_valid(it["node"]))
+	for it in near_items:
+		var show := false
+		if it["zone"] == "home":
+			show = near_home(it["dist"])
+		elif it["zone"] == "tray":   # 화장실 바로 앞에 갔을 때만
+			var tp: Vector3 = litter_tray.global_position
+			show = p.distance_to(Vector2(tp.x, tp.z)) < it["dist"]
+		else:
+			for z in zones:
+				if z["id"] == it["zone"]:
+					var d := p.distance_to(Vector2(z["x"], z["z"]))
+					show = d < (it["dist"] if it["dist"] > 0 else z["r"] + 0.6)
+					break
+		it["node"].visible = show
 
 
 func _move_player(dt: float, t: float) -> void:

@@ -171,6 +171,12 @@ func _capture_steps(path: String, steps: String) -> void:
 			"family":
 				ui.U["detailTab"] = "family"
 				ui.render()
+			"gate":
+				var pen: Dictionary = world.pens["mine"]
+				world.teleport(pen["maxX"], pen["gate"].y + 1.0)
+			"tray":
+				var tp: Vector3 = world.litter_tray.global_position
+				world.teleport(tp.x + 0.8, tp.z + 1.6)
 			"mobile":
 				get_window().size = Vector2i(430, 900)
 			"detail":

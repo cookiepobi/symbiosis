@@ -747,7 +747,7 @@ func _sync_world() -> void:
 
 func _on_pen_anchor(p: Dictionary) -> void:
 	pen_anchor = p
-	pen_button.visible = p["visible"] and not U["open"] and not U["busy"] and not modal.visible and watching_id == null and not (narrow and U["care"] != null)
+	pen_button.visible = p["visible"] and world.at_gate() and not U["open"] and not U["busy"] and not modal.visible and watching_id == null and not (narrow and U["care"] != null)
 	var s := pen_button.get_combined_minimum_size()
 	pen_button.size = s
 	pen_button.position = Vector2(p["x"] - s.x / 2, p["y"] - s.y)
@@ -2419,7 +2419,26 @@ func _after_tick() -> bool:
 	return not done.is_empty()
 
 
+var _guide_secs := 0
+var _guide_from = null
+
+
+## 이동 안내: 게임이 시작되면 첫 움직임에 또는 4초 뒤에 바로 사라짐
+func _tick_guide() -> void:
+	if not guide.visible or not world.enabled:
+		return
+	if _guide_from == null:
+		_guide_from = world.player_xz()
+	_guide_secs += 1
+	if _guide_secs >= 4 or world.player_xz().distance_to(_guide_from) > 0.3:
+		var tw := create_tween()
+		tw.tween_property(guide, "modulate:a", 0.0, 0.3)
+		tw.tween_callback(func(): guide.visible = false; guide.modulate.a = 1.0)
+		_mark_guide_seen()
+
+
 func _every_second() -> void:
+	_tick_guide()
 	if U["busy"]:
 		return
 	var shop_at := g.shop_refresh_at
