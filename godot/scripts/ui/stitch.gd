@@ -32,6 +32,8 @@ func _ready() -> void:
 
 func _fit() -> void:
 	var p := get_parent() as Control
+	if p == null:
+		return
 	if not (p is Container):
 		position = Vector2.ZERO
 		size = p.size

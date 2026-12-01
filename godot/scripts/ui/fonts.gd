@@ -6,8 +6,18 @@ const TITLE_PATH := "res://assets/fonts/IBMPlexSansKR-SemiBold.ttf"
 const BODY_PATH := "res://assets/fonts/IBMPlexSansKR-Medium.ttf"
 const EMOJI_PATH := "res://assets/fonts/NotoColorEmoji.ttf"
 
+const DISPLAY_PATH := "res://assets/fonts/Jua-Regular.ttf"   # 창 제목·이름표 전용 둥근 글꼴 (OFL)
+
 static var _title: Font
 static var _body: Font
+static var _display: Font
+
+
+## 창 제목·이름표·큰 숫자에만 쓰는 둥근 글꼴 (모여봐요 동물의 숲처럼 제목은 둥글게, 나머지는 깔끔하게)
+static func display() -> Font:
+	if _display == null:
+		_display = _make(DISPLAY_PATH)
+	return _display
 
 
 static func _fallbacks() -> Array[Font]:

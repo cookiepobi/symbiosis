@@ -126,9 +126,45 @@ class OpenHeap:
 const DIRS := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
 
 
+## p가 장애물(반지름 포함) 안이면 가장 가까운 빈 곳을 찾음 (없으면 null)
+## 예: 도서관 앞 장소 자리는 건물 충돌 상자 여유 안에 들어가 있어서, 거기서 출발하면 길을 못 찾았음
+static func free_point(p: Vector2, obstacles: Array, bounds: Dictionary):
+	if segment_clear(p, p, obstacles):
+		return p
+	var r := 0.3
+	while r <= 3.0:
+		var best = null
+		for i in 24:
+			var a := TAU * i / 24.0
+			var q := p + Vector2(cos(a), sin(a)) * r
+			if _within(q, bounds) and segment_clear(q, q, obstacles):
+				best = q
+				break
+		if best != null:
+			return best
+		r += 0.3
+	return null
+
+
 static func find_path(start: Vector2, end: Vector2, obstacles: Array, bounds: Dictionary, step := 0.75) -> Array:
-	if not _within(start, bounds) or not _within(end, bounds) or not segment_clear(start, start, obstacles) or not segment_clear(end, end, obstacles):
+	if not _within(start, bounds) or not _within(end, bounds):
 		return []
+	# 출발·도착점이 장애물 여유 안이면 가장 가까운 빈 곳에서 시작/끝 (원래 점까지는 그대로 걸어감)
+	if not segment_clear(start, start, obstacles) or not segment_clear(end, end, obstacles):
+		var s2 = free_point(start, obstacles, bounds)
+		var e2 = free_point(end, obstacles, bounds)
+		if s2 == null or e2 == null:
+			return []
+		var inner := find_path(s2, e2, obstacles, bounds, step)
+		if inner.is_empty():
+			return []
+		var out := []
+		if s2 != start:
+			out.append(s2)
+		out.append_array(inner)
+		if e2 != end:
+			out.append(end)
+		return out
 	if segment_clear(start, end, obstacles):
 		return [end]
 	var buckets := _index(obstacles, 0.42)

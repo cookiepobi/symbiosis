@@ -1,20 +1,22 @@
 class_name UIKit
 extends RefCounted
-## 공통 UI 모양 (2026-12 UI 개편 · 레퍼런스: Steam "Piece by Piece"(수리 가게 게임) + MEOW VILLAGE 컨셉 시트).
-## - 테두리 없는 평평한 크림 패널 + 부드러운 그림자, 패널 머리는 민트 띠 + 물결 가장자리
-## - 목록은 베이지 알약 줄, 선택은 민트. 이름표·제목은 기울어진 초록 리본
-## - 작은 HUD·안내는 반투명 어두운 알약 + 흰 글자, 결과 화면은 어두운 막 + 흰 선 장식 + 도장
-## - 이모지 대신 둥근 선 아이콘(assets/ui/icons), 글자는 둥근 Jua
+## 공통 UI 모양 (2026-12 · 레퍼런스: 모여봐요 동물의 숲 UI + MEOW VILLAGE 컨셉 시트 + Piece by Piece의 물결 창·바느질).
+## 하나의 규칙으로 통일:
+## - 표면은 모두 따뜻한 크림 + 갈색 글자 + 부드러운 그림자 (창·알약·알림·버튼 모두 같은 재질, 어두운 반투명 없음)
+## - 글꼴 두 가지: 창 제목·이름표는 둥근 Jua(display), 나머지는 IBM Plex Sans KR
+## - 색 역할: 초록 = 실행, 노랑 = 선택·강조, 리본 = 캐릭터 이름(고양이·이웃)에만
+## - 창 머리는 민트 물결 띠, 책 화면은 스프링 고리, 큰 창·버튼은 바느질 땀
+## - 이모지 대신 둥근 선 아이콘(assets/ui/icons)
 ## 크기는 컨셉 시트 화면(가로 약 900 논리 px)의 90% 기준 (확대는 GameUI가 content_scale_factor로)
 
 const CREAM := "#fff8ea"
-const PANEL := "#fffaf0"
+const PANEL := "#fcf7ea"
 const PANEL_2 := "#f7ecd6"      # 패널 안 칸
 const LINE := "#e3cfaa"         # 카드 테두리
 const OUTLINE := "#c49d72"      # 패널·HUD 테두리 (따뜻한 갈색)
 const OUTLINE_D := "#9c7650"
-const INK := "#5a4030"
-const INK2 := "#9a7f63"
+const INK := "#6b5643"
+const INK2 := "#a08c76"
 const GREEN := "#6dab7b"        # 주요 동작 (부드러운 초록)
 const GREEN_D := "#4f8a5d"      # 입술·테두리
 const GREEN_INK := "#3d7049"
@@ -24,7 +26,9 @@ const SAGE_INK := "#4d6a3e"
 const PEACH := "#f2a68a"        # 주의·강조
 const PEACH_D := "#d68468"
 const PEACH_BG := "#fde3d6"
-const GOLD := "#f1b649"         # 선택 표시
+const GOLD := "#f2bf3d"         # 선택 표시 (노랑)
+const YELLOW := "#f7d25c"
+const YELLOW_BG := "#fdf1c4"
 const ROW := "#f2e3c8"          # 목록 줄·보조 버튼 (베이지)
 const MINT := "#c3e6cb"         # 선택된 줄
 const MINT_BAND := "#d6edd9"    # 패널 머리 띠
@@ -80,9 +84,36 @@ static func panel_style(radius := 22, pad := Vector4(14, 12, 14, 12)) -> StyleBo
 	return s
 
 
-## 반투명 어두운 알약 (HUD 버튼·안내·토스트)
+## HUD·알림·안내 알약: 창과 같은 크림 재질 + 부드러운 그림자 (예전 어두운 알약 자리도 모두 이것)
+static func hud_style(radius := 99, pad := Vector4(12, 4, 14, 4)) -> StyleBoxFlat:
+	var s := sb(PANEL, radius, 0, "#ffffff", pad)
+	s.shadow_color = Color(0.3, 0.2, 0.08, 0.2)
+	s.shadow_size = 6
+	s.shadow_offset = Vector2(0, 3)
+	return s
+
+
 static func dark_style(radius := 99, pad := Vector4(12, 4, 14, 4)) -> StyleBoxFlat:
-	return sb(DARK, radius, 0, "#ffffff", pad)
+	return hud_style(radius, pad)
+
+
+## 키 표시: 갈색 동그라미 안 흰 글자 (동물의 숲 버튼 안내처럼)
+static func key_badge(key: String) -> Control:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", sb(INK, 99, 0, "#ffffff", Vector4(5, 0, 5, 1)))
+	var l := label(key, 9, "#ffffff", true, false)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	p.add_child(l)
+	p.custom_minimum_size = Vector2(16, 16)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return p
+
+
+## 창 제목용 둥근 글자
+static func display_label(text: String, size := 15, color = INK) -> Label:
+	var l := label(text, size, color, true, false)
+	l.add_theme_font_override("font", Fonts.display())
+	return l
 
 
 static func lip_style(bg, lip, radius := 14, border := 0, border_color = "#ffffff", pad := Vector4(16, 7, 16, 7), lip_h := 4) -> StyleBoxFlat:
@@ -377,7 +408,9 @@ static func banner(title: String, icon_name := "paw", size := 13) -> PanelContai
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	if icon_name != "":
 		h.add_child(icon(icon_name, int(size * 1.1), "#ffffff"))
-	h.add_child(label(title, size, "#ffffff", true, false))
+	var tl := label(title, size, "#ffffff", true, false)
+	tl.add_theme_font_override("font", Fonts.display())
+	h.add_child(tl)
 	p.add_child(h)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return p

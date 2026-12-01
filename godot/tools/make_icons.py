@@ -93,8 +93,14 @@ COLOR["pin_paw"] = ('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="
                     '<circle cx="12" cy="10" r="5.2" fill="#fff"/>'
                     '<g fill="#5f9e6f"><circle cx="9.6" cy="9.2" r=".95"/><circle cx="11.1" cy="7.7" r=".95"/><circle cx="12.9" cy="7.7" r=".95"/><circle cx="14.4" cy="9.2" r=".95"/>'
                     '<path d="M12 9.8c1.4 0 2.5 1.4 2.5 2.5 0 .9-.7 1.2-1.4 1.2-.5 0-.7-.3-1.1-.3s-.6.3-1.1.3c-.7 0-1.4-.3-1.4-1.2 0-1.1 1.1-2.5 2.5-2.5z"/></g></svg>')
-COLOR["attention"] = ('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="#f3b23a" stroke-width="2.6" stroke-linecap="round">'
-                      '<path d="M12 3.5v6M5.5 6.5l3 4.5M18.5 6.5l-3 4.5"/><path d="M12 3.5v6M5.5 6.5l3 4.5M18.5 6.5l-3 4.5" stroke="#fff6dc" stroke-width="1"/></svg>')
+# 이펙트 스티커 규칙: 흰 테두리 + 금색(또는 분홍·초록) 면. 모든 이펙트가 이 모양을 씀
+COLOR["attention"] = ('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke-linecap="round">'
+                      '<path d="M12 3.5v6M5.5 6.5l3 4.5M18.5 6.5l-3 4.5" stroke="#fff" stroke-width="4.4"/>'
+                      '<path d="M12 3.5v6M5.5 6.5l3 4.5M18.5 6.5l-3 4.5" stroke="#f2bf3d" stroke-width="2.4"/></svg>')
+COLOR["star_sticker"] = ('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24">'
+                         '<path d="M12 2.2l2.4 7.4 7.4 2.4-7.4 2.4L12 21.8l-2.4-7.4L2.2 12l7.4-2.4z" fill="#f6c445" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>')
+COLOR["dot_sticker"] = ('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24">'
+                        '<circle cx="12" cy="12" r="8" fill="#f6c445" stroke="#fff" stroke-width="3"/></svg>')
 COLOR["heart_pink"] = ('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24">'
                        '<path d="M12 20.5S3 15.2 3 9.3C3 6.6 5 4.5 7.6 4.5c1.8 0 3.3 1 4.4 2.6 1.1-1.6 2.6-2.6 4.4-2.6C19 4.5 21 6.6 21 9.3c0 5.9-9 11.2-9 11.2z" fill="#f0708f" stroke="#fff" stroke-width="1.6"/>'
                        '<path d="M7 8.3c.5-1 1.3-1.5 2.2-1.5" stroke="#fff" stroke-width="1.3" stroke-linecap="round" fill="none" opacity=".8"/></svg>')

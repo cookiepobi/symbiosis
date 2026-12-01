@@ -1529,9 +1529,18 @@ func _try_move(dx: float, dz: float) -> void:
 	var nx := clampf(player.position.x + dx, BOUNDS["minX"], BOUNDS["maxX"])
 	var nz := clampf(player.position.z + dz, BOUNDS["minZ"], BOUNDS["maxZ"])
 	var r := 0.4
+	var px := player.position.x
+	var pz := player.position.z
 	for c in colliders:
 		if nx > c[0] - r and nx < c[1] + r and nz > c[2] - r and nz < c[3] + r:
-			return
+			# 이미 여유 안에 서 있으면(예: 도서관 앞 장소 자리) 빠져나가는 쪽 이동은 허용
+			var inside_now: bool = px > c[0] - r and px < c[1] + r and pz > c[2] - r and pz < c[3] + r
+			if not inside_now:
+				return
+			var depth_now := minf(minf(px - (c[0] - r), (c[1] + r) - px), minf(pz - (c[2] - r), (c[3] + r) - pz))
+			var depth_new := minf(minf(nx - (c[0] - r), (c[1] + r) - nx), minf(nz - (c[2] - r), (c[3] + r) - nz))
+			if depth_new > depth_now + 1e-4:
+				return
 	player.position.x = nx
 	player.position.z = nz
 
