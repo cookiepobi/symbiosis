@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 
 const COTTAGES = new Set(['red_hip_cottage', 'red_hip_cottage_2', 'red_timber_cottage', 'green_hip_cottage', 'green_timber_cottage']);
-// 굴뚝 자리 (에셋 원래 좌표, 지붕 뒤쪽 오른편)
-const CHIMNEY = { red_hip_cottage: [0.5, -0.42], red_hip_cottage_2: [0.52, -0.42], green_hip_cottage: [0.52, -0.45], red_timber_cottage: [0.75, -0.28], green_timber_cottage: [0.75, -0.28] };
+// 굴뚝 자리 (에셋 원래 좌표 x, z, 그 자리 지붕 높이) — 지붕 위로 0.5쯤 솟게
+const CHIMNEY = { red_hip_cottage: [0.5, -0.42, 2.02], red_hip_cottage_2: [0.52, -0.42, 1.97], green_hip_cottage: [0.52, -0.45, 2.02], red_timber_cottage: [0.9, -0.28, 1.76], green_timber_cottage: [0.9, -0.28, 1.78] };
 const PUFFS = 7, PUFF_LIFE = 3.6;
 
 function softDot() {
@@ -18,7 +18,7 @@ export class Ambient {
   constructor(scene) {
     this.scene = scene; this.dot = softDot();
     this.grass = []; this.mushrooms = []; this.lanterns = []; this.signs = []; this.chimneys = []; this.scan = 0;
-    globalThis.__ambientStats = () => ({ chimneys: this.chimneys.length, grass: this.grass.length, mushrooms: this.mushrooms.length, lanterns: this.lanterns.length, signs: this.signs.length, names: (() => { const n = []; this.scene.traverse(o => { if (/cottage/.test(o.name)) n.push(o.name + '<' + (o.parent?.name || o.parent?.type) + (o.userData.chimney ? '*' : '')); }); return n; })() });
+    globalThis.__ambientStats = () => ({ chimneys: this.chimneys.length, grass: this.grass.length, mushrooms: this.mushrooms.length, lanterns: this.lanterns.length, signs: this.signs.length });
     this.brick = new THREE.MeshToonMaterial({ color: 0xa8705a }); this.cap = new THREE.MeshToonMaterial({ color: 0x6e4a3c });
   }
 
@@ -50,8 +50,8 @@ export class Ambient {
     this.scene.traverse(o => { if (COTTAGES.has(o.name) && !COTTAGES.has(o.parent?.name) && !o.userData.chimney) found.push(o); });
     found.forEach(h => {
       h.userData.chimney = true;
-      const k = this.chimneys.length, [cx, cz] = CHIMNEY[h.name] || [0.5, -0.4];
-      const stack = new THREE.Group(); stack.position.set(cx, 1.78, cz);
+      const k = this.chimneys.length, [cx, cz, ry] = CHIMNEY[h.name] || [0.5, -0.4, 2.0];
+      const stack = new THREE.Group(); stack.position.set(cx, ry - 0.18, cz);
       const body = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.62, 0.26), this.brick); body.position.y = 0.31;
       const top = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.07, 0.32), this.cap); top.position.y = 0.64;
       const mouth = new THREE.Object3D(); mouth.position.y = 0.7;
