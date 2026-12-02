@@ -356,28 +356,28 @@
    "id": "green_hip_cottage",
    "name": "초록 기와 오두막",
    "category": "building",
-   "file": "green_hip_cottage.glb",
+   "file": "green_hip_cottage_v5.glb",
    "thumb": null,
    "size": [
-    2.486,
-    2.384,
+    2.366,
+    2.17,
     2.4
    ],
    "bbox": {
     "min": [
-     -1.243,
+     -1.183,
      0.0,
-     -1.192
+     -1.085
     ],
     "max": [
-     1.243,
+     1.183,
      2.4,
-     1.192
+     1.085
     ]
    },
-   "tris": 27694,
+   "tris": 35304,
    "collider": "solid",
-   "bytes": 1077276
+   "bytes": 1341536
   },
   {
    "id": "green_round_bush",
@@ -410,28 +410,28 @@
    "id": "green_timber_cottage",
    "name": "초록 목조 오두막",
    "category": "building",
-   "file": "green_timber_cottage.glb",
+   "file": "green_timber_cottage_v5.glb",
    "thumb": null,
    "size": [
-    3.052,
-    1.673,
+    3.153,
+    1.729,
     2.4
    ],
    "bbox": {
     "min": [
-     -1.526,
+     -1.576,
      0.0,
-     -0.836
+     -0.864
     ],
     "max": [
-     1.526,
+     1.576,
      2.4,
-     0.836
+     0.864
     ]
    },
-   "tris": 26578,
+   "tris": 35954,
    "collider": "solid",
-   "bytes": 1115136
+   "bytes": 1379376
   },
   {
    "id": "hollow_log_tunnel",
@@ -546,82 +546,82 @@
    "id": "red_hip_cottage",
    "name": "빨간 기와 오두막",
    "category": "building",
-   "file": "red_hip_cottage.glb",
+   "file": "red_hip_cottage_v5.glb",
    "thumb": null,
    "size": [
-    2.385,
-    2.269,
+    2.399,
+    2.164,
     2.4
    ],
    "bbox": {
     "min": [
-     -1.193,
+     -1.2,
      0.0,
-     -1.135
+     -1.082
     ],
     "max": [
-     1.193,
+     1.2,
      2.4,
-     1.135
+     1.082
     ]
    },
-   "tris": 28205,
+   "tris": 35722,
    "collider": "solid",
-   "bytes": 1243180
+   "bytes": 1463476
   },
   {
    "id": "red_hip_cottage_2",
    "name": "빨간 기와 오두막 2",
    "category": "building",
-   "file": "red_hip_cottage_2.glb",
+   "file": "red_hip_cottage_2_v5.glb",
    "thumb": null,
    "size": [
-    2.483,
-    2.307,
+    2.399,
+    2.164,
     2.4
    ],
    "bbox": {
     "min": [
-     -1.242,
+     -1.2,
      0.0,
-     -1.153
+     -1.082
     ],
     "max": [
-     1.242,
+     1.2,
      2.4,
-     1.153
+     1.082
     ]
    },
-   "tris": 27615,
+   "tris": 35775,
    "collider": "solid",
-   "bytes": 1144008
+   "bytes": 1479532
   },
   {
    "id": "red_timber_cottage",
    "name": "빨간 목조 오두막",
    "category": "building",
-   "file": "red_timber_cottage.glb",
+   "file": "red_timber_cottage_v5.glb",
    "thumb": null,
    "size": [
-    3.097,
-    1.642,
+    3.117,
+    1.602,
     2.4
    ],
    "bbox": {
     "min": [
-     -1.549,
+     -1.559,
      0.0,
-     -0.821
+     -0.801
     ],
     "max": [
-     1.549,
+     1.559,
      2.4,
-     0.821
+     0.801
     ]
    },
-   "tris": 25746,
+   "tris": 35851,
    "collider": "solid",
-   "bytes": 1048444
+   "bytes": 1483528
   },
   {
    "id": "small_rock",
@@ -1032,7 +1032,7 @@
    "id": "woodpile",
    "name": "장작더미",
    "category": "furniture",
-   "file": "woodpile.glb",
+   "file": "woodpile_v2.glb",
    "thumb": null,
    "size": [
     1.1,
@@ -1053,7 +1053,7 @@
    },
    "tris": 3058,
    "collider": "solid",
-   "bytes": 292464
+   "bytes": 283588
   },
   {
    "id": "signpost",
@@ -1297,6 +1297,357 @@
    "tris": 1045,
    "collider": "none",
    "bytes": 181220
+  },
+  {
+   "id": "cat_weathervane",
+   "name": "고양이 풍향계",
+   "category": "furniture",
+   "file": "cat_weathervane.glb",
+   "thumb": null,
+   "size": [
+    1.119,
+    0.657,
+    1.5
+   ],
+   "bbox": {
+    "min": [
+     -0.559,
+     0.0,
+     -0.328
+    ],
+    "max": [
+     0.559,
+     1.5,
+     0.328
+    ]
+   },
+   "tris": 3201,
+   "collider": "solid",
+   "bytes": 151296
+  },
+  {
+   "id": "pastel_pinwheel",
+   "name": "바람개비",
+   "category": "furniture",
+   "file": "pastel_pinwheel.glb",
+   "thumb": null,
+   "size": [
+    0.531,
+    0.168,
+    1.0
+   ],
+   "bbox": {
+    "min": [
+     -0.266,
+     0.0,
+     -0.084
+    ],
+    "max": [
+     0.266,
+     1.0,
+     0.084
+    ]
+   },
+   "tris": 2109,
+   "collider": "none",
+   "bytes": 131704
+  },
+  {
+   "id": "rail_fence",
+   "name": "통나무 울타리",
+   "category": "furniture",
+   "file": "rail_fence_lo.glb",
+   "thumb": null,
+   "size": [
+    1.401,
+    0.24,
+    0.682
+   ],
+   "bbox": {
+    "min": [
+     -0.701,
+     0.0,
+     -0.12
+    ],
+    "max": [
+     0.7,
+     0.682,
+     0.12
+    ]
+   },
+   "tris": 1998,
+   "collider": "solid",
+   "bytes": 153208
+  },
+  {
+   "id": "stone_wall_low",
+   "name": "작은 돌담",
+   "category": "furniture",
+   "file": "stone_wall_low_v2.glb",
+   "thumb": null,
+   "size": [
+    1.0,
+    0.346,
+    0.342
+   ],
+   "bbox": {
+    "min": [
+     -0.5,
+     0.0,
+     -0.173
+    ],
+    "max": [
+     0.5,
+     0.342,
+     0.173
+    ]
+   },
+   "tris": 2835,
+   "collider": "solid",
+   "bytes": 205124
+  },
+  {
+   "id": "rock_a",
+   "name": "각진 돌",
+   "category": "nature",
+   "file": "rock_a.glb",
+   "thumb": null,
+   "size": [
+    0.45,
+    0.413,
+    0.326
+   ],
+   "bbox": {
+    "min": [
+     -0.225,
+     0.0,
+     -0.206
+    ],
+    "max": [
+     0.225,
+     0.326,
+     0.206
+    ]
+   },
+   "tris": 1396,
+   "collider": "none",
+   "bytes": 85260
+  },
+  {
+   "id": "rock_b",
+   "name": "둥근 돌",
+   "category": "nature",
+   "file": "rock_b.glb",
+   "thumb": null,
+   "size": [
+    0.45,
+    0.415,
+    0.242
+   ],
+   "bbox": {
+    "min": [
+     -0.225,
+     0.0,
+     -0.208
+    ],
+    "max": [
+     0.225,
+     0.242,
+     0.208
+    ]
+   },
+   "tris": 1470,
+   "collider": "none",
+   "bytes": 87912
+  },
+  {
+   "id": "rock_flat",
+   "name": "납작한 돌",
+   "category": "nature",
+   "file": "rock_flat.glb",
+   "thumb": null,
+   "size": [
+    0.5,
+    0.425,
+    0.154
+   ],
+   "bbox": {
+    "min": [
+     -0.25,
+     0.0,
+     -0.213
+    ],
+    "max": [
+     0.25,
+     0.154,
+     0.213
+    ]
+   },
+   "tris": 1500,
+   "collider": "none",
+   "bytes": 89000
+  },
+  {
+   "id": "rock_oval",
+   "name": "타원 디딤돌",
+   "category": "nature",
+   "file": "rock_oval.glb",
+   "thumb": null,
+   "size": [
+    0.537,
+    0.55,
+    0.156
+   ],
+   "bbox": {
+    "min": [
+     -0.269,
+     0.0,
+     -0.275
+    ],
+    "max": [
+     0.269,
+     0.156,
+     0.275
+    ]
+   },
+   "tris": 882,
+   "collider": "none",
+   "bytes": 67448
+  },
+  {
+   "id": "stone_wall_straight",
+   "name": "곧은 돌담",
+   "category": "furniture",
+   "file": "stone_wall_straight_v3.glb",
+   "thumb": null,
+   "size": [
+    0.283,
+    1.2,
+    0.41
+   ],
+   "bbox": {
+    "min": [
+     -0.142,
+     0.0,
+     -0.6
+    ],
+    "max": [
+     0.142,
+     0.41,
+     0.6
+    ]
+   },
+   "tris": 2860,
+   "collider": "solid",
+   "bytes": 167524
+  },
+  {
+   "id": "pinecone",
+   "name": "솔방울",
+   "category": "nature",
+   "file": "pinecone.glb",
+   "thumb": null,
+   "size": [
+    0.128,
+    0.125,
+    0.14
+   ],
+   "bbox": {
+    "min": [
+     -0.064,
+     0.0,
+     -0.062
+    ],
+    "max": [
+     0.064,
+     0.14,
+     0.062
+    ]
+   },
+   "tris": 1598,
+   "collider": "none",
+   "bytes": 191964
+  },
+  {
+   "id": "log_mossy",
+   "name": "쓰러진 통나무",
+   "category": "nature",
+   "file": "log_mossy.glb",
+   "thumb": null,
+   "size": [
+    0.8,
+    0.475,
+    0.333
+   ],
+   "bbox": {
+    "min": [
+     -0.4,
+     0.0,
+     -0.238
+    ],
+    "max": [
+     0.4,
+     0.333,
+     0.238
+    ]
+   },
+   "tris": 1042,
+   "collider": "solid",
+   "bytes": 164416
+  },
+  {
+   "id": "twig",
+   "name": "나뭇가지",
+   "category": "nature",
+   "file": "twig.glb",
+   "thumb": null,
+   "size": [
+    0.4,
+    0.388,
+    0.079
+   ],
+   "bbox": {
+    "min": [
+     -0.2,
+     0.0,
+     -0.194
+    ],
+    "max": [
+     0.2,
+     0.079,
+     0.194
+    ]
+   },
+   "tris": 572,
+   "collider": "none",
+   "bytes": 146932
+  },
+  {
+   "id": "grandma_tea_set",
+   "name": "할머니 테이블 세트",
+   "category": "building",
+   "file": "grandma_tea_set_v4.glb",
+   "thumb": null,
+   "size": [
+    0.492,
+    1.24,
+    0.46
+   ],
+   "bbox": {
+    "min": [
+     -0.246,
+     0.0,
+     -0.552
+    ],
+    "max": [
+     0.246,
+     0.46,
+     0.69
+    ]
+   },
+   "tris": 6252,
+   "collider": "solid",
+   "bytes": 405476
   }
  ]
 }

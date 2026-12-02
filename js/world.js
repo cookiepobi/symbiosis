@@ -15,6 +15,7 @@ import { Ambient } from './ambient.js';
 import { loadCatalog, makeProp, propCollider, propNow, catalogEntry, assetScale } from './props.js';
 import { buildHuman } from './model-human.js';
 import { buildNpcCharacter } from './npc-models.js';
+import { buildGrandma, GRANDMA_OFFSET } from './grandma.js';
 
 // 에셋 복제본은 지오메트리·재질을 공유하므로, 우리를 다시 만들 때 dispose 전에 떼어 냄
 function detachShared(root) {
@@ -231,7 +232,17 @@ export class World {
       if (box) { this.propColliders.push(box); this.colliders.push(box); }
     });
     this.ambient?.setProps(this.propObjects);
+    const tea = props.find(p => p.asset === 'grandma_tea_set');   // 사랑방 할머니는 테이블 세트를 따라 앉음
+    if (tea) this.placeGrandma(tea); else if (this.grandma) this.grandma.visible = false;
   }
+  async placeGrandma(item) {
+    this.grandmaReady ??= buildGrandma(); const g = this.grandma = await this.grandmaReady; if (!g) return;
+    if (!g.parent) this.scene.add(g);
+    const k = GRANDMA_OFFSET, ry = item.ry || 0, x = item.x + Math.sin(ry) * k, z = item.z + Math.cos(ry) * k;
+    g.position.set(x, this.propY(item), z); g.rotation.y = ry; g.visible = true;   // 할머니는 원래 크기 그대로 (앉는 높이가 정해져 있음)
+  }
+  /* 할머니에게 말 걸기: 웃으며 인사 (교배 메뉴를 열 때도) */
+  greetGrandma() { if (this.grandma?.visible) { this.grandma.userData.human.greet(); this.player.userData.human?.wave?.(); } }
   /* 에셋 높이: 지형 높이 + 마당 잔디 두께. 축대·계단은 경계에 걸치므로 아래층 높이에 세움 */
   propY(item) {
     const low = item.asset === 'stone_retaining_wall' || item.asset === 'stone_wood_steps';
@@ -406,7 +417,8 @@ export class World {
     // 뒤쪽 가운데 열린 집 (정면 = 문 쪽)
     const houseId = this.penHouse?.[id] || look.house || GARDEN.house, he = catalogEntry(houseId);
     // 집 회전(키아트처럼 광장 쪽으로 살짝 돌림): 집 = penHouseRy, 우리집 = look.hry. 회전한 바닥 크기로 마당 뒤쪽에 붙임
-    const hry = (id === 'mine' ? look.hry : this.penHouseRy?.[id]) || 0;
+    // 2026-12-02: 집을 뒤 울타리에 딱 붙임. 비스듬히 돌리면 집 뒤에 틈이 생겨 고양이가 숨어 버려서 정면으로 세움
+    const hry = 0;
     const HS = assetScale(houseId) * hsc;
     let hw2 = 5, hd2 = 5, hcx = 0, hcz = 0;
     if (he) {
@@ -417,10 +429,11 @@ export class World {
       }
       hw2 = a1 - a0; hd2 = b1 - b0; hcx = (a0 + a1) / 2; hcz = (b0 + b1) / 2;
     }
-    const hz = z0 + 0.9 + hd2 / 2 - hcz;
+    const BACK = z0 + inset + 0.12;   // 뒤 울타리 바로 앞
+    const hz = BACK + hd2 / 2 - hcz;
     const house = he && propNow({ asset: houseId, x: cx - hcx, z: hz, s: hsc, ry: hry });
     if (house) { house.position.y = LAWN; shared(house); }
-    const houseFront = z0 + 0.9 + hd2, houseBack = z0 + 0.9;
+    const houseFront = BACK + hd2, houseBack = BACK;
     // 디딤돌·나무·덤불 같은 장식은 자동으로 놓지 않음: 편집 모드에서 직접 배치
     const lb = label(name, { scale: 0.95 }); lb.position.set(cx, 7.6, z0 + 0.8); g.add(lb);
     g.userData.ownedTextures = new Set([lb.material.map]);
@@ -779,13 +792,14 @@ export class World {
     this.ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     this.ray.setFromCamera(this.ndc, this.camera);
     const catRoots = [...this.catObjs.values()].map((c) => c.holder);
-    const hits = this.ray.intersectObjects([...catRoots, ...this.npcAvatars, this.litterTray, ...(this.clickables || [])], true);
+    const hits = this.ray.intersectObjects([...catRoots, ...this.npcAvatars, this.litterTray, ...(this.clickables || []), ...(this.grandma?.visible ? [this.grandma] : [])], true);
     for (const h of hits) {
       let o = h.object;
       while (o) {
         if (o.userData.cleanCatId) { this.hooks.onClean?.(o.userData.cleanCatId); return; }
         if (o.userData.catId) { this.hooks.onCat?.(o.userData.catId); return; }
         if (o.userData.npcId) { this.hooks.onZone?.('npc:' + o.userData.npcId, true); return; }
+        if (o.userData.grandma) { this.greetGrandma(); this.hooks.onZone?.('breed', true); return; }
         if (o.userData.zoneId) { this.hooks.onZone?.(o.userData.zoneId, true); return; }
         o = o.parent;
       }
@@ -876,6 +890,7 @@ export class World {
     const rect=this.canvas.getBoundingClientRect();
     this.hooks.onPenAnchor?.({x:rect.left+(marker.x+1)*rect.width/2,y:rect.top+(1-marker.y)*rect.height/2,visible:Math.abs(marker.x)<1&&Math.abs(marker.y)<1&&marker.z>-1&&marker.z<1});
     this.updateCats(dt, t);
+    this.grandma?.userData.human.update(dt);
     for (const av of this.npcAvatars) { if (av.userData.npcModel) { av.userData.human.update(dt); continue; } av.userData.inner.position.y = Math.sin(t * 2 + av.position.x) * (av.userData.human ? 0.01 : 0.03); av.userData.head.rotation.z = Math.sin(t * 1.3 + av.position.x) * 0.06; }
     for (const p of this.pulsers) { const s = 1 + Math.sin(t * 3) * 0.12; p.scale.set(s, s, 1); }
     if (!this.editor) this.checkZones(); else this.editor.frame?.(dt, t);

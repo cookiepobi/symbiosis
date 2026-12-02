@@ -160,6 +160,7 @@ function handleZone(id) {
 function openPanel(tab) {
   if(!U.world.canOpen(tab)){navigateTo(tab==='npc'?'npc:'+ (U.npc??G.npcs[0].id):tab);return;}
   if(tab==='npc'){U.npc=U.world.zones.find(z=>z.id.startsWith('npc:')&&U.world.nearZone(z.id))?.id.slice(4)??U.npc;U.world.greetNpc?.(U.npc);}   // 이웃 고양이 목록을 열면 이웃이 인사
+  if(tab==='breed')U.world.greetGrandma?.();   // 교배 메뉴를 열면 사랑방 할머니가 웃으며 인사
   dexComposing = false; clearTimeout(dexSearchTimer); U.clearStick?.(); U.world.keys = {}; U.world.cancelJourney(); U.tab = tab; U.open = true; render(); $('#panel .xbtn').focus({preventScroll:true});
 }
 function closePanel() { dexComposing = false; clearTimeout(dexSearchTimer); U.open = false; render(); (document.querySelector(`#tabs [data-tab="${U.tab}"]:not([hidden])`)??$('#tabs [data-tab="home"]')).focus({preventScroll:true}); }

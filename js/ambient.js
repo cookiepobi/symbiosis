@@ -1,9 +1,9 @@
-// 마을의 작은 움직임: 굴뚝 연기, 키 큰 풀 흔들림, 버섯 눌림, 가로등 깜빡임, 매달린 팻말 흔들림
+// 마을의 작은 움직임: 굴뚝 연기, 키 큰 풀 흔들림, 버섯 눌림, 가로등 깜빡임, 매달린 팻말 흔들림, 풍향계·바람개비
 import * as THREE from 'three';
 
 const COTTAGES = new Set(['red_hip_cottage', 'red_hip_cottage_2', 'red_timber_cottage', 'green_hip_cottage', 'green_timber_cottage']);
 // 집 모델에 원래 있는 흰 굴뚝 꼭대기 (에셋 좌표 x, z, 굴뚝 윗면 높이)
-const CHIMNEY = { red_hip_cottage: [0.52, -0.95, 2.16], red_hip_cottage_2: [0.53, -0.87, 2.18], green_hip_cottage: [0.55, -0.77, 2.16], red_timber_cottage: [0.77, -0.53, 2.38], green_timber_cottage: [0.65, -0.67, 2.38] };
+const CHIMNEY = { red_hip_cottage: [0.46, -0.87, 2.13], red_hip_cottage_2: [0.46, -0.87, 2.13], green_hip_cottage: [0.42, -0.89, 2.09], red_timber_cottage: [0.73, -0.6, 2.37], green_timber_cottage: [0.71, -0.64, 2.35] };   // 2026-12-02 새 집(house v3)
 const PUFFS = 7, PUFF_LIFE = 3.6;
 
 function softDot() {
@@ -30,13 +30,13 @@ function puffTex() {
 export class Ambient {
   constructor(scene) {
     this.scene = scene; this.dot = softDot(); this.puff = puffTex();
-    this.grass = []; this.mushrooms = []; this.lanterns = []; this.signs = []; this.chimneys = []; this.scan = 0;
-    globalThis.__ambientStats = () => ({ chimneys: this.chimneys.length, grass: this.grass.length, mushrooms: this.mushrooms.length, lanterns: this.lanterns.length, signs: this.signs.length });
+    this.grass = []; this.mushrooms = []; this.lanterns = []; this.signs = []; this.vanes = []; this.pinwheels = []; this.chimneys = []; this.scan = 0;
+    globalThis.__ambientStats = () => ({ chimneys: this.chimneys.length, grass: this.grass.length, mushrooms: this.mushrooms.length, lanterns: this.lanterns.length, signs: this.signs.length, vanes: this.vanes.length, pinwheels: this.pinwheels.length });
   }
 
   /* 소품을 새로 불러올 때마다 호출 */
   setProps(objs) {
-    this.grass = []; this.mushrooms = []; this.lanterns = []; this.signs = [];
+    this.grass = []; this.mushrooms = []; this.lanterns = []; this.signs = []; this.vanes = []; this.pinwheels = [];
     objs.forEach((o, i) => {
       const a = o.userData.prop?.asset, ph = i * 1.7 % (Math.PI * 2);
       if (a === 'tall_grass_clump') this.grass.push({ o, ph });
@@ -46,6 +46,8 @@ export class Ambient {
         o.rotation.x = (r1 - Math.floor(r1) - 0.5) * 0.7; o.rotation.z = (r2 - Math.floor(r2) - 0.5) * 0.7;
       }
       const swing = o.getObjectByName('swing'); if (swing) this.signs.push({ s: swing, ph });
+      const vane = o.getObjectByName('vane'); if (vane) this.vanes.push({ v: vane, ph });   // 풍향계: 바람 따라 천천히 이리저리
+      const pin = o.getObjectByName('pinwheel'); if (pin) this.pinwheels.push({ p: pin, sp: 2.2 + (i % 5) * 0.35 });   // 바람개비: 빙글빙글
     });
   }
 
@@ -98,5 +100,8 @@ export class Ambient {
       l.glow.material.opacity = f; l.glow.scale.setScalar(0.5 + 0.08 * f);
     }
     for (const s of this.signs) s.s.rotation.x = Math.sin(t * 1.6 + s.ph) * 0.13;
+    for (const v of this.vanes) v.v.rotation.y = Math.sin(t * 0.35 + v.ph) * 0.9 + Math.sin(t * 1.3 + v.ph * 2) * 0.12;
+    const gust = 1 + 0.35 * Math.sin(t * 0.6);
+    for (const p of this.pinwheels) p.p.rotation.z += dt * p.sp * gust;
   }
 }
