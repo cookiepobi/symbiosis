@@ -14,7 +14,7 @@ export const GRANDMA_OFFSET = -0.874;
 let pending = null;
 function load() {
   pending ??= Promise.all([
-    new GLTFLoader().loadAsync(new URL('npc_03_ash_beige_v2.glb', ROOT).href),
+    new GLTFLoader().loadAsync(new URL('npc_03_ash_beige_261203.glb', ROOT).href),
     new THREE.TextureLoader().loadAsync(new URL('npc_03_ash_beige.png', ROOT).href).catch(() => null),
   ]).catch(error => { console.warn('할머니 모델을 불러오지 못했어요', error); return null; });
   return pending;
