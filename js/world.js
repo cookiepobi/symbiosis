@@ -10,7 +10,8 @@ import {findPath,segmentClear} from './navigation.js';
 import { getMapLayout, PEN_MAX, GARDEN, isGarden, MAP_BOUNDS } from './map-layout.js';
 import { makeTerrain } from './terrain.js';
 const SLOPE_UV = 0.7;   // 경사면 텍스처 펼침 비율 (0이면 예전처럼 위에서 수직 투영)
-import { lookUrl } from './look.js';
+import { lookUrl, THEME } from './look.js';
+import { Snow } from './snow.js';
 import { Ambient } from './ambient.js';
 import { loadCatalog, makeProp, propCollider, propNow, catalogEntry, assetScale } from './props.js';
 import { buildHuman } from './model-human.js';
@@ -76,9 +77,11 @@ export class World {
     this.canvas = canvas; this.hooks = hooks;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-    this.renderer.setClearColor(0xbfe6f5);
+    const xmas = THEME === 'christmas';   // 크리스마스 맵: 겨울 하늘색 + 눈 내림
+    this.renderer.setClearColor(xmas ? 0xc9dceb : 0xbfe6f5);
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.Fog(0xd8f0f0, 45, 95);
+    this.scene.fog = new THREE.Fog(xmas ? 0xe3ecf3 : 0xd8f0f0, 45, 95);
+    if (xmas) this.snow = new Snow(this.scene);
     addLights(this.scene);
     this.camera = new THREE.PerspectiveCamera(36, 1, 0.1, 200);
     this.clock = new THREE.Clock();
@@ -879,6 +882,7 @@ export class World {
     const dt = Math.min(0.1, this.clock.getDelta()), t = this.clock.elapsedTime;
     for (const s of this.spinners || []) s.rotation.z -= dt * 0.7;
     this.ambient?.update(dt, t, this.player?.position);
+    this.snow?.update(dt, t, this.camPos);
     if (!this.editor) this.movePlayer(dt, t);
     const followed = this.catObjs.get(this.followCatId);
     const anchor = this.editor ? this.editor.focus : followed ? followed.holder.position : this.player.position;
