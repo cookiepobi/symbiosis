@@ -1,21 +1,40 @@
 {
-  "pack_sha256": "b83024d82a4bd5d2b83e9c1febcb816a6e5b8ae428180dec9afb08dbefa44ffd",
-  "pack_size": 273404888,
+  "pack_sha256": "b109cce216006177a8ab0973aa6f0f82ca987a99f8b57b3e03bbb959c17cb705",
+  "pack_size": 273405000,
   "parts": [
     {
-      "url": "index.pck.0?v=b83024d82a4b",
+      "url": "index.pck.0?v=b109cce21600",
       "size": 95000000
     },
     {
-      "url": "index.pck.1?v=b83024d82a4b",
+      "url": "index.pck.1?v=b109cce21600",
       "size": 95000000
     },
     {
-      "url": "index.pck.2?v=b83024d82a4b",
-      "size": 83404888
+      "url": "index.pck.2?v=b109cce21600",
+      "size": 83405000
     }
   ],
-  "source_commit": "0e16aeef259f6a7dd57b15a33035b7134b08b114",
-  "source_branch": "godot-ui-261201",
-  "release": "2026-12-04-stitch-inset"
+  "compressed_parts": [
+    {
+      "url": "index.pck.0.gz?v=b109cce21600",
+      "size": 95000000,
+      "transfer_size": 88406129
+    },
+    {
+      "url": "index.pck.1.gz?v=b109cce21600",
+      "size": 95000000,
+      "transfer_size": 93820432
+    },
+    {
+      "url": "index.pck.2.gz?v=b109cce21600",
+      "size": 83405000,
+      "transfer_size": 82761499
+    }
+  ],
+  "compressed_size": 264988060,
+  "wasm_size": 39514754,
+  "wasm_compressed_size": 10114291,
+  "source_commit": "baaef45a4f3b9200c360f527b9bf8c307d0c6f2f",
+  "release": "2026-12-04-optimized"
 }

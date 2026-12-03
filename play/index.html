@@ -47,7 +47,7 @@ body.phone-frame #frame {
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
 
-	<script>window.NYANG_PACK_PARTS = [{"url": "index.pck.0?v=b83024d82a4b", "size": 95000000}, {"url": "index.pck.1?v=b83024d82a4b", "size": 95000000}, {"url": "index.pck.2?v=b83024d82a4b", "size": 83404888}]; window.NYANG_WASM_SIZE = 39514754;</script>
+	<script>window.NYANG_PACK_PARTS = [{"url": "index.pck.0?v=b109cce21600", "size": 95000000}, {"url": "index.pck.1?v=b109cce21600", "size": 95000000}, {"url": "index.pck.2?v=b109cce21600", "size": 83405000}]; window.NYANG_COMPRESSED_PARTS = [{"url": "index.pck.0.gz?v=b109cce21600", "size": 95000000, "transfer_size": 88406129}, {"url": "index.pck.1.gz?v=b109cce21600", "size": 95000000, "transfer_size": 93820432}, {"url": "index.pck.2.gz?v=b109cce21600", "size": 83405000, "transfer_size": 82761499}]; window.NYANG_WASM_SIZE = 39514754;</script>
 	</head>
 	<body>
 		<div id="frame">
@@ -69,6 +69,7 @@ window.NYANG_BASE = window.NYANG_BASE || '';
 	const logo = document.getElementById('status-logo');
 	logo.src = window.NYANG_BASE + 'logo.svg';
 	const small = Math.min(window.innerWidth, window.innerHeight) < 600 || ('ontouchstart' in window && window.innerWidth < 900);
+	window.NYANG_RENDER_DPR = Math.min(window.devicePixelRatio || 1, (small || window.NYANG_MOBILE) ? 1.5 : 2);
 	window.NYANG_FRAMED = window.NYANG_MOBILE && !small;
 	if (window.NYANG_FRAMED) {
 		document.body.classList.add('phone-frame');
@@ -79,24 +80,34 @@ window.NYANG_BASE = window.NYANG_BASE || '';
 			const w = Math.round(h * 0.47);
 			frame.style.width = w + 'px';
 			frame.style.height = h + 'px';
-			const dpr = window.devicePixelRatio || 1;
+		const dpr = window.NYANG_RENDER_DPR;
 			canvas.width = Math.round(w * dpr);
 			canvas.height = Math.round(h * dpr);
 		};
 		fit();
 		window.addEventListener('resize', fit);
 	}
+	else {
+		const frame = document.getElementById('frame');
+		const canvas = document.getElementById('canvas');
+		const fit = function () {
+			canvas.width = Math.round(frame.clientWidth * window.NYANG_RENDER_DPR);
+			canvas.height = Math.round(frame.clientHeight * window.NYANG_RENDER_DPR);
+		};
+		fit();
+		window.addEventListener('resize', fit);
+	}
 }());
 		</script>
-		<script src="index.js"></script>
+		<script src="index.js?v=3ce696984dd7"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":273404888,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":273405000,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 if (window.NYANG_BASE) {
 	GODOT_CONFIG['executable'] = window.NYANG_BASE + GODOT_CONFIG['executable'];
 	GODOT_CONFIG['mainPack'] = window.NYANG_BASE + GODOT_CONFIG['mainPack'];
 }
-if (window.NYANG_FRAMED) {
+if (window.NYANG_RENDER_DPR) {
 	GODOT_CONFIG['canvasResizePolicy'] = 0;   // 휴대폰 틀 크기는 위 스크립트가 맞춤
 }
 const engine = new Engine(GODOT_CONFIG);
@@ -133,7 +144,8 @@ const engine = new Engine(GODOT_CONFIG);
 		fail('이 브라우저에서 필요한 기능이 없어요:\n' + missing.join('\n') + '\n최신 Chrome·Safari·Edge에서 열어 주세요.');
 		return;
 	}
-	const parts = window.NYANG_PACK_PARTS;
+	const compressed = typeof DecompressionStream !== 'undefined' && window.NYANG_COMPRESSED_PARTS;
+	const parts = compressed || window.NYANG_PACK_PARTS;
 	if (!parts) {
 		engine.startGame({
 			'onProgress': function (current, total) {
@@ -158,13 +170,16 @@ const engine = new Engine(GODOT_CONFIG);
 			if (!res.ok) {
 				throw new Error('게임 데이터를 받지 못했어요 (' + res.status + ')');
 			}
-			const reader = res.body.getReader();
+			const stream = compressed ? res.body.pipeThrough(new DecompressionStream('gzip')) : res.body;
+			const reader = stream.getReader();
 			let pos = offset;
 			function pump() {
 				return reader.read().then(function (r) {
 					if (r.done) {
+						if (pos !== offset + part.size) throw new Error('게임 데이터 크기가 올바르지 않아요. 새로고침해 주세요.');
 						return;
 					}
+					if (pos + r.value.length > offset + part.size) throw new Error('게임 데이터가 올바르지 않아요.');
 					pack.set(r.value, pos);
 					pos += r.value.length;
 					loaded += r.value.length;

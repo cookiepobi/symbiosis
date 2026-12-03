@@ -666,7 +666,12 @@ const Engine = (function () {
 	Engine.load = function (basePath, size) {
 		if (loadPromise == null) {
 			loadPath = basePath;
-			loadPromise = preloader.loadPromise(`${loadPath}.wasm`, size, true);
+			loadPromise = (typeof DecompressionStream !== 'undefined')
+                ? fetch(`${loadPath}.wasm.gz`).then(function (response) {
+                    if (!response.ok) throw new Error('WASM download failed: ' + response.status);
+                    return new Response(response.body.pipeThrough(new DecompressionStream('gzip')), {headers: {'Content-Type': 'application/wasm'}});
+                }).catch(function () { return preloader.loadPromise(`${loadPath}.wasm`, size, true); })
+                : preloader.loadPromise(`${loadPath}.wasm`, size, true);
 			requestAnimationFrame(preloader.animateProgress);
 		}
 		return loadPromise;
