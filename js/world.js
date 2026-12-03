@@ -9,6 +9,7 @@ import {nearbyZones,canOpenAt} from './locations.js';
 import {findPath,segmentClear} from './navigation.js';
 import { getMapLayout, PEN_MAX, GARDEN, isGarden, MAP_BOUNDS } from './map-layout.js';
 import { makeTerrain } from './terrain.js';
+const CAM_PITCH = THREE.MathUtils.degToRad(38);   // 카메라 내려다보는 각도 (예전 46°)
 const SLOPE_UV = 0.7;   // 경사면 텍스처 펼침 비율 (0이면 예전처럼 위에서 수직 투영)
 import { lookUrl, THEME } from './look.js';
 import { Snow } from './snow.js';
@@ -817,8 +818,10 @@ export class World {
   }
   snapCamera() { this.camPos.set(this.player.position.x, this.player.position.y, this.player.position.z); this.placeCamera(); }
   placeCamera() {
+    // 카메라 높이각 CAM_PITCH (2026-12-04: 46°→38°로 낮춰 캐릭터 모션이 더 잘 보이게). 카메라까지 거리는 예전과 같음
     const distance = this.viewDistance ?? 15.5, orbit = this.followCatId ? this.orbit ?? 0 : 0;
-    this.camera.position.set(this.camPos.x + Math.sin(orbit) * distance * .97, distance + this.camPos.y, this.camPos.z + Math.cos(orbit) * distance * .97);
+    const len = distance * 1.393, up = len * Math.sin(CAM_PITCH), side = len * Math.cos(CAM_PITCH);
+    this.camera.position.set(this.camPos.x + Math.sin(orbit) * side, up + this.camPos.y, this.camPos.z + Math.cos(orbit) * side);
     this.camera.lookAt(this.camPos.x, 1 + this.camPos.y, this.camPos.z - 0.5);
   }
   teleport(x, z) { this.player.position.set(x, this.T(x, z), z); this.cancelJourney(); this.snapCamera(); }
