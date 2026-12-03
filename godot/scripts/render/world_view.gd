@@ -26,6 +26,7 @@ var colliders: Array = []
 var zones: Array = []
 var pens := {}
 var cat_objs := {}
+var shop_display := {}
 var npc_avatars: Array = []
 var matchmaker_grandma: GrandmaModel
 var pulsers: Array = []
@@ -1184,6 +1185,8 @@ func pick(screen: Vector2) -> void:
 	var roots: Array = []
 	for o in cat_objs.values():
 		roots.append(o["holder"])
+	for o in shop_display.values():
+		roots.append(o["holder"])
 	roots.append_array(npc_avatars)
 	roots.append(litter_tray)
 	roots.append_array(clickables)
@@ -1215,6 +1218,7 @@ func pick(screen: Vector2) -> void:
 		o = o.get_parent()
 		if o == self:
 			break
+	if activities and activities.pick_bench(origin, dir): return
 	var gp = _ground_hit(origin, dir)
 	if gp != null and absf(gp.x) <= ground_size.x / 2 and absf(gp.z) <= ground_size.y / 2:
 		stop_watching()
@@ -1321,6 +1325,7 @@ func set_route(end: Vector2) -> bool:
 
 
 func cancel_journey() -> void:
+	if activities: activities.pending_seat = {}
 	target = null
 	waypoints = []
 	destination = null
@@ -1330,6 +1335,54 @@ func cancel_journey() -> void:
 
 
 # ───── 고양이 동기화 ─────
+## The display uses live shop IDs: refreshed/bred cats leave with the list.
+func sync_shop_cats(cats: Array) -> void:
+	var slots := _shop_display_slots()
+	var selected := cats.slice(0, mini(3, slots.size()))
+	var desired := {}
+	for i in selected.size(): desired[selected[i]["id"]] = {"cat":selected[i],"slot":i}
+	for id in shop_display.keys():
+		if not desired.has(id) or shop_display[id]["key"] != key_of(desired[id]["cat"]):
+			shop_display[id]["holder"].queue_free()
+			shop_display.erase(id)
+	for id in desired:
+		var d: Dictionary = desired[id]
+		if not shop_display.has(id):
+			var holder := Node3D.new()
+			var root := CatModel.build(d["cat"])
+			holder.add_child(root)
+			holder.scale = Vector3.ONE * .53
+			holder.set_meta("catId",id)
+			add_child(holder)
+			shop_display[id] = {"holder":holder,"root":root,"key":key_of(d["cat"]),"slot":d["slot"]}
+		var object: Dictionary = shop_display[id]
+		object["slot"] = d["slot"]
+		object["holder"].position = slots[d["slot"]]["position"]
+		object["holder"].rotation.y = slots[d["slot"]]["rotation"]
+
+
+func _shop_display_slots() -> Array:
+	var look: Dictionary = layout["places"]["breed"]
+	var rotation := float(look.get("ry",0))
+	var scale_factor: float = look.get("s",1.0)*Props.asset_scale(look.get("model","cat_shelter_pavilion"))
+	var xf := Transform3D(Basis(Vector3.UP,rotation).scaled(Vector3.ONE*scale_factor),Vector3(look["x"],T(look["x"],look["z"]),look["z"]))
+	# Measured cushion surfaces in the existing pavilion GLB, below the roof.
+	var slots := [{"position":xf*Vector3(-.35,.451,.10),"rotation":rotation+.4},
+		{"position":xf*Vector3(.15,.44,-.30),"rotation":rotation-.3}]
+	for prop in prop_objects:
+		if prop.get_meta("prop",{}).get("asset","") == "cat_scratch_post" and Vector2(prop.position.x-look["x"],prop.position.z-look["z"]).length()<9:
+			slots.append({"position":prop.to_global(Vector3(0,.78,0)),"rotation":prop.rotation.y+.35})
+			break
+	return slots
+
+
+func _update_shop_cats(dt: float, t: float) -> void:
+	for object in shop_display.values():
+		var slot: int = object["slot"]
+		var holder: Node3D = object["holder"]
+		object["root"].tick(t,"hide",false,dt,_should_animate(holder.position+Vector3(0,.5,0),1.0,slot))
+
+
 func key_of(c: Dictionary) -> String:
 	return "%s|%s|%s" % [c["id"], "baby" if c.get("personality") == null else str(c["personality"]), ModelCat.model_path(c) + "|" + ModelCat.coat_name(c)]
 
@@ -1465,6 +1518,7 @@ func _process(delta: float) -> void:
 	var visible := not camera.is_position_behind(marker) and sp.x >= 0 and sp.x <= vp.x and sp.y >= 0 and sp.y <= vp.y
 	_hook("on_pen_anchor", [{"x": sp.x, "y": sp.y, "visible": visible}])
 	_update_cats(dt, t)
+	_update_shop_cats(dt, t)
 	for av in npc_avatars:
 		if av.has_meta("npcModel"):
 			av.get_meta("human").update(dt, false, _should_animate(av.position + Vector3(0, 1.2, 0), 1.6, av.get_instance_id()))

@@ -275,10 +275,10 @@ func _leader_row(entry: Dictionary,rank: int) -> Control:
 	return card
 
 func _owner_of(id: String,entry: Dictionary) -> String:
-	if game.mine.has(id): return Params.PLAYER_NAME
+	if game.mine.has(id): return game.player_display_name()
 	for neighbor in game.npcs:
 		if neighbor["cats"].has(id): return neighbor["name"]
-	return Params.PLAYER_NAME if entry.get("owner","") == "나" else entry.get("owner","마을 주민")
+	return game.player_display_name() if entry.get("owner","") == "나" else entry.get("owner","마을 주민")
 
 func _render_cat_detail(mobile: bool) -> void:
 	var entries: Array = VillageBallot.ranked(game.village_ballot)
@@ -295,11 +295,11 @@ func _render_cat_detail(mobile: bool) -> void:
 	var entry: Dictionary = entries[index]
 	var owner: String = entry.get("owner","")
 	var source := game.source_of(selected_cat)
-	if source == "mine": owner = Params.PLAYER_NAME
+	if source == "mine": owner = game.player_display_name()
 	elif source.begins_with("npc:"):
 		for neighbor in game.npcs:
 			if neighbor["id"] == source.substr(4): owner = neighbor["name"]
-	if owner == "나": owner = Params.PLAYER_NAME
+	if owner == "나": owner = game.player_display_name()
 	if owner == "": owner = "마을 주민"
 	var history := VBoxContainer.new()
 	history.add_theme_constant_override("separation",8)
@@ -339,7 +339,7 @@ func _render_cat_detail(mobile: bool) -> void:
 		add_child(info)
 
 func _support_row(who: String,count: int) -> Control:
-	var name_label := UIKit.label(Params.PLAYER_NAME if who == "나" else who,12,UIKit.INK,false,false)
+	var name_label := UIKit.label(game.player_display_name() if who == "나" else who,12,UIKit.INK,false,false)
 	name_label.clip_text = true
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL

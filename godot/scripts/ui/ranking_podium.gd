@@ -231,13 +231,11 @@ func _process(dt: float) -> void:
 		var phase := fmod(elapsed+i*3.7,18.0)
 		# Stationary clips only: no walking/root translation beyond the podium.
 		var activity := "idle" if phase<8 else "groom" if phase<13 else "hide"
-		var walking := phase>5 and phase<8
-		model.tick(elapsed,activity,walking,dt)
-		var stroll := sin(clampf((phase-5)/3,0,1)*PI) if walking else 0.0
-		model.position.x = sin(elapsed*.6+i)*.16*stroll if not detail_mode else 0
-		model.position.z = cos(elapsed*.6+i)*.12*stroll if not detail_mode else 0
+		model.tick(elapsed,activity,false,dt)
+		model.position.x = 0
+		model.position.z = 0
 		model.rotation.y = sin(elapsed*.32+i)*.18
-		if not detail_mode: footprints[i].confine(model.get_parent().position,HEIGHTS[i])
+		if not detail_mode: footprints[i].confine(model.get_parent().position,HEIGHTS[i],true)
 		else: model.global_position.y += .025-footprints[i].bounds().position.y
 		if i == 0 and not crowns.is_empty():
 			crowns[0].position = Vector3(0,1.3 if not model.baby else .92,.1)

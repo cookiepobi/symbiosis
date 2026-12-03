@@ -5,8 +5,8 @@ extends RefCounted
 
 const KEY := "catgene-save-v1"
 const NPC_DEF := [
-	{"id": "n1", "name": "밤토리", "icon": "🌰"}, {"id": "n2", "name": "하늘이", "icon": "☁️"}, {"id": "n3", "name": "복순이", "icon": "🍑"},
-	{"id": "n4", "name": "달고나", "icon": "🍬"}, {"id": "n5", "name": "미루", "icon": "🎀"},
+	{"id": "n1", "name": "지우", "icon": "🌰"}, {"id": "n2", "name": "지혜", "icon": "☁️"}, {"id": "n3", "name": "하은", "icon": "🍑"},
+	{"id": "n4", "name": "아형", "icon": "🍬"}, {"id": "n5", "name": "미루", "icon": "🎀"},
 ]
 
 static var current: GameState
@@ -15,6 +15,7 @@ var storage: Storage
 var coins: float = 0
 var income_remainder: float = 0
 var pen_level: int = 1
+var player_name := ""
 var cats: Dictionary = {}
 var mine: Array = []
 var shop: Array = []
@@ -104,6 +105,7 @@ func make_founder(prefix: String, opts: Dictionary = {}) -> Dictionary:
 
 
 func new_game() -> void:
+	player_name = ""
 	offset = 0
 	coins = Params.START_COINS
 	income_remainder = 0
@@ -170,7 +172,7 @@ func save() -> bool:
 
 
 func snapshot() -> Dictionary:
-	return {"coins": coins, "incomeRemainder": income_remainder, "penLevel": pen_level, "cats": cats, "mine": mine, "shop": shop,
+	return {"playerName":player_name,"coins": coins, "incomeRemainder": income_remainder, "penLevel": pen_level, "cats": cats, "mine": mine, "shop": shop,
 		"npcs": npcs, "dex": dex, "lastCollect": last_collect, "shopRefreshAt": shop_refresh_at, "offset": offset, "seq": seq,
 		"villageBallot": village_ballot, "log": event_log, "version": 2, "exhibition": Params.exhibition, "savedAt": clock.call()}
 
@@ -227,12 +229,15 @@ func import_save(raw) -> String:
 		new_cats[id] = _normalize_cat(data["cats"][id])
 	# 검사·재계산이 모두 끝난 뒤에만 교체한다
 	coins = float(data["coins"])
+	player_name = str(data.get("playerName",""))
 	income_remainder = float(data.get("incomeRemainder", 0) if data.get("incomeRemainder") != null else 0)
 	pen_level = int(data["penLevel"]) if data.get("penLevel") != null else 1
 	cats = new_cats
 	mine = data["mine"].duplicate()
 	shop = data["shop"].duplicate()
 	npcs = data["npcs"].duplicate(true)
+	# Stable NPC identities keep their cats and IDs across the name update.
+	for i in mini(4,npcs.size()): npcs[i]["name"] = NPC_DEF[i]["name"]
 	dex = {}
 	for old_key in data["dex"]:
 		var e: Dictionary = data["dex"][old_key]
@@ -431,6 +436,44 @@ func source_of(id) -> String:
 	for n in npcs:
 		if n["cats"].has(id):
 			return "npc:" + n["id"]
+	return ""
+
+
+func player_display_name() -> String:
+	return player_name if player_name != "" else Params.PLAYER_NAME
+
+
+static func display_player_name() -> String:
+	return current.player_display_name() if current != null else Params.PLAYER_NAME
+
+
+static func name_error(proposed: String) -> String:
+	var value := proposed.strip_edges()
+	if value.is_empty() or value.length()>12: return "이름은 1~12자로 입력해 주세요"
+	for character in value:
+		if "<>&\"'".contains(character) or character.unicode_at(0)<32 or character.unicode_at(0)==127:
+			return "이름에 사용할 수 없는 문자가 있어요"
+	return ""
+
+
+func set_player_name(proposed: String) -> String:
+	var error := name_error(proposed)
+	if error != "": return error
+	var previous := player_name
+	player_name = proposed.strip_edges()
+	if not save():
+		player_name = previous
+		return save_error
+	return ""
+
+
+func rename_cat(id: String, proposed: String) -> String:
+	if not mine.has(id) or cat(id) == null: return "내 고양이만 이름을 지을 수 있어요"
+	var name := proposed.strip_edges()
+	var error := name_error(name)
+	if error != "": return error
+	cat(id)["name"] = name
+	save()
 	return ""
 
 

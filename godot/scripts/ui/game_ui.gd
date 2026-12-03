@@ -134,6 +134,7 @@ var preview_backdrop: ColorRect
 var modal_banner: Control
 var modal_close: Button
 var modal_has_close := true
+var choosing_player_name := false
 var modal_banner_set := false
 var showcase := false   # 결과 화면(어두운 막 + 흰 글자)
 var modal_dim: ColorRect
@@ -1238,7 +1239,7 @@ static func _comma(n: int) -> String:
 func _sync_world() -> void:
 	var pen := g.pen_status()
 	world.sync_pen(pen["level"], pen["capacity"], pen["count"])
-	pen_button.text = Params.PLAYER_NAME+"의 집"
+	pen_button.text = g.player_display_name()+"의 집"
 	var d := []
 	for c in g.my_cats():
 		d.append({"cat": c, "pen": "mine"})
@@ -1248,6 +1249,7 @@ func _sync_world() -> void:
 			if c != null:
 				d.append({"cat": c, "pen": "npc:" + n["id"]})
 	world.sync(d)
+	world.sync_shop_cats(g.shop_cats())
 	world.sync_litter(Wellbeing.litter_state(g.my_cats(), g.now()))
 
 
@@ -1622,7 +1624,7 @@ func _render_care_round(c: Dictionary, gr: float, t: float) -> void:
 		var walking := world.activities.followers.has(id)
 		v.add_child(UIKit.button("산책 그만하기" if walking else "산책가기", func(): world.activities.toggle_follow(id); _close_care(), "pale", true))
 	var more := UIKit.button("상세 보기", func(): U["sel"] = id; U["homeMode"] = "detail"; _open_panel("home"), "pale", true)
-	more.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	more.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_child(more)
 	care_card.visible = true
 	_layout_care_card()
@@ -1717,8 +1719,10 @@ func _render_pop() -> void:
 		v.add_child(b)
 	else:
 		var pen := g.pen_status()
-		var title := UIKit.label(Params.PLAYER_NAME+"의 집",17,UIKit.INK,true,false)
+		var title := UIKit.label(g.player_display_name()+"의 집",17,UIKit.INK,true,false)
 		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		title.clip_text = true
+		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		v.add_child(UIKit.hbox([UIKit.icon("sprout",24,Color.WHITE),title,x],8))
 		var level_badge := UIKit.badge("Lv.%d" % pen["level"],UIKit.GREEN)
 		level_badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -1976,11 +1980,18 @@ func _show_result(r: Dictionary) -> void:
 	stamp.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	stage.add_child(stamp)
 	items.append(stage)
-	var nm := HBoxContainer.new()
-	nm.alignment = BoxContainer.ALIGNMENT_CENTER
-	nm.add_child(UIKit.banner(k["name"], "", 14))
-	nm.add_child(UIKit.rich_inline(UIKit.sex_text(k), 15))
-	items.append(nm)
+	items.append(UIKit.center_label("이름을 지어 주세요", 14, UIKit.INK, true))
+	var name_input := LineEdit.new()
+	name_input.text = k["name"]
+	name_input.placeholder_text = "이름 · 1~12자"
+	name_input.max_length = 12
+	name_input.custom_minimum_size.y = 44
+	name_input.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_input.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_DEFAULT
+	items.append(name_input)
+	var name_error := UIKit.center_label("", 11, UIKit.RED)
+	name_error.visible = false
+	items.append(name_error)
 	items.append(UIKit.center_label("%s · %s · %s" % [CatEngine.grade_label(k), _coat_text(k), _pattern_text(k)], 12, UIKit.INK2, true))
 	var par := HBoxContainer.new()
 	par.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -2000,8 +2011,19 @@ func _show_result(r: Dictionary) -> void:
 	if pen["over"] > 0:
 		items.append(UIKit.center_label("정원을 %d마리 초과했어요. 판매하거나 확장해야 추가 교배할 수 있어요." % pen["over"], 11, UIKit.RED, true))
 	var kid: String = k["id"]
-	var go := UIKit.button("🏠 우리집에서 돌보기", func(): _close_modal(); _open_care(kid), "leaf")
-	go.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var accept_name := func():
+		var error := g.rename_cat(kid, name_input.text)
+		if error != "":
+			name_error.text = error
+			name_error.visible = true
+			name_input.grab_focus()
+			return
+		_close_modal()
+		render()
+		_open_care(kid)
+	var go := UIKit.button("이름 저장하고 만나기", accept_name, "leaf")
+	name_input.text_submitted.connect(func(_text): accept_name.call())
+	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	items.append(go)
 	modal_width = 360
 	await _open_modal(items)
@@ -2254,6 +2276,29 @@ func _npc_view() -> void:
 
 
 # ───────────────────────── 모달 ─────────────────────────
+func show_player_name_prompt() -> void:
+	choosing_player_name = true
+	var input := LineEdit.new()
+	input.placeholder_text = "플레이어 이름 · 1~12자"
+	input.max_length = 12
+	input.custom_minimum_size.y = 48
+	input.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var error_label := UIKit.center_label("",12,UIKit.RED)
+	error_label.visible = false
+	var confirm := func():
+		var error := g.set_player_name(input.text)
+		if error != "":
+			error_label.text = error
+			error_label.visible = true
+			return
+		choosing_player_name = false
+		_close_modal()
+		render()
+	input.text_submitted.connect(func(_text): confirm.call())
+	modal_width = 350
+	_open_modal([_modal_head("sprout","이름을 알려 주세요",false),UIKit.illustration("cottage-pen",116,84),input,error_label,UIKit.button("마을에 들어가기",confirm,"leaf")])
+
+
 func _open_modal(items: Array) -> void:
 	pending_confirm = Callable()
 	stick_release()
@@ -2282,6 +2327,7 @@ func _open_modal(items: Array) -> void:
 
 
 func _close_modal() -> void:
+	if choosing_player_name: return
 	if not modal.visible:
 		return
 	modal.visible = false

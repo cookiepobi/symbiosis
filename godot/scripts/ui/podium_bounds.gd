@@ -50,14 +50,18 @@ func bounds() -> AABB:
 			first = false
 	return result
 
-func confine(center: Vector3,floor_y: float) -> void:
+func confine(center: Vector3,floor_y: float,centered := false) -> void:
 	var box := bounds()
 	var factor := minf(1.0,1.82/maxf(box.size.x,box.size.z))
+	if centered:
+		var reach := maxf(maxf(absf(box.position.x-center.x),absf(box.end.x-center.x)),maxf(absf(box.position.z-center.z),absf(box.end.z-center.z)))
+		factor = minf(factor,.92/maxf(reach,.001))
 	if factor<1:
 		model.scale *= factor
 		box = bounds()
 	var delta := Vector3.ZERO
 	for axis in [0,2]:
+		if centered: continue
 		var low: float = center[axis]-.94
 		var high: float = center[axis]+.94
 		if box.position[axis]<low: delta[axis] = low-box.position[axis]
