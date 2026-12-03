@@ -86,6 +86,26 @@ func test_neighbor_name_update_preserves_cats() -> void:
 	check_eq(g.npcs.map(func(n): return n["cats"]),original_cats)
 
 
+func test_shop_guarantees_three_actual_designs() -> void:
+	_fresh()
+	var owned := g.mine.duplicate()
+	var before_coins := g.coins
+	for id in g.shop:
+		var c: Dictionary = g.cat(id)
+		c["genome"] = Genetics.normalize(Genetics.parse_genotype("BBDDss"),c["sex"])
+		c["genome"]["O"] = ["o"] if c["sex"]=="M" else ["o","o"]
+		CatEngine.finalize_cat(c)
+	var first: String = g.shop[0]
+	check_eq(g.import_save(g.export_save()),"")
+	var designs := {}
+	for c in g.shop_cats(): designs[GameState.shop_design_key(c)] = true
+	check(designs.size()>=3,"Three coat designs in the actual list, including old saves")
+	check_eq(g.shop.size(),Params.SHOP_SIZE)
+	check(g.shop.has(first),"First existing representative is preserved")
+	check_eq(g.mine,owned)
+	check_eq(g.coins,before_coins)
+
+
 func test_invalid_import_is_atomic() -> void:
 	_fresh()
 	var coins := g.coins

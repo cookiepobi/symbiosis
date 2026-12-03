@@ -2400,9 +2400,13 @@ func _show_map() -> void:
 		var destinations := []
 		for candidate in world.zones:
 			var id: String = candidate["id"]
+			if id == "home": continue
 			destinations.append(UIKit.button(map._label_text(id),func():
 				U["mapSel"] = id
 				_show_map(),"yellow" if id == zid else "pale",true))
+		side.add_child(UIKit.button("🌱 내 집 찾기",func():
+			U["mapSel"] = "home"
+			_show_map(),"leaf" if zid == "home" else "pale"))
 		side.add_child(UIKit.section("어디로 갈까요?"))
 		side.add_child(UIKit.grid_cols(destinations,2,8))
 		if zone != null:
@@ -2410,7 +2414,7 @@ func _show_map() -> void:
 			var dist := roundi(world.player_xz().distance_to(Vector2(zone["x"],zone["z"])))
 			var summary := UIKit.vbox([UIKit.center_label(map._label_text(zid),17,UIKit.INK,true),UIKit.center_label("지금 있는 곳" if here else "여기서 %dm" % dist,11,UIKit.INK2)],6)
 			side.add_child(UIKit.box([summary],"#ffffff"))
-			side.add_child(UIKit.button("열기" if here else "이곳으로 이동",func():
+			side.add_child(UIKit.button(("내 고양이 보기" if zid == "home" else "열기") if here else ("집으로 이동" if zid == "home" else "이곳으로 이동"),func():
 				if here:
 					_close_modal()
 					_handle_zone(zid)
@@ -2942,6 +2946,8 @@ func _handle_zone(id: String) -> void:
 		_open_panel("breed")
 	elif id == "dex":
 		_open_panel("dex")
+	elif id == "home":
+		_open_panel("home")
 	elif id.begins_with("npc:"):
 		U["npc"] = id.substr(4)
 		_open_panel("npc")
@@ -3079,7 +3085,7 @@ func _stick_move(d: Vector2) -> void:
 	stick_knob.position = Vector2((STICK - KNOB) / 2, (STICK - KNOB) / 2) + Vector2(v["knobX"], v["knobY"])
 	world.stick = Vector2(v["x"], v["y"])
 	if v["x"] != 0 or v["y"] != 0:
-		world.cancel_journey()
+		world.cancel_journey(true)
 
 
 func stick_release() -> void:
