@@ -4,9 +4,13 @@
 // - 위치: 배치 데이터의 grandma_tea_set 에셋을 따라감 (편집 모드에서 테이블을 옮기면 할머니도 같이)
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { THEME } from './look.js';
 
-const ROOT = new URL('../assets/models/characters/npc03/', import.meta.url);
-const SCALE = 1.2578616352201257;     // 공통 서 있는 키 2.4 기준
+// 크리스마스 맵은 노르딕 할머니 (같은 SitIdle·Greet, 같은 의자 높이 기준)
+const XMAS = THEME === 'christmas';
+const ROOT = new URL(XMAS ? '../assets/themes/christmas/characters/npc03/' : '../assets/models/characters/npc03/', import.meta.url);
+const FILES = XMAS ? ['npc_03_nordic.glb', 'npc_03_nordic_smile.jpg'] : ['npc_03_ash_beige_261203.glb', 'npc_03_ash_beige.png'];
+const SCALE = XMAS ? 1.2595211971716092 : 1.2578616352201257;     // 공통 서 있는 키 2.4 기준
 const FACE_MATERIAL = 'Body_baked_0';
 // 테이블 세트 기준(테이블 가운데)에서 할머니 원점까지: 정면(+Z) 반대쪽으로 0.874 (게임 단위). 상판 반지름 0.59 + 할머니~상판 0.284
 export const GRANDMA_OFFSET = -0.874;
@@ -14,8 +18,8 @@ export const GRANDMA_OFFSET = -0.874;
 let pending = null;
 function load() {
   pending ??= Promise.all([
-    new GLTFLoader().loadAsync(new URL('npc_03_ash_beige_261203.glb', ROOT).href),
-    new THREE.TextureLoader().loadAsync(new URL('npc_03_ash_beige.png', ROOT).href).catch(() => null),
+    new GLTFLoader().loadAsync(new URL(FILES[0], ROOT).href),
+    new THREE.TextureLoader().loadAsync(new URL(FILES[1], ROOT).href).catch(() => null),
   ]).catch(error => { console.warn('할머니 모델을 불러오지 못했어요', error); return null; });
   return pending;
 }
