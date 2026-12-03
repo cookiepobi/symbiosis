@@ -6,8 +6,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { THEME } from './look.js';
 
-const ROOT = new URL('../assets/models/characters/npcs/', import.meta.url);
+// 크리스마스 맵은 크리스마스 이웃(NPC 05~09)으로 (assets/themes/christmas/characters/npcs/, 구조는 같음)
+const ROOT = new URL(THEME === 'christmas' ? '../assets/themes/christmas/characters/npcs/' : '../assets/models/characters/npcs/', import.meta.url);
 const url = path => new URL(path, ROOT).href;
 const BASE_HEIGHT = 2.4;     // 평균 키(게임 단위). 집사 키와 같음
 const HEIGHT_SPREAD = 2;     // 1 = 모델 원래 키 차이 그대로(±3%쯤), 2 = 차이를 두 배로(±6%쯤), 0 = 모두 같은 키

@@ -7,11 +7,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { THEME } from './look.js';
 
 const URLS = {
-  main: new URL('../assets/models/characters/main_human_garden.glb', import.meta.url).href,
+  main: new URL(THEME === 'christmas' ? '../assets/themes/christmas/characters/main_winter.glb' : '../assets/models/characters/main_human_garden.glb', import.meta.url).href,
   npc: new URL('../assets/models/characters/neighbor_npc.glb', import.meta.url).href,
 };
+// 크리스마스 집사(main_winter)는 눈웃음 그림이 GLB 밖에 따로 있음 → Body_baked_0 재질의 그림을 인사할 때 바꿔 끼움
+const MAIN_SMILE = THEME === 'christmas' ? new URL('../assets/themes/christmas/characters/main_winter_smile.jpg', import.meta.url).href : null;
 // 모델 키 2.0m → 게임 단위 약 2.4 (예전 코드 아바타 키와 비슷)
 export const HUMAN_SCALE = 1.2;
 // Walk 동작이 원래 앞으로 가는 속도: 모델 기준 초속 0.6m × 크기 → 게임 단위
@@ -66,7 +69,7 @@ export function buildHuman(kind, { apron } = {}) {
   });
   inner.add(model);
 
-  if (THREE.AnimationClip.findByName(gltf.animations, 'Idle')) return finishHuman(g, inner, motionHuman(gltf, model, g));
+  if (THREE.AnimationClip.findByName(gltf.animations, 'Idle')) return finishHuman(g, inner, motionHuman(gltf, model, g, kind));
 
   const mixer = new THREE.AnimationMixer(model);
   const clip = THREE.AnimationClip.findByName(gltf.animations, 'Walk') || gltf.animations[0];
@@ -114,7 +117,7 @@ const USE_STAIRS = false;                  // 계단 동작은 일단 끔 (true�
 const STAIR_VY = 0.35;                      // 초당 이만큼 오르내리면 계단 동작으로
 const FADE = 0.18;
 
-function motionHuman(gltf, model, g) {
+function motionHuman(gltf, model, g, kind) {
   const mixer = new THREE.AnimationMixer(model);
   const act = name => { const c = THREE.AnimationClip.findByName(gltf.animations, name); return c ? mixer.clipAction(c) : null; };
   const A = { Idle: act('Idle'), Walk: act('Walk'), StairsUp: act('StairsUp'), StairsDown: act('StairsDown'), Wave: act('Wave') };
@@ -132,6 +135,13 @@ function motionHuman(gltf, model, g) {
     neutral = face.map;
     gltf.parser.getDependency('texture', face.userData.waveSmileTexture).then(t => { smile = neutral.clone(); smile.source = t.source; smile.needsUpdate = true; })
       .catch(e => console.warn('집사 눈웃음 텍스처를 못 찾았어요', e));
+  } else if (kind === 'main' && MAIN_SMILE) {
+    model.traverse(o => { if (o.isMesh && !face && o.material?.name === 'Body_baked_0' && o.material.map) face = o.material; });
+    if (face) {
+      neutral = face.map;
+      new THREE.TextureLoader().loadAsync(MAIN_SMILE).then(t => { smile = neutral.clone(); smile.source = t.source; smile.needsUpdate = true; })
+        .catch(e => console.warn('집사 눈웃음 텍스처를 못 찾았어요', e));
+    }
   }
   const setFace = on => { if (face && smile) { const m = on ? smile : neutral; if (face.map !== m) { face.map = m; face.needsUpdate = true; } } };
   let waving = false, wantWave = 0;   // wantWave: 걷다가 막 멈춘 순간에 인사가 오면 서는 즉시 인사 (남은 초)
