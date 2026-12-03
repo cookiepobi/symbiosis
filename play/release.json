@@ -1,40 +1,40 @@
 {
-  "pack_sha256": "b109cce216006177a8ab0973aa6f0f82ca987a99f8b57b3e03bbb959c17cb705",
-  "pack_size": 273405000,
+  "pack_sha256": "7fd50437cbd1d39038d66b79fba441b302b003350ab3b1eabba8d54bdb77d5d7",
+  "pack_size": 273414824,
   "parts": [
     {
-      "url": "index.pck.0?v=b109cce21600",
+      "url": "index.pck.0?v=7fd50437cbd1",
       "size": 95000000
     },
     {
-      "url": "index.pck.1?v=b109cce21600",
+      "url": "index.pck.1?v=7fd50437cbd1",
       "size": 95000000
     },
     {
-      "url": "index.pck.2?v=b109cce21600",
-      "size": 83405000
+      "url": "index.pck.2?v=7fd50437cbd1",
+      "size": 83414824
     }
   ],
   "compressed_parts": [
     {
-      "url": "index.pck.0.gz?v=b109cce21600",
+      "url": "index.pck.0.gz?v=7fd50437cbd1",
       "size": 95000000,
       "transfer_size": 88406129
     },
     {
-      "url": "index.pck.1.gz?v=b109cce21600",
+      "url": "index.pck.1.gz?v=7fd50437cbd1",
       "size": 95000000,
       "transfer_size": 93820432
     },
     {
-      "url": "index.pck.2.gz?v=b109cce21600",
-      "size": 83405000,
-      "transfer_size": 82761499
+      "url": "index.pck.2.gz?v=7fd50437cbd1",
+      "size": 83414824,
+      "transfer_size": 82770756
     }
   ],
-  "compressed_size": 264988060,
+  "compressed_size": 264997317,
   "wasm_size": 39514754,
   "wasm_compressed_size": 10114291,
-  "source_commit": "baaef45a4f3b9200c360f527b9bf8c307d0c6f2f",
-  "release": "2026-12-04-optimized"
+  "source_commit": "57257008f561c94bdd6230b33e32c4230acd4066",
+  "release": "2026-12-04-player-names-garland"
 }

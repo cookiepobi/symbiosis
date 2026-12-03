@@ -12,6 +12,35 @@ var routes := {}
 var seated: Node3D
 var seat_slot := 0
 var seat_cooldown := 0.0
+var pending_seat := {}
+
+func pick_bench(origin: Vector3, direction: Vector3) -> bool:
+	if seated or seat_cooldown>0: return false
+	var chosen: Node3D
+	var nearest := INF
+	var hit_local := Vector3.ZERO
+	for bench in benches:
+		# A slightly padded local box covers seat, arms and backrest.
+		var local_origin := bench.to_local(origin)
+		var local_direction := bench.global_transform.basis.inverse()*direction
+		var hit = AABB(Vector3(-1.10,-.10,-.80),Vector3(2.20,1.70,1.65)).intersects_ray(local_origin,local_direction)
+		if hit == null: continue
+		var distance: float = origin.distance_to(bench.to_global(hit))
+		if distance<nearest:
+			nearest = distance
+			chosen = bench
+			hit_local = hit
+	if chosen == null: return false
+	world.stop_watching()
+	world.cancel_journey()
+	world.keys.clear()
+	world.stick = Vector2.ZERO
+	var slot := 0 if hit_local.x<0 else 1
+	var approach := chosen.to_global(Vector3(-.35 if slot==0 else .35,0,1.4))
+	var free = Navigation.free_point(Vector2(approach.x,approach.z),world.colliders,WorldView.BOUNDS)
+	if free != null and world.set_route(free):
+		pending_seat = {"bench":chosen,"slot":slot,"point":free}
+	return true
 
 func setup(owner_world: WorldView) -> void:
 	world = owner_world
@@ -44,18 +73,21 @@ func try_sit(at: Vector2) -> bool:
 	if seated or seat_cooldown>0: return false
 	for bench in benches:
 		var local := bench.to_local(Vector3(at.x,bench.position.y,at.y))
-		if absf(local.x)>.94 or absf(local.z)>.65: continue
-		world._hook("on_sound",["sit"])
-		seated = bench
-		seat_slot = 0 if local.x<0 else 1
-		world.cancel_journey()
-		world.keys.clear()
-		world.stick = Vector2.ZERO
-		world.player.position = seat_position(seat_slot)
-		world.player.rotation.y = bench.rotation.y
-		_scan_action()
+		if absf(local.x)>1.08 or absf(local.z)>.82: continue
+		_sit_on(bench,0 if local.x<0 else 1)
 		return true
 	return false
+
+func _sit_on(bench: Node3D, slot: int) -> void:
+	world._hook("on_sound",["sit"])
+	seated = bench
+	seat_slot = slot
+	world.cancel_journey()
+	world.keys.clear()
+	world.stick = Vector2.ZERO
+	world.player.position = seat_position(seat_slot)
+	world.player.rotation.y = bench.rotation.y
+	_scan_action()
 
 func seat_position(slot: int) -> Vector3:
 	return seated.to_global(Vector3(-.35 if slot == 0 else .35,.42,.02))
@@ -83,6 +115,12 @@ func update_seated(_dt: float) -> void:
 
 func update(dt: float,time: float) -> void:
 	seat_cooldown = maxf(0,seat_cooldown-dt)
+	if not pending_seat.is_empty():
+		var bench: Node3D = pending_seat["bench"]
+		if not is_instance_valid(bench): pending_seat = {}
+		elif world.player_xz().distance_to(pending_seat["point"])<.5:
+			_sit_on(bench,pending_seat["slot"])
+		elif world.target == null and world.waypoints.is_empty(): pending_seat = {}
 	if trail.is_empty() or trail[0].distance_to(world.player.position)>.12:
 		trail.push_front(world.player.position)
 		if trail.size()>600: trail.pop_back()

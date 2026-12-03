@@ -66,7 +66,8 @@ func _start() -> void:
 		await get_tree().process_frame
 		await _draft_state(web_review)
 	elif OS.get_environment("NYANG_BENCH") == "":
-		_show_title()
+		if g.player_name == "": ui.show_player_name_prompt()
+		else: _show_title()
 
 
 ## 시작 화면: 마을 위에 로고만. 화면을 누르거나 아무 키나 누르면 게임으로
@@ -187,6 +188,10 @@ func _capture_steps(path: String, steps: String) -> void:
 				await _audit_podium_restored()
 			"activityaudit":
 				await _audit_activities()
+			"birthseataudit":
+				await _audit_birth_seat_display()
+			"profilepodiumaudit":
+				await _audit_profile_podium()
 			"grandmaaudit":
 				await _audit_grandma_and_dex()
 			"boardaudit":
@@ -621,6 +626,9 @@ func _draft_state(key: String) -> void:
 	ui.U["detailTab"] = "look"
 	ui.U["homeMode"] = "list"
 	match key:
+		"playername":
+			g.player_name = ""
+			ui.show_player_name_prompt()
 		"bench":
 			var a := world.activities
 			a.toggle_follow(g.mine[0])
@@ -735,6 +743,10 @@ func _draft_state(key: String) -> void:
 			world.teleport(point.x,point.z+1.0)
 			ui._act("upgradepen")
 		"birth":
+			_seed_ui_review()
+			ui._close_panel()
+			g.cat(g.mine[1])["lastBreedAt"] = -1e15
+			g.cat(g.mine[2])["lastBreedAt"] = -1e15
 			g.coins = 9999
 			var result := g.do_breed(g.mine[1],g.mine[2])
 			if not result.has("error"): ui._show_result(result)
@@ -1117,6 +1129,86 @@ func _audit_activities() -> void:
 	print("ACTIVITY_HOME_PASS: companion returned home without teleporting")
 	ui._update_location_menus()
 	print("ACTIVITY_PASS: follower activation order, home return and bench interaction")
+
+func _audit_birth_seat_display() -> void:
+	ui._close_panel()
+	ui._close_care()
+	var a := world.activities
+	var bench: Node3D = a.benches[0]
+	var front := bench.to_global(Vector3(.35,0,2.2))
+	world.teleport(front.x,front.z)
+	a.seat_cooldown = 0
+	var clicked := bench.to_global(Vector3(.5,.5,0))
+	assert(a.pick_bench(clicked+Vector3(0,5,0),Vector3.DOWN))
+	assert(not a.pending_seat.is_empty() and a.seated == null,"Bench click requests approach instead of distant teleport")
+	var approach: Vector2 = a.pending_seat["point"]
+	world.player.position = Vector3(approach.x,world.T(approach.x,approach.y),approach.y)
+	a.update(.016,world.elapsed)
+	assert(a.seated == bench and a.seat_slot == 1,"Bench click reaches the chosen side")
+	a.stand_up()
+	a.seat_cooldown = 0
+	var wider := bench.to_global(Vector3(1.02,0,.74))
+	assert(a.try_sit(Vector2(wider.x,wider.z)),"Slightly widened contact region")
+	a.stand_up()
+	assert(world.shop_display.size() == 3)
+	for id in world.shop_display: assert(g.shop.has(id),"Display cat must be a live list entry")
+	var previous: String = world.shop_display.keys()[0]
+	world.sync_shop_cats(g.shop_cats().slice(1))
+	assert(not world.shop_display.has(previous),"Removed list entry leaves the world display")
+	world.sync_shop_cats(g.shop_cats())
+	await _draft_state("birth")
+	await get_tree().process_frame
+	var inputs := ui.modal_dialog.find_children("*","LineEdit",true,false)
+	assert(inputs.size()==1,"Newborn result offers a name input")
+	var kid: String = g.mine.back()
+	var field: LineEdit = inputs[0]
+	field.text = "보리 아기"
+	field.text_submitted.emit(field.text)
+	assert(g.cat(kid)["name"]=="보리 아기")
+	assert(g.load_game() and g.cat(kid)["name"]=="보리 아기","Newborn chosen name persists")
+	print("BIRTH_SEAT_DISPLAY_PASS: naming save, bench hit/approach/slots, live shop display refresh")
+
+
+func _audit_profile_podium() -> void:
+	await _draft_state("playername")
+	await get_tree().process_frame
+	assert(ui.choosing_player_name and ui.modal.visible and not ui.modal_close.visible)
+	ui._close_modal()
+	assert(ui.modal.visible,"First visit requires a name before entering")
+	var input: LineEdit = ui.modal_dialog.find_children("*","LineEdit",true,false)[0]
+	input.text = "별이 집사"
+	input.text_submitted.emit(input.text)
+	await get_tree().process_frame
+	assert(not ui.choosing_player_name and not ui.modal.visible)
+	assert(g.player_name=="별이 집사" and g.load_game())
+	assert(ui.pen_button.text=="별이 집사의 집")
+	assert(Locations.destination_name("home",g.npcs)=="🌱 별이 집사의 집")
+	var map := VillageMapView.new()
+	assert(map._label_text("home")=="별이 집사의 집")
+	map.free()
+	var board := VillageBoard.new()
+	board.game = g
+	assert(board._owner_of(g.mine[0],{})=="별이 집사")
+	board.free()
+	world._update_shop_cats(.1,world.elapsed)
+	for object in world.shop_display.values():
+		var model: ModelCat = object["root"]
+		assert(model.current==model._clip("loaf"),"All displayed breeding cats stay loafing")
+	await _draft_state("board_leaders")
+	await get_tree().process_frame
+	var podium := ui.board_view.find_children("*","SubViewportContainer",true,false)[0] as RankingPodium
+	assert(podium.find_children("*","PodiumBackdrop",true,false).size()==1)
+	for frame in 200:
+		podium._process(.1)
+		for i in podium.models.size():
+			var model: ModelCat = podium.models[i]
+			assert(is_zero_approx(model.position.x) and is_zero_approx(model.position.z),"Podium model roots stay centered")
+			var box: AABB = podium.footprints[i].last_bounds
+			var center: Vector3 = model.get_parent().position
+			assert(box.position.x>=center.x-.95 and box.end.x<=center.x+.95)
+			assert(box.position.z>=center.z-.95 and box.end.z<=center.z+.95)
+	print("PROFILE_PODIUM_PASS: required name prompt, saved player identity, all labels, loafing shop cats, centered bounded podium animation")
+
 
 func _audit_podium_restored() -> void:
 	await _draft_state("board_leaders")

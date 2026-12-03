@@ -37,6 +37,55 @@ func test_save_round_trip() -> void:
 	check(g.load_game(), "load")
 
 
+func test_newborn_name_validation_and_persistence() -> void:
+	_fresh()
+	var id: String = g.mine[0]
+	check_eq(g.rename_cat(id,"  보리  "),"")
+	check_eq(g.cat(id)["name"],"보리")
+	check(g.load_game(),"renamed save loads")
+	check_eq(g.cat(id)["name"],"보리")
+	for invalid in ["", "   ", "1234567890123", "<고양이>", "냥\n냥"]:
+		check(g.rename_cat(id,invalid)!="","invalid name rejected")
+	check_eq(g.cat(id)["name"],"보리")
+	check(g.rename_cat(g.shop[0],"남의 고양이")!="","shop identity protected")
+	check_eq(g.rename_cat(id,"MAX 고양이"),"")
+
+
+func test_player_name_save_migration_and_failed_write() -> void:
+	_fresh()
+	check_eq(g.player_name,"")
+	check_eq(g.set_player_name("  별이  "),"")
+	check(g.load_game(),"profile save loads")
+	check_eq(g.player_name,"별이")
+	check_eq(g.player_display_name(),"별이")
+	var before := g.export_save()
+	check(g.set_player_name("<script>")!="","unsafe player name rejected")
+	check_eq(g.export_save(),before)
+	mem.fail_writes = true
+	check(g.set_player_name("다른 이름")!="","failed save reported")
+	check_eq(g.player_name,"별이")
+	mem.fail_writes = false
+	var old: Dictionary = g.snapshot().duplicate(true)
+	old.erase("playerName")
+	var owned := g.mine.duplicate()
+	check_eq(g.import_save(JSON.stringify(old)),"")
+	check_eq(g.player_name,"")
+	check_eq(g.mine,owned)
+	old["playerName"] = 123
+	check(g.import_save(JSON.stringify(old))!="","malformed player name rejected")
+
+
+func test_neighbor_name_update_preserves_cats() -> void:
+	_fresh()
+	check_eq(g.npcs.slice(0,4).map(func(n): return n["name"]),["지우","지혜","하은","아형"])
+	var original_cats: Array = g.npcs.map(func(n): return n["cats"].duplicate())
+	var legacy: Dictionary = g.snapshot().duplicate(true)
+	for i in 4: legacy["npcs"][i]["name"] = ["밤토리","하늘이","복순이","달고나"][i]
+	check_eq(g.import_save(JSON.stringify(legacy)),"")
+	check_eq(g.npcs.slice(0,4).map(func(n): return n["name"]),["지우","지혜","하은","아형"])
+	check_eq(g.npcs.map(func(n): return n["cats"]),original_cats)
+
+
 func test_invalid_import_is_atomic() -> void:
 	_fresh()
 	var coins := g.coins

@@ -2,7 +2,7 @@ class_name Locations
 extends RefCounted
 ## 웹 locations.js + village-map.js의 이름 규칙 + next-step.js 안내.
 
-const PLACE_NAMES := {"board":"📌 게시판","home": "🌱 아형의 집", "breed": "💞 교배집", "shop": "🛍️ 동물샵", "dex": "📖 유전 도서관", "npc": "🏘️ 이웃 마을"}
+const PLACE_NAMES := {"board":"📌 게시판","home": "🌱 우리집", "breed": "💞 교배집", "shop": "🛍️ 동물샵", "dex": "📖 유전 도서관", "npc": "🏘️ 이웃 마을"}
 
 
 static func tab_of_zone(id) -> String:
@@ -26,6 +26,7 @@ static func can_open_at(tab: String, position: Vector2, zones: Array) -> bool:
 
 
 static func destination_name(id, npcs: Array) -> String:
+	if id == "home": return "🌱 "+GameState.display_player_name()+"의 집"
 	if id != null and str(id).begins_with("npc:"):
 		for n in npcs:
 			if n["id"] == str(id).substr(4):

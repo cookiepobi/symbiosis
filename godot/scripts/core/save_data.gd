@@ -23,6 +23,10 @@ static func validate(data) -> String:
 		_unsafe_re = RegEx.create_from_string("[<>&\"']")
 	if not (data is Dictionary):
 		return ERR
+	if data.has("playerName"):
+		var name = data["playerName"]
+		if not name is String: return ERR
+		if name != "" and GameState.name_error(name) != "": return ERR
 	if data.get("version") != null and float(data["version"]) not in [1.0,2.0]:
 		return ERR
 	if not _num(data.get("coins")) or float(data["coins"]) < 0 or not _num(data.get("offset")) or not _num(data.get("lastCollect")):
