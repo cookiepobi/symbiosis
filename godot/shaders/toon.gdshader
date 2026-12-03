@@ -17,6 +17,7 @@ global uniform float fog_far;
 
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform float opacity = 1.0;
+uniform bool portrait_mode = false;
 uniform bool lit = true;           // false = MeshBasicMaterial
 uniform bool use_map = false;
 uniform sampler2D map : source_color, filter_linear_mipmap, repeat_enable;
@@ -80,7 +81,13 @@ void fragment() {
 		color += em * emissive_intensity * (emissive_from_map ? tex_rgb : vec3(1.0));
 	}
 	vec3 srgb = lin_to_srgb(clamp(color, vec3(0.0), vec3(1.0)));
-	if (use_fog && fog_far > 0.0) {
+	if (portrait_mode) {
+		vec3 painted = lin_to_srgb(clamp(diffuse, vec3(0.0), vec3(1.0)));
+		float key = dot(normalize(NORMAL), normalize(vec3(-0.45, 0.65, 0.8)));
+		float band = key > 0.5 ? 1.06 : (key > -0.15 ? 0.97 : 0.87);
+		srgb = clamp(mix(painted, sqrt(painted), 0.14) * band * vec3(1.02,1.0,0.96), vec3(0.0),vec3(1.0));
+	}
+	if (use_fog && fog_far > 0.0 && !portrait_mode) {
 		srgb = mix(srgb, fog_color, smoothstep(fog_near, fog_far, fog_depth));
 	}
 	ALBEDO = OUTPUT_IS_SRGB ? srgb : srgb_to_lin(srgb);

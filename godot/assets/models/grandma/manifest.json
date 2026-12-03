@@ -1,0 +1,69 @@
+{
+  "targetHeight": 2.4,
+  "characters": [
+    {
+      "id": "npc_03",
+      "name": "npc_03_ash_beige",
+      "displayName": "사랑방 할머니",
+      "glb": "glb/npc_03_ash_beige.glb",
+      "blend": "blend/npc_03_ash_beige_261202.blend",
+      "height": 1.908,
+      "scale": 1.2578616352201257,
+      "forward": "+Z",
+      "defaultAnimation": "SitIdle",
+      "animations": [
+        {
+          "name": "SitIdle",
+          "duration": 3.633333444595337,
+          "loop": true
+        },
+        {
+          "name": "Greet",
+          "duration": 2.0333333015441895,
+          "loop": false,
+          "returnTo": "SitIdle"
+        }
+      ],
+      "tris": 6438,
+      "fileSize": 9855004,
+      "face": {
+        "mesh": "Body",
+        "material": "Body_baked_0",
+        "slot": "map",
+        "textures": [
+          {
+            "state": "neutral",
+            "name": "Body",
+            "embedded": true
+          },
+          {
+            "state": "smile",
+            "path": "textures/npc_03_ash_beige.png",
+            "embedded": false,
+            "name": "npc_03_ash_beige"
+          }
+        ],
+        "trigger": "Greet",
+        "method": "Clone the neutral base-color texture and replace its source with the smile PNG during Greet; restore the original map when returning to SitIdle."
+      },
+      "fixture": {
+        "seatHeightGame": 0.4118744654088051,
+        "seatCenterModel": [
+          0,
+          0.32744020000000007,
+          -0.101
+        ],
+        "tablefrontModelZ": 0.226,
+        "tableTopGameY": 0.8770945911949685,
+        "tableFrontGameZ": 0.2842767295597484
+      },
+      "origin": {
+        "groundY": 0,
+        "soleCenterXZ": [
+          0.0,
+          0.312503
+        ]
+      }
+    }
+  ]
+}

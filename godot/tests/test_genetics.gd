@@ -1,134 +1,114 @@
 extends "res://tests/test_case.gd"
-## 고양이 유전 가이드 이미지의 규칙과 예시를 검증한다.
-
 const G = preload("res://scripts/genetics/genetics.gd")
 
+func genome(bds := "BbDdSs", c := ["C","C"], o := ["o","o"]) -> Dictionary:
+	var g := G.parse_genotype(bds)
+	g["C"] = c.duplicate(); g["O"] = o.duplicate()
+	return g
 
-func _rng(seed_value: int) -> RandomNumberGenerator:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_value
-	return rng
+func test_basic_coats_and_stage1_grades() -> void:
+	var cases := {"BBDDss":"black","BBDDSs":"black_bicolor","bbDDss":"chocolate","BBddss":"blue","bbDDSs":"chocolate_bicolor","BBddSs":"blue_bicolor","bbddss":"lilac","bbddSs":"lilac_bicolor"}
+	for key in cases: check_eq(G.phenotype_id(genome(key)),cases[key])
+	for id in ["black","black_bicolor","chocolate","blue","chocolate_bicolor"]: check_eq(G.PHENOTYPES[id]["grade"],"common")
+	check_eq(G.PHENOTYPES["lilac"]["grade"],"uncommon")
+	check_eq(G.PHENOTYPES["lilac_bicolor"]["grade"],"rare")
 
+func test_incomplete_dominance_distribution() -> void:
+	var d := G.offspring_distribution(genome("BBDDSs"),genome("BBDDSs"))
+	check_near(d["white"],0.25,1e-9)
+	check_near(d["black_bicolor"],0.5,1e-9)
+	check_near(d["black"],0.25,1e-9)
 
-func test_eight_basic_cats_from_patterns() -> void:
-	var cases := {
-		"BBDDss": "black", "BbDdSs": "black_bicolor", "bbDdss": "chocolate",
-		"Bbddss": "blue", "bbDDSS": "chocolate_bicolor", "BBddSs": "blue_bicolor",
-		"bbddss": "lilac", "bbddSs": "lilac_bicolor",
-	}
-	for genotype in cases:
-		check_eq(G.phenotype_id(G.parse_genotype(genotype)), cases[genotype], genotype)
+func test_x_linked_paternal_orange_never_goes_to_sons() -> void:
+	var f := genome("BBDDss",["C","C"],["O"])
+	var m := genome("BBDDss")
+	var rng := RandomNumberGenerator.new(); rng.seed = 17
+	for i in 2000:
+		var sex := "M" if i%2 else "F"
+		var kid := G.cross(f,m,rng,sex)
+		check_eq(kid["O"],["o"] if sex == "M" else ["O","o"])
+	var d := G.offspring_distribution(f,m)
+	check_near(d["calico"],0.5,1e-9)
+	check_near(d["black"],0.5,1e-9)
 
+func test_point_and_epistasis_order() -> void:
+	check_eq(G.phenotype_id(genome("BBDDSS",["cs","cs"],["O","o"])),"ragdoll")
+	check_eq(G.phenotype_id(genome("BBDDss",["cs","cs"],["O","o"])),"siamese")
+	check_eq(G.phenotype_id(genome("BBDDSS",["C","C"],["O","o"])),"calico")
+	check_eq(G.phenotype_id(genome("BBDDSS",["C","C"],["O"])),"cheese")
+	var d := G.offspring_distribution(genome("BBDDss",["C","cs"]),genome("BBDDss",["C","cs"]))
+	check_near(d["siamese"],0.25,1e-9)
 
-func test_grades_follow_rarity() -> void:
-	var expected := {
-		"black_bicolor": "common", "black": "uncommon", "chocolate_bicolor": "uncommon",
-		"blue_bicolor": "uncommon", "chocolate": "rare", "blue": "rare", "lilac_bicolor": "rare",
-		"lilac": "epic",
-	}
-	for id in expected:
-		check_eq(G.PHENOTYPES[id]["grade"], expected[id], id)
-	# 등급이 높을수록 BbDdSs × BbDdSs에서 더 드물어야 한다
-	var dist := G.offspring_distribution(G.parse_genotype("BbDdSs"), G.parse_genotype("BbDdSs"))
-	for id in dist:
-		var rank := G.GRADE_ORDER.find(G.PHENOTYPES[id]["grade"])
-		check_near(dist[id], pow(3, 3 - rank) / 64.0, 1e-9, "희귀도와 등급 일치: " + id)
-
-
-func test_genotype_string_puts_dominant_first() -> void:
-	var genome := {"B": ["b", "B"], "D": ["d", "d"], "S": ["s", "S"]}
-	check_eq(G.genotype_string(genome), "BbddSs")
-
-
-func test_child_alleles_come_from_parents() -> void:
-	var father := G.parse_genotype("BBddSS")
-	var mother := G.parse_genotype("bbDDss")
-	var rng := _rng(7)
-	for i in 200:
-		var child := G.cross(father, mother, rng)
-		check_eq(G.genotype_string(child), "BbDdSs", "부모가 동형접합이면 자손은 항상 같은 이형접합")
-
-
-# 가계도 예시 1: 블랙 × 블랙(D가 이형접합) → 블랙 75%, 블루 25%
-func test_example_black_x_black() -> void:
-	var dist := G.offspring_distribution(G.parse_genotype("BBDdss"), G.parse_genotype("BBDdss"))
-	check_near(dist["black"], 0.75, 1e-9, "블랙")
-	check_near(dist["blue"], 0.25, 1e-9, "블루")
-
-
-# 예시 2: 블랙 바이컬러 × 블랙 바이컬러(Ss × Ss) → 바이컬러 75%, 단색 25%
-func test_example_bicolor_x_bicolor() -> void:
-	var dist := G.offspring_distribution(G.parse_genotype("BBDDSs"), G.parse_genotype("BBDDSs"))
-	check_near(dist["black_bicolor"], 0.75, 1e-9, "블랙 바이컬러")
-	check_near(dist["black"], 0.25, 1e-9, "블랙 단색")
-
-
-# 예시 3: 초콜릿(bbDdss) × 블루(Bbddss) → 네 색 각 25%
-func test_example_chocolate_x_blue() -> void:
-	var dist := G.offspring_distribution(G.parse_genotype("bbDdss"), G.parse_genotype("Bbddss"))
-	for id in ["black", "blue", "chocolate", "lilac"]:
-		check_near(dist[id], 0.25, 1e-9, id)
-
-
-# 예시 4: BbDdSs × BbDdSs. 멘델 비율 27:9:9:9:3:3:3:1 (/64).
-# 주의: 가이드 이미지는 블랙(42.19%)과 블랙 바이컬러(14.06%) 등 일부 라벨이 서로 바뀌어 있다.
-func test_example_all_heterozygous() -> void:
-	var dist := G.offspring_distribution(G.parse_genotype("BbDdSs"), G.parse_genotype("BbDdSs"))
-	var expected := {
-		"black_bicolor": 27, "black": 9, "chocolate_bicolor": 9, "blue_bicolor": 9,
-		"chocolate": 3, "blue": 3, "lilac_bicolor": 3, "lilac": 1,
-	}
+func test_exact_distribution_matches_samples() -> void:
+	var f := genome("BbDdSs",["C","cs"],["O"])
+	var m := genome("BbDdSs",["C","cs"],["O","o"])
+	var d := G.offspring_distribution(f,m)
+	var counts := {}; var rng := RandomNumberGenerator.new(); rng.seed = 43
+	for i in 15000:
+		var id := G.phenotype_id(G.cross(f,m,rng)); counts[id] = counts.get(id,0)+1
 	var total := 0.0
-	for id in expected:
-		check_near(dist[id], expected[id] / 64.0, 1e-9, id)
-		total += dist[id]
-	check_near(total, 1.0, 1e-9, "합계")
+	for id in d:
+		total += d[id]
+		check_near(float(counts.get(id,0))/15000,d[id],0.014,id)
+	check_near(total,1.0,1e-9)
 
+func test_bonus_probabilities_and_independence_all_grades() -> void:
+	for grade in 5:
+		var counts := [0,0,0,0]; var both := 0
+		for i in 10000:
+			var r := CatEngine.roll_bonus(grade,grade,"rate-%d-%d"%[grade,i],"christmas","all")
+			if r["special"] != null: counts[0] += 1
+			if r["costume"] != null:
+				var tier := 3 if r["costume"] == "santa" else (2 if r["costume"] in Params.skin_pool(1,"christmas","all") else 1)
+				counts[tier] += 1
+				if r["special"] != null: both += 1
+		for k in 4: check_near(counts[k]/10000.0,Params.BONUS[grade][k],0.017,"grade %d tier %d"%[grade,k])
+		var skin_rate: float = Params.BONUS[grade][1]+Params.BONUS[grade][2]+Params.BONUS[grade][3]
+		check_near(both/10000.0,Params.BONUS[grade][0]*skin_rate,0.014,"독립 추첨")
+	for i in 1000: check_eq(CatEngine.roll_bonus(0,4,str(i)),{"special":null,"costume":null})
 
-func test_random_breeding_matches_exact_distribution() -> void:
-	var father := G.parse_genotype("BbDdSs")
-	var mother := G.parse_genotype("BbDdSs")
-	var exact := G.offspring_distribution(father, mother)
-	var counts := {}
-	var rng := _rng(20261117)
-	var n := 20000
-	for i in n:
-		var id := G.phenotype_id(G.cross(father, mother, rng))
-		counts[id] = counts.get(id, 0) + 1
-	for id in exact:
-		check_near(float(counts.get(id, 0)) / n, exact[id], 0.012, id)
+func test_all_six_skin_pool_combinations() -> void:
+	for mode in ["all","split","christmas_all"]:
+		for theme in ["normal","christmas"]:
+			var pool := []
+			for tier in 3: pool += Params.skin_pool(tier,theme,mode)
+			check_eq(pool.size(),20 if mode == "all" or mode == "christmas_all" and theme == "christmas" else 10)
+			for i in 2000:
+				var r := CatEngine.roll_bonus(4,4,"pool"+str(i),theme,mode)
+				check(r["costume"] == null or r["costume"] in pool,"풀 외 스킨 금지")
+	check_eq(Params.skin_pool(2,"normal","split"),[])
 
+func test_mythic_uses_hidden_genome_and_skins_do_not_change_grade() -> void:
+	var f := CatEngine.create_founder("mf",{"sex":"M"}); var m := CatEngine.create_founder("mm",{"sex":"F"})
+	f["genome"] = G.normalize(G.parse_genotype("BBDDss"),"M"); m["genome"] = G.normalize(G.parse_genotype("BBDDss"),"F")
+	f["special"] = "special_1"; m["special"] = "special_4"
+	CatEngine.finalize_cat(f); CatEngine.finalize_cat(m)
+	var normal := 0
+	for i in 1000:
+		var kid := CatEngine.breed(f,m,"mythic"+str(i))
+		check_eq(kid["genome"]["B"],["B","B"])
+		if kid["special"] == null:
+			normal += 1; check_eq(kid["grade"],0)
+	check_near(normal/1000.0,0.70,0.05)
+	for special in [null,"special_1","special_4","special_2","special_3"]:
+		var c := {"special":special,"costume":"alienglasses"}
+		check_eq(CatEngine.skin_rarity(c),"초희귀" if special in ["special_1","special_4"] else "희귀")
 
-func test_costume_chance_by_grade() -> void:
-	check_near(G.costume_chance("common", "common"), 0.01, 1e-9, "커먼×커먼")
-	check_near(G.costume_chance("uncommon", "uncommon"), 0.07, 1e-9, "언커먼×언커먼")
-	check_near(G.costume_chance("rare", "rare"), 0.10, 1e-9, "레어×레어")
-	check_near(G.costume_chance("epic", "epic"), 0.15, 1e-9, "에픽×에픽")
-	check_eq(G.costume_chance("common", "rare"), 0.0, "등급이 다르면 의상 없음")
+func test_founders_no_special_or_skins_and_body_randomization() -> void:
+	var chubby := 0
+	for i in 2000:
+		var c := CatEngine.create_founder("new-%d"%i)
+		check_eq(c["special"],null); check_eq(c["costume"],null)
+		check_eq(c["genome"]["O"].size(),1 if c["sex"] == "M" else 2)
+		if c["chubby"]: chubby += 1
+	check_near(chubby/2000.0,0.2,0.03)
 
-
-func test_costume_rate_and_genome_unchanged() -> void:
-	var parent := G.parse_genotype("bbddss")  # 라일락(에픽) 동형접합
-	var rng := _rng(42)
-	var n := 8000
-	var with_costume := 0
-	for i in n:
-		var kid := G.breed(parent, parent, rng)
-		check_eq(kid["phenotype"], "lilac", "의상과 무관하게 기본 외형은 부모와 같음")
-		if kid["costume"] != "":
-			with_costume += 1
-			check(kid["costume"] in G.COSTUMES, "알 수 없는 의상 " + kid["costume"])
-	check_near(float(with_costume) / n, 0.15, 0.015, "에픽×에픽 의상 확률")
-
-
-func test_breeding_is_deterministic_with_seed() -> void:
-	var father := G.parse_genotype("BbDdSs")
-	var mother := G.parse_genotype("bbDdss")
-	var a := []
-	var b := []
-	var r1 := _rng(99)
-	var r2 := _rng(99)
-	for i in 50:
-		a.append(G.breed(father, mother, r1))
-		b.append(G.breed(father, mother, r2))
-	check_eq(a, b, "같은 seed면 같은 결과")
+func test_calico_patterns_are_seeded_and_not_inherited() -> void:
+	var f := CatEngine.create_founder("cf",{"sex":"M"}); var m := CatEngine.create_founder("cm",{"sex":"F"})
+	f["calicoPattern"] = 0; m["calicoPattern"] = 0
+	var seen := {}
+	for i in 100:
+		var a := CatEngine.breed(f,m,"pattern"+str(i)); var b := CatEngine.breed(f,m,"pattern"+str(i))
+		check_eq(a["calicoPattern"],b["calicoPattern"]); check_eq(a["genome"],b["genome"])
+		seen[a["calicoPattern"]] = true
+	check_eq(seen.size(),3)

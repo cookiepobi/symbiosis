@@ -25,7 +25,7 @@ static func get_resource(path: String) -> Resource:
 
 ## 이번 판에 쓸 모델 목록: 고양이·집사·이웃(무작위로 고른 5명)·맵 배치에 쓴 배경 에셋
 static func game_assets() -> Array:
-	var out := [ModelCat.ADULT_PATH, ModelCat.KITTEN_PATH, HumanModel.MAIN_PATH]
+	var out := [ModelCat.ADULT_PATH, ModelCat.KITTEN_PATH, HumanModel.MAIN_PATH, GrandmaModel.PATH]
 	var layout := MapLayout.current()
 	var slots: Array = layout["places"]["neighbors"].get("slots", [])
 	HumanModel.choose_npcs(slots.size() if not slots.is_empty() else 5)

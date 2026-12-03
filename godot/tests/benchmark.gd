@@ -3,7 +3,7 @@ extends SceneTree
 ## 실행: NYANG_BENCH=1 godot --path godot --resolution 1280x720 -s res://tests/benchmark.gd
 ## 결과: 시작 시간, 장소별 평균·95% 프레임 시간, 그리기 호출 수, 길찾기 시간
 
-const SPOTS := ["home", "plaza", "neighbors", "shop"]
+const SPOTS := ["home", "plaza", "neighbors", "windmill"]
 const MEASURE_SEC := 3.0
 
 var main: Node
@@ -11,6 +11,7 @@ var results := {}
 
 
 func _initialize() -> void:
+	seed(3103)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	_run.call_deferred()
@@ -46,6 +47,8 @@ func _spot(w: WorldView, name: String) -> Vector2:
 			return Vector2(0.5, 4.0)
 		"neighbors":
 			return Vector2(0, -16)
+		"windmill":
+			return Vector2(33.5,-16)
 		_:
 			return w.zone_pos(name)
 
@@ -59,6 +62,14 @@ func _run() -> void:
 	await process_frame
 	results["startup_ms"] = Time.get_ticks_msec() - t0
 	var w: WorldView = main.world
+	# Fixed appearance/behavior fixture; keep all benchmark mutations in MemoryStorage.
+	var fixture_index := 0
+	for id in main.g.cats:
+		var cat := CatEngine.create_founder("benchmark-fixed-%d" % fixture_index,{"sex":"M" if fixture_index%2 == 0 else "F","birthTime":main.g.now()-2*Params.growth_ms(),"specialChance":0.0})
+		cat["id"] = id
+		main.g.cats[id] = cat
+		fixture_index += 1
+	main.ui._sync_world()
 	await create_timer(1.0).timeout
 	for s in SPOTS:
 		var p := _spot(w, s)
@@ -90,6 +101,16 @@ func _run() -> void:
 		w.go_to_zone(z["id"])
 		n += 1
 	results["path_avg_ms"] = (Time.get_ticks_usec() - tp) / 1000.0 / n
+	w.cancel_journey()
+	var timer := Time.get_ticks_usec()
+	for i in 2000: w.ambient.update(1.0/60,i/60.0,w.player.position)
+	results["ambient_2000_ms"] = (Time.get_ticks_usec()-timer)/1000.0
+	timer = Time.get_ticks_usec()
+	for i in 10000: Props.entry("red_hip_cottage")
+	results["catalog_10000_ms"] = (Time.get_ticks_usec()-timer)/1000.0
+	timer = Time.get_ticks_usec()
+	for i in 10000: w.check_zones()
+	results["stationary_zones_10000_ms"] = (Time.get_ticks_usec()-timer)/1000.0
 	print("BENCH ", JSON.stringify(results))
 	var out := OS.get_environment("NYANG_BENCH_OUT")
 	if out != "":

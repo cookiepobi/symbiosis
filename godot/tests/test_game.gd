@@ -243,7 +243,6 @@ func test_overcapacity_blocks_until_space() -> void:
 	var before := _state_without_save_time()
 	check(str(g.do_breed(father, mother).get("error", "")).contains("정원"), "초과 차단")
 	check_eq(_state_without_save_time(), before)
-	check_eq(g.trade(g.mine[0], g.npcs[0]["id"], g.npcs[0]["cats"][0]), false)
 	while g.mine.size() > 6:
 		g.sell(g.mine[-1])
 	check(str(g.do_breed(father, mother).get("error", "")).contains("정원"), "가득 참")
@@ -300,17 +299,6 @@ func test_sell_settles_income() -> void:
 	time += 123456
 	g.sell(id)
 	check_near(g.coins - start - price + g.income_remainder, rate * 123456 / 3600e3, 1e-9, "정산")
-
-
-func test_traded_cat_income() -> void:
-	_fresh()
-	time += 3600e3
-	var npc: Dictionary = g.npcs[0]
-	check_eq(g.trade(g.mine[0], npc["id"], npc["cats"][0]), true)
-	check_eq(g.pending_income(), 0)
-	var rate := _rate()
-	time += 3600e3
-	check_eq(g.collect_income(), int(rate))
 
 
 # ───── litter.test.js ─────
@@ -547,11 +535,76 @@ func test_costume_same_grade_rate() -> void:
 	for i in 4000:
 		if CatEngine.breed(f, m, "y%d" % i)["costume"] != null:
 			n += 1
-	check_near(n / 4000.0, 0.15, 0.02, "에픽×에픽 15%")
+	check_near(n / 4000.0, 0.27, 0.025, "언커먼 일반맵: 20%+7%, 산타 3%는 없음")
 
 
 func test_founders_follow_genetics() -> void:
 	for i in 200:
 		var c := CatEngine.create_founder("seed%d" % i)
 		check(c["ph"]["id"] in Genetics.PHENOTYPE_ORDER, "8종 중 하나")
-		check(c["grade"] == Params.SPECIAL_GRADE or (c["grade"] >= 0 and c["grade"] < 4), "4등급")
+		check(c["grade"] >= 0 and c["grade"] < 5, "5등급")
+func test_village_ballot_unlimited_votes_and_save_roundtrip() -> void:
+	var state := _fresh()
+	state.village_ballot = VillageBallot.seed_entries(state.npcs)
+	var id: String = state.mine[0]
+	var coins := state.coins
+	check(VillageBallot.post(state.village_ballot,id,state.mine),"내 고양이를 등록")
+	check(not VillageBallot.post(state.village_ballot,id,state.mine),"중복 등록 방지")
+	check(not VillageBallot.post(state.village_ballot,state.npcs[0]["cats"][1],state.mine),"남의 고양이는 등록 불가")
+	check(VillageBallot.vote(state.village_ballot,id),"등록된 고양이에 투표")
+	check_eq(state.village_ballot["entries"].back()["votes"],1,"한 표 증가")
+	check(VillageBallot.vote(state.village_ballot,id),"다시 눌러도 추가 투표")
+	check_eq(state.village_ballot["entries"].back()["votes"],2,"연속 투표도 묘 수를 누적")
+	VillageBallot.vote(state.village_ballot,id)
+	check_eq(state.village_ballot["entries"].back()["supporters"]["나"],3,"투표자별 묘 누적 기록")
+	var raw := state.export_save()
+	var restored := GameState.new(GameState.MemoryStorage.new())
+	check_eq(restored.import_save(raw),"","게시판 포함 저장 불러오기")
+	check_eq(restored.village_ballot,state.village_ballot,"등록과 투표 상태 유지")
+	check_eq(state.coins,coins,"투표가 게임 재화를 변경하지 않음")
+	var old: Dictionary = JSON.parse_string(raw)
+	old.erase("villageBallot")
+	check_eq(restored.import_save(JSON.stringify(old)),"","게시판 없는 기존 저장도 호환")
+	check(restored.village_ballot.is_empty(),"기존 저장은 빈 게시판으로 시작")
+
+
+func test_invalid_ballot_import_preserves_game() -> void:
+	var state := _fresh()
+	var snapshot := state.export_save()
+	var bad: Dictionary = JSON.parse_string(snapshot)
+	bad["villageBallot"] = {"entries":[{"catId":"missing","votes":-1}],"voted":[]}
+	check(state.import_save(JSON.stringify(bad)) != "","잘못된 후보와 음수 투표 거부")
+	check_eq(state.export_save(),snapshot,"오류 시 기존 진행 보존")
+func test_noticeboard_leader_follows_votes_with_stable_ties() -> void:
+	var ballot := {"entries":[{"catId":"a","votes":2},{"catId":"b","votes":3}],"voted":[]}
+	check_eq(VillageBallot.leader(ballot)["catId"],"b","최다 득표 후보 선택")
+	ballot["entries"][0]["votes"] = 4
+	check_eq(VillageBallot.leader(ballot)["catId"],"a","표수가 바뀌면 선두 갱신")
+	ballot["entries"][1]["votes"] = 4
+	check_eq(VillageBallot.leader(ballot)["catId"],"a","동률이면 기존 등록 순서 유지")
+	check_eq(VillageBallot.ranked(ballot)[0]["catId"],"a","시상대의 동률 순위와 왕관 주인이 일치")
+	check_eq(VillageBallot.ranked(ballot).size(),ballot["entries"].size(),"등록된 후보를 누락하지 않고 정렬")
+	check(VillageBallot.leader({"entries":[]}).is_empty(),"빈 후보 목록 처리")
+
+func test_retired_resource_save_fields_are_ignored() -> void:
+	_fresh()
+	var ids := g.mine.duplicate()
+	var data: Dictionary = g.snapshot().duplicate(true)
+	data["apples"] = 20; data["mushrooms"] = 5
+	data["orchard"] = {"crate:old":{"kind":"crate","count":12,"mushrooms":4,"readyAt":0}}
+	check_eq(g.import_save(JSON.stringify(data)),"")
+	check_eq(g.mine,ids)
+	var clean := g.snapshot()
+	for key in ["apples","mushrooms","orchard"]: check(not clean.has(key),"retired resource field removed")
+
+func test_npc_breeding_no_longer_requires_harvested_items() -> void:
+	_fresh()
+	var f := CatEngine.create_founder("free-f", {"sex":"M","specialChance":0.0})
+	var m := CatEngine.create_founder("free-m", {"sex":"F","specialChance":0.0})
+	f["personality"] = 0; m["personality"] = 0
+	f["birthTime"] = time-Params.growth_ms()-1; m["birthTime"] = f["birthTime"]
+	g.cats[f["id"]] = f; g.cats[m["id"]] = m
+	g.mine = [f["id"]]
+	g.npcs[2]["cats"].append(m["id"])
+	check_eq(g.check_breed(f,m),"")
+	check(g.do_breed(f["id"],m["id"]).has("kitten"),"NPC breeding works without resources")

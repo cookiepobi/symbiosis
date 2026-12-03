@@ -8,6 +8,9 @@ var audio: GameAudio
 var layer: CanvasLayer
 var dev := false
 var title: Control
+var draft_owned: Array = []
+var capture_state := ""
+var web_review := ""
 
 
 func _ready() -> void:
@@ -26,7 +29,13 @@ func _ready() -> void:
 		var host := str(JavaScriptBridge.eval("location.hostname", true))
 		var q := str(JavaScriptBridge.eval("location.search", true))
 		dev = host in ["localhost", "127.0.0.1", "[::1]"] and q.contains("dev=1")
-	var capture := OS.get_environment("NYANG_CAPTURE") != "" or OS.get_environment("NYANG_BENCH") != ""
+		if host in ["localhost","127.0.0.1","[::1]"]:
+			web_review = str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('ui_review') || ''",true))
+	Params.exhibition = "--exhibition" in OS.get_cmdline_user_args()
+	if OS.has_feature("web"):
+		Params.exhibition = str(JavaScriptBridge.eval("location.search",true)).contains("exhibition=1")
+	if Params.exhibition: Params.MAP_THEME = "christmas"
+	var capture := OS.get_environment("NYANG_CAPTURE") != "" or OS.get_environment("NYANG_BENCH") != "" or web_review != ""
 	g = GameState.new(GameState.MemoryStorage.new() if capture else null)   # 화면 캡처 실행은 실제 저장을 건드리지 않음
 	GameState.current = g
 	if g.load_game():
@@ -42,6 +51,7 @@ func _start() -> void:
 	g.tick()
 	g.save()
 	world = WorldView.new()
+	audio.world = world
 	add_child(world)
 	await get_tree().process_frame
 	ui = GameUI.new()
@@ -51,12 +61,17 @@ func _start() -> void:
 		if OS.get_environment("NYANG_TITLE") != "":
 			_show_title()
 		_capture_steps(OS.get_environment("NYANG_CAPTURE"), OS.get_environment("NYANG_STEPS"))
+	elif web_review != "":
+		_seed_ui_review()
+		await get_tree().process_frame
+		await _draft_state(web_review)
 	elif OS.get_environment("NYANG_BENCH") == "":
 		_show_title()
 
 
 ## 시작 화면: 마을 위에 로고만. 화면을 누르거나 아무 키나 누르면 게임으로
 func _show_title() -> void:
+	ui.visible = false
 	world.enabled = false
 	title = Control.new()
 	title.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -92,6 +107,7 @@ func _show_title() -> void:
 
 
 func _leave_title() -> void:
+	ui.visible = true
 	if title == null:
 		return
 	var t := title
@@ -111,10 +127,129 @@ func _capture_steps(path: String, steps: String) -> void:
 		var wh := sz.split("x")
 		get_window().size = Vector2i(int(wh[0]), int(wh[1]))
 	for step in (steps if steps != "" else "shot").split(","):
-		await get_tree().create_timer(1.5).timeout
+		await get_tree().create_timer(float(OS.get_environment("NYANG_STEP_SECONDS")) if OS.get_environment("NYANG_STEP_SECONDS") != "" else 1.5).timeout
+		if step.begins_with("draft_"):
+			await _draft_state(step.trim_prefix("draft_"))
+			continue
 		match step:
+			"stage1looks", "stage1special", "stage1skins":
+				for i in g.mine.size():
+					var c: Dictionary = g.cat(g.mine[i])
+					c["sex"] = "F" if i == 2 else "M"
+					c["genome"] = Genetics.normalize(Genetics.parse_genotype("BBDDSS" if i == 0 else "BBDDSs"),c["sex"])
+					if i == 1: c["genome"]["O"] = ["O"]
+					if i == 2: c["genome"]["O"] = ["O","o"]
+					if i == 3: c["genome"]["C"] = ["cs","cs"]
+					c["personality"] = null if i == 2 else 0
+					if i == 2: c["birthTime"] = g.now()
+					c["chubby"] = i == 1
+					c["calicoPattern"] = i%3
+					c["special"] = CatEngine.SPECIAL_KEYS[i] if step != "stage1looks" else null
+					c["costume"] = ["alienglasses","santa","pinkmonster","wizard"][i] if step == "stage1skins" else null
+					CatEngine.finalize_cat(c)
+					c["name"] = c["ph"]["name"]
+				ui._open_panel("home")
+			"ambientaudit":
+				var a := world.ambient
+				print("AMBIENT_COUNTS ",a.chimneys.size()," ",a.grass.size()," ",a.mushrooms.size()," ",a.signs.size()," ",a.vanes.size()," ",a.wheels.size()," ",a.blades.size())
+				assert(a.chimneys.size() == 6,"All six cottages emit smoke")
+				assert(not a.grass.is_empty() and not a.mushrooms.is_empty())
+				assert(a.wheels.size() == 6 and a.vanes.size() == 2)
+				assert(not a.blades.is_empty() and not a.signs.is_empty())
+				print("AMBIENT_PASS: chimneys=",a.chimneys.size()," grass=",a.grass.size()," mushrooms=",a.mushrooms.size()," signs=",a.signs.size()," vanes=",a.vanes.size()," pinwheels=",a.wheels.size()," windmills=",a.blades.size())
+			"houseaudit":
+				await _draft_state("pen")
+				assert(ui.pop.visible and ui.pen_button.icon.resource_path.ends_with("sprout.svg"))
+				world.teleport(world.pen_upgrade_anchor.x+6,world.pen_upgrade_anchor.z)
+				ui._on_pen_anchor({"x":300.0,"y":300.0,"visible":true})
+				assert(not ui.pop.visible and not ui.pen_button.visible,"House expansion closes beyond gate distance")
+				print("HOUSE_UI_PASS: player house label, sprout icon and distance-dismissed upgrade popup")
+			"activityseat":
+				if is_instance_valid(ui.board_view): ui._close_board()
+				ui._close_panel()
+				ui._close_care()
+				var a := world.activities
+				a.followers.clear()
+				a.returning.clear()
+				a.toggle_follow(g.mine[0])
+				var point := a.benches[0].to_global(Vector3(-.35,0,.4))
+				a.seat_cooldown = 0
+				a.try_sit(Vector2(point.x,point.z))
+				world.snap_camera()
+			"activityseatfront":
+				world.set_process(false)
+				var bench: Node3D = world.activities.seated
+				var target := bench.to_global(Vector3(0,.6,0))
+				world.camera.look_at_from_position(bench.to_global(Vector3(1.5,1.8,3.5)),target)
+			"retirementaudit":
+				await _audit_retirement()
+			"podiumaudit":
+				await _audit_podium_restored()
+			"activityaudit":
+				await _audit_activities()
+			"grandmaaudit":
+				await _audit_grandma_and_dex()
+			"boardaudit":
+				await _audit_board_controls()
+			"routeaudit":
+				await _audit_museum_route()
+			"remainingaudit":
+				await _audit_remaining_ui()
+			"supportaudit":
+				await _audit_support_ui()
+			"mapaudit":
+				await _audit_map_controls()
+			"referenceaudit":
+				await _audit_reference_controls()
+			"referencecats":
+				_seed_ui_review()
+			"pocket":
+				ui.home_layout = "pocket"
+				ui.U["homeMode"] = "list"
+				ui.U["detailTab"] = "look"
+				ui._open_panel("home")
+			"notebook":
+				ui.home_layout = "notebook"
+				ui.U["homeMode"] = "list"
+				ui._open_panel("home")
+			"careselected":
+				ui._close_modal()
+				ui._open_care(ui.U["sel"])
+			"selecteddetail":
+				ui._show_detail(ui.U["sel"], false)
+			"longall":
+				for cat in g.cats.values(): cat["name"] = "아주아주긴이름을가진우리집고양이"
+				for neighbor in g.npcs: neighbor["name"] = "아주긴이름을가진이웃친구"
+			"longname":
+				g.cat(ui.U["sel"])["name"] = "아주아주긴이름을가진우리집고양이"
+				ui.render()
+			"uifit":
+				await get_tree().process_frame
+				await get_tree().process_frame
+				for control in ui.panel_banner.get_children():
+					if control is HBoxContainer:
+						assert(control.get_global_rect().position.x >= ui.panel.position.x)
+						assert(control.get_global_rect().end.x <= ui.panel.get_global_rect().end.x + 1)
+				if ui.cat_showcase.visible:
+					ui._layout_showcase_ground()
+					assert(ui.cat_ground.visible and ui.cat_ground.footprint.size.x > 0)
+					print("GROUND ",ui.cat_ground.footprint," bounds=",Thumbnails.body_bounds(g.cat(ui.U["sel"])))
+				if ui.care_card.visible:
+					assert(ui.care_card.size.x <= ui.size.x-16)
+				if ui.modal.visible:
+					for control in ui.modal_banner.get_children():
+						assert(control.get_global_rect().position.x >= ui.modal_dialog.position.x)
+						assert(control.get_global_rect().end.x <= ui.modal_dialog.get_global_rect().end.x + 1)
+				print("UI_FIT_PASS ", get_window().size, " ", ui.U["tab"])
+			"uiaudit":
+				await _audit_concept_ui()
+			"selectcheese":
+				ui.U["sel"] = g.mine[1]
+				ui.render()
 			"shot":
+				if capture_state != "": _write_layout_audit(capture_state)
 				get_viewport().get_texture().get_image().save_png(path.replace(".png", "_%d.png" % n))
+				_write_reference_metrics(path.replace(".png", "_%d.layout.json" % n))
 				n += 1
 			"home", "breed", "shop", "dex", "npc":
 				if step == "home":
@@ -156,9 +291,6 @@ func _capture_steps(path: String, steps: String) -> void:
 				ui.U["shopMode"] = "buy"
 				ui.U["shopSel"] = g.shop[0] if not g.shop.is_empty() else null
 				ui.render()
-			"trade":
-				var nn: Dictionary = g.npcs[0]
-				ui._open_trade(nn["id"], nn["cats"][0])
 			"dexdetail":
 				ui.U["dexSel"] = g.mine[0]
 				ui.render()
@@ -172,8 +304,8 @@ func _capture_steps(path: String, steps: String) -> void:
 				ui.U["detailTab"] = "family"
 				ui.render()
 			"gate":
-				var pen: Dictionary = world.pens["mine"]
-				world.teleport(pen["maxX"], pen["gate"].y + 1.0)
+				var sign_pos: Vector3 = world.pen_upgrade_anchor
+				world.teleport(sign_pos.x, sign_pos.z + 1.0)
 			"tray":
 				var tp: Vector3 = world.litter_tray.global_position
 				world.teleport(tp.x + 0.8, tp.z + 1.6)
@@ -330,3 +462,685 @@ func _open_file(cb: Callable) -> void:
 			cb.call(f.get_as_text()))
 	add_child(dlg)
 	dlg.popup_centered()
+
+
+## Capture-only integration audit: exercises the actual clickable controls.
+func _audit_concept_ui() -> void:
+	ui.U["homeMode"] = "list"
+	ui._open_panel("home")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var tiles := []
+	for node in ui.panel_body.find_children("*", "PanelContainer", true, false):
+		if node is ClickCard: tiles.append(node)
+	assert(tiles.size() == g.mine.size(), "Every owned cat must be selectable")
+	if tiles.size() > 1:
+		tiles[1].pressed.emit()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		assert(ui.U["sel"] == g.mine[1])
+	var observe: Button
+	for node in ui.home_summary.find_children("*", "Button", true, false):
+		if node.text.contains("관찰"): observe = node
+	assert(observe != null)
+	observe.pressed.emit()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert(ui.U["homeMode"] == "detail" and ui.cat_showcase.visible == not ui.narrow)
+	var family: Button
+	for node in ui.panel_body.find_children("*", "Button", true, false):
+		if node.text.contains("가계도"): family = node
+	assert(family != null)
+	family.pressed.emit()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert(ui.U["detailTab"] == "family")
+	ui.U["detailTab"] = "gene"
+	ui.render()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert(ui.panel_body.get_child_count() > 0)
+	ui._close_panel()
+	assert(not ui.home_summary.visible and not ui.cat_showcase.visible)
+	world.focus_cat(g.mine[1])
+	assert(world.follow_cat_id == g.mine[1])
+	world.stop_watching()
+	assert(world.follow_cat_id == null)
+	ui.U["homeMode"] = "list"
+	ui.U["detailTab"] = "look"
+	ui._open_panel("home")
+	print("UI_AUDIT_PASS: selection, preview, family, genetics, close, focus/restore")
+
+
+func _reference_button(key: String) -> Button:
+	for node in ui.reference_view.find_children("*", "Button", true, false):
+		if node.get_meta("action", "") == key: return node
+	return null
+
+
+func _audit_reference_controls() -> void:
+	ui.home_layout = "notebook"
+	ui.U["homeMode"] = "list"
+	ui.U["detailTab"] = "look"
+	ui._open_panel("home")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert(ui.reference_view.visible and ui.reference_view.tiles.size() == g.mine.size())
+	ui.reference_view.tiles[1].pressed.emit()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert(ui.U["sel"] == g.mine[1])
+	_reference_button("inspect").pressed.emit()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert(ui.reference_view.visible and ui.reference_view.mode == "showcase")
+	_reference_button("details").pressed.emit()
+	assert(ui.modal.visible)
+	ui._close_modal()
+	_reference_button("care").pressed.emit()
+	assert(ui.U["care"] == g.mine[1])
+	ui._close_care()
+	_reference_button("family").pressed.emit()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert(ui.U["detailTab"] == "family" and not ui.reference_view.visible)
+	ui.U["detailTab"] = "look"
+	ui.render()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_reference_button("observe").pressed.emit()
+	assert(world.follow_cat_id == g.mine[1] and not ui.U["open"])
+	world.stop_watching()
+	ui.home_layout = "pocket"
+	ui.U["homeMode"] = "list"
+	ui._open_panel("home")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert(ui.reference_view.mode == "pocket")
+	var original := g.mine.duplicate()
+	g.mine.append_array(original)
+	ui.reference_view.invalidate()
+	ui.render()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert(ui.reference_view.tiles.size() == g.mine.size())
+	var scroll: ScrollContainer
+	for node in ui.reference_view.get_children():
+		if node is ScrollContainer: scroll = node
+	assert(scroll != null and scroll.get_h_scroll_bar().max_value > scroll.get_h_scroll_bar().page)
+	g.mine = original
+	ui.reference_view.invalidate()
+	ui.home_layout = "notebook"
+	ui.U["homeMode"] = "list"
+	ui._open_panel("home")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	print("REFERENCE_UI_PASS: actual selection, detail, care, family, observe, expanded-pen horizontal scrolling")
+
+
+func _write_reference_metrics(path: String) -> void:
+	if ui.reference_view == null or not ui.reference_view.visible: return
+	var output := {"mode":ui.reference_view.mode,"canvas":[1672,941],"items":{}}
+	for key in ui.reference_view.metrics:
+		var rect: Rect2 = ui.reference_view.metrics[key]
+		output["items"][key] = [rect.position.x,rect.position.y,rect.size.x,rect.size.y]
+	var ratio := Vector2(1672,941)/get_viewport().get_visible_rect().size
+	output["rendered_controls"] = {}
+	for node in ui.reference_view.find_children("*", "Control", true, false):
+		var key: String = node.get_meta("reference_metric", "")
+		if key == "": continue
+		var rect: Rect2 = node.get_global_rect()
+		output["rendered_controls"][key] = [rect.position.x*ratio.x,rect.position.y*ratio.y,rect.size.x*ratio.x,rect.size.y*ratio.y]
+	var file := FileAccess.open(path,FileAccess.WRITE)
+	file.store_string(JSON.stringify(output,"  "))
+
+
+## First-draft gallery: existing live UI only, MemoryStorage capture session only.
+func _draft_state(key: String) -> void:
+	capture_state = key
+	if world.activities.seated: world.activities.stand_up()
+	if is_instance_valid(ui.board_view): ui._close_board()
+	assert(OS.get_environment("NYANG_CAPTURE") != "" or web_review != "")
+	ui.visible = true
+	if draft_owned.is_empty(): draft_owned = g.mine.duplicate()
+	g.mine = draft_owned.duplicate()
+	if title != null:
+		title.queue_free()
+		title = null
+	ui._close_modal()
+	ui._close_care()
+	ui._close_panel()
+	ui.pop.visible = false
+	ui.breed_overlay.visible = false
+	ui.breed_stage.clear()
+	world.suspended = false
+	ui.lab_layer.visible = false
+	world.stop_watching()
+	ui.U["busy"] = false
+	ui.U["sel"] = g.mine[1]
+	ui.U["detailTab"] = "look"
+	ui.U["homeMode"] = "list"
+	match key:
+		"bench":
+			var a := world.activities
+			a.toggle_follow(g.mine[0])
+			var point := a.benches[0].to_global(Vector3(-.35,0,.4))
+			a.try_sit(Vector2(point.x,point.z))
+			a.update_seated(.016)
+			world.snap_camera()
+		"grandma", "matchmaker", "match_goals", "match_pairs":
+			var spot: Vector2 = world.zone_pos("breed")
+			world.teleport(spot.x,spot.y)
+			ui._open_panel("breed")
+			if key == "grandma": ui._close_panel(); world.enabled = false
+			else:
+				ui._show_matchmaker()
+				if key in ["match_goals","match_pairs"]:
+					ui._match_choose_owned(g.mine[0])
+					if key == "match_pairs" and not ui.match_choices.is_empty(): ui._match_show_pairs(ui.match_choices.keys()[0])
+		"dex_special":
+			var spot: Vector2 = world.zone_pos("dex")
+			world.teleport(spot.x,spot.y)
+			ui.U["dexGrade"] = "S"
+			ui._open_panel("dex")
+		"board":
+			var spot = world.zone_pos("board")
+			world.teleport(spot.x,spot.y)
+			ui._show_board()
+		"board_vote":
+			ui._show_board()
+			ui.board_view.ballot_open = true
+			ui.board_view._render()
+		"board_leaders", "board_cat", "board_cat_voted":
+			ui._show_board()
+			for id in g.mine: VillageBallot.post(g.village_ballot,id,g.mine)
+			ui.board_view.ballot_open = true
+			if key in ["board_cat","board_cat_voted"]:
+				ui.board_view.selected_cat = VillageBallot.leader(g.village_ballot)["catId"]
+				if key == "board_cat_voted":
+					for click in 5: VillageBallot.vote(g.village_ballot,ui.board_view.selected_cat)
+			ui.board_view._render()
+		"board_post":
+			ui._show_board()
+			ui.board_view.picking = true
+			ui.board_view.ballot_open = true
+			ui.board_view._render()
+		"windmill":
+			world.teleport(33,-24)
+			ui._close_panel()
+		"ambient":
+			world.teleport(22,0)
+			ui.close_panel()
+		"fxwalk":
+			world.teleport(13,11)
+			ui._navigate("dex")
+			world.enabled = false
+		"fxfocus":
+			ui._open_care(g.mine[1])
+		"museum":
+			world.teleport(-2,5)
+			ui._close_panel()
+		"title": _show_title()
+		"hud": pass
+		"notebook", "pocket", "showcase", "genes", "family":
+			ui.home_layout = "pocket" if key == "pocket" else "notebook"
+			if key in ["showcase","genes","family"]: ui.U["homeMode"] = "detail"
+			if key == "genes": ui.U["detailTab"] = "gene"
+			if key == "family": ui.U["detailTab"] = "family"
+			ui._open_panel("home")
+		"care": ui._open_care(g.mine[1])
+		"detail": ui._show_detail(g.mine[1],false)
+		"dex_empty":
+			var point = world.zone_pos("dex")
+			world.teleport(point.x,point.y)
+			ui.U["dexSel"] = null
+			ui.U["dexSearch"] = "존재하지않는고양이"
+			ui._open_panel("dex")
+		"pen":
+			world.teleport(world.pen_upgrade_anchor.x,world.pen_upgrade_anchor.z+.2)
+			world.check_zones()
+			ui._close_panel()
+			ui._toggle_pop("pen")
+		"levels": ui._show_pen_levels()
+		"income": ui._toggle_pop("income")
+		"map": ui._show_map()
+		"capacity":
+			while g.mine.size() < g.pen_status()["capacity"]: g.mine.append(draft_owned[0])
+			ui._show_full_notice()
+		"empty":
+			g.mine.clear()
+			ui.U["sel"] = null
+			ui._open_panel("home")
+		"animation":
+			ui.U["busy"] = true
+			ui.breed_overlay.visible = true
+			ui.breed_stage.play_breed(g.cat(g.mine[1]),g.cat(g.mine[2]),g.cat(g.mine[0]))
+		"display", "sound", "help", "save", "new":
+			ui.U["settings"] = key
+			ui._show_settings()
+		"restore_invalid": ui._restore_text("{}","sample.json")
+		"restore_valid": ui._restore_text(g.export_save(),"MeowVillage_backup.json")
+		"restore_long": ui._restore_text(g.export_save(),"MeowVillage_우리마을의아주아주긴이름이붙은고양이기록_2026_12_03_backup.json")
+		"place_notice": ui._place_notice("shop")
+		"income_ready":
+			g.skip_time(7200e3)
+			ui._toggle_pop("income")
+		"reset_confirm": ui._new_game_modal()
+		"kitten_care":
+			g.cat(g.mine[1])["birthTime"] = g.now()
+			g.cat(g.mine[1])["personality"] = null
+			ui._open_care(g.mine[1])
+		"upgrade":
+			var point: Vector3 = world.pen_upgrade_anchor
+			world.teleport(point.x,point.z+1.0)
+			ui._act("upgradepen")
+		"birth":
+			g.coins = 9999
+			var result := g.do_breed(g.mine[1],g.mine[2])
+			if not result.has("error"): ui._show_result(result)
+		"lab_result":
+			ui._open_lab()
+			await get_tree().process_frame
+			var lab = ui.lab_layer.get_child(ui.lab_layer.get_child_count()-1)
+			lab._preset("all")
+			await lab._run()
+			lab.get_child(1).scroll_vertical = 1400
+		"lab": ui._open_lab()
+		"toast": ui.toast("12냥을 받았어요",true)
+		_:
+			var zone := "breed" if key.begins_with("breed") else "shop" if key.begins_with("shop") or key.begins_with("sell") else "dex" if key.begins_with("dex") else "npc:"+str(g.npcs[0]["id"])
+			var point = world.zone_pos(zone)
+			if point != null: world.teleport(point.x,point.y)
+			await get_tree().process_frame
+			ui._open_panel("npc" if zone.begins_with("npc:") else zone)
+			if key == "breed_selected" or key == "breed_confirm":
+				ui.U["breed"]["father"] = g.mine[1]
+				ui.U["breed"]["mother"] = g.mine[2]
+				ui.render()
+				if key == "breed_confirm": ui._confirm_breed()
+			if key == "shop_detail":
+				ui.U["shopMode"] = "buy"
+				ui.U["shopSel"] = g.shop[0]
+				ui.render()
+			if key.begins_with("sell"):
+				ui.U["shopMode"] = "sell"
+				ui.U["sellSel"] = g.mine[1]
+				ui.render()
+				if key == "sell_confirm": ui._sell(g.mine[1])
+			if key == "dex_detail":
+				ui.U["dexSel"] = g.mine[1]
+				ui.render()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_write_layout_audit(key)
+
+
+func _write_layout_audit(key: String) -> void:
+	if OS.get_environment("NYANG_CAPTURE") == "": return
+	var issues := []
+	var buttons := []
+	var cramped := []
+	var surfaces := []
+	var title_specs := []
+	for row in ui.find_children("*","Control",true,false):
+		if not row.is_visible_in_tree() or not row.get_meta("ui_title",false): continue
+		for label in row.get_children():
+			if label is Label: title_specs.append({"text":label.text,"size":label.get_theme_font_size("font_size"),"expected_mobile":UIKit.MOBILE_TITLE_SIZE})
+	var content_overflow := []
+	for scroll in ui.find_children("*","ScrollContainer",true,false):
+		if not scroll.is_visible_in_tree() or scroll.horizontal_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED: continue
+		for content in scroll.get_children():
+			if content is Control and content.size.x > scroll.size.x+2: content_overflow.append({"path":str(scroll.get_path()),"width":scroll.size.x,"content_width":content.size.x})
+	var screen := ui.get_viewport_rect()
+	for surface in [ui.panel,ui.modal_dialog,ui.care_card,ui.pop,ui.home_summary]:
+		if not surface.is_visible_in_tree(): continue
+		var box: Rect2 = surface.get_global_rect()
+		if box.position.x < -1 or box.end.x > screen.end.x+1 or box.position.y < -1 or box.end.y > screen.end.y+1:
+			surfaces.append({"name":str(surface.get_path()),"rect":str(box),"screen":str(screen)})
+	for control in ui.find_children("*","Control",true,false):
+		if not control.is_visible_in_tree(): continue
+		if control is Label and control.autowrap_mode != TextServer.AUTOWRAP_OFF and control.text.length() > 3 and control.size.x < 36:
+			cramped.append({"text":control.text,"width":control.size.x})
+		if control is Button and control.text != "":
+			var font: Font = control.get_theme_font("font")
+			var need := font.get_string_size(control.text,HORIZONTAL_ALIGNMENT_LEFT,-1,control.get_theme_font_size("font_size")).x
+			var style: StyleBox = control.get_theme_stylebox("normal")
+			need += style.get_content_margin(SIDE_LEFT)+style.get_content_margin(SIDE_RIGHT)
+			if control.icon != null: need += control.get_theme_constant("icon_max_width")+control.get_theme_constant("h_separation")
+			if control.size.x+3 < need: buttons.append({"text":control.text,"width":control.size.x,"needed":need})
+		if control is Label and control.autowrap_mode == TextServer.AUTOWRAP_OFF and not control.clip_text:
+			var font: Font = control.get_theme_font("font")
+			var width := font.get_string_size(control.text,HORIZONTAL_ALIGNMENT_LEFT,-1,control.get_theme_font_size("font_size")).x
+			if width > control.size.x+2: issues.append({"text":control.text,"needed":width,"width":control.size.x,"path":str(control.get_path())})
+	var path := OS.get_environment("NYANG_CAPTURE").get_base_dir()+"/layout-"+str(get_window().size.x)+"-"+key+".json"
+	var f := FileAccess.open(path,FileAccess.WRITE)
+	if f: f.store_string(JSON.stringify({"state":key,"unbounded_text":issues,"button_fit":buttons,"cramped_text":cramped,"surface_overflow":surfaces,"content_overflow":content_overflow,"title_specs":title_specs},"  "))
+
+
+func _audit_map_controls() -> void:
+	ui._show_map()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var map: VillageMapView
+	for node in ui.modal_body.find_children("*","Control",true,false):
+		if node is VillageMapView: map = node
+	assert(map != null and map.MAP_ART.get_width() > 1000)
+	var seen := []
+	map.picked.connect(func(id): seen.append(id))
+	for hit in map._hits.duplicate():
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = true
+		event.position = hit["rect"].get_center()
+		map._gui_input(event)
+		assert(not seen.is_empty() and seen.back() == hit["id"])
+	assert(seen.size() == world.zones.size())
+	ui._close_modal()
+	ui._navigate("dex")
+	assert(world.destination == "dex")
+	world.cancel_journey()
+	print("MAP_UI_PASS: generated artwork, every destination hit target, world navigation")
+
+
+func _audit_support_ui() -> void:
+	await _draft_state("empty")
+	await get_tree().process_frame
+	var bounds := ui.panel.get_global_rect()
+	for button in ui.panel_body.find_children("*","Button",true,false):
+		var rect: Rect2 = button.get_global_rect()
+		assert(rect.position.x >= bounds.position.x+10 and rect.end.x <= bounds.end.x-10)
+	await _draft_state("help")
+	var levels: Button
+	for button in ui.modal_body.find_children("*","Button",true,false):
+		if button.text.contains("집 확장 단계"): levels = button
+	assert(levels != null)
+	levels.pressed.emit()
+	await get_tree().process_frame
+	assert(ui.modal.visible)
+	var found_art := false
+	for image in ui.modal_body.find_children("*","TextureRect",true,false):
+		if image.texture != null and image.texture.resource_path.ends_with("cottage-pen.svg"): found_art = true
+	assert(found_art)
+	await _draft_state("save")
+	var labels := []
+	for button in ui.modal_body.find_children("*","Button",true,false): labels.append(button.text)
+	assert("백업 저장" in labels and "백업 불러오기" in labels)
+	ui._close_modal()
+	print("SUPPORT_UI_PASS: empty-state bounds, help-to-upgrade navigation, backup/import controls")
+
+
+func _audit_remaining_ui() -> void:
+	await _draft_state("npc")
+	assert(ui.panel_footer.visible)
+	var breed_found := false
+	for button in ui.panel_footer.find_children("*","Button",true,false):
+		assert(not button.text.contains("교환"))
+		if button.text.contains("교배"): breed_found = true
+	assert(breed_found)
+	await _draft_state("dex_empty")
+	var reset: Button
+	for button in ui.panel_body.find_children("*","Button",true,false):
+		if button.text.contains("필터 초기화"): reset = button
+	assert(reset != null)
+	reset.pressed.emit()
+	assert(ui.U["dexSearch"] == "" and ui.U["dexGrade"] == -1)
+	print("REMAINING_UI_PASS: neighbor breeding available, no trade action, dex filter reset")
+
+
+func _seed_ui_review() -> void:
+	for i in g.mine.size():
+		var c: Dictionary = g.cat(g.mine[i])
+		c["sex"] = "F" if i == 2 else "M"
+		c["genome"] = Genetics.normalize(Genetics.parse_genotype("BBDDSS" if i==0 else "BBDDSs"),c["sex"])
+		if i == 1: c["genome"]["O"] = ["O"]
+		if i == 2: c["genome"]["O"] = ["O","o"]
+		if i == 3: c["genome"]["S"] = ["s","s"]
+		c["personality"] = 0
+		c["birthTime"] = g.now()-Params.growth_ms()-1000
+		c["chubby"] = false
+		c["special"] = null
+		c["costume"] = null
+		CatEngine.finalize_cat(c)
+		c["name"] = ["솜이","치즈","삼색이","까미"][i%4]
+	ui.reference_view.invalidate()
+	ui._open_panel("home")
+
+
+func _audit_museum_route() -> void:
+	var entrance = world.zone_pos("dex")
+	for start in [Vector2(-2,5),Vector2(5,9),Vector2(-9,8)]:
+		world.teleport(start.x,start.y)
+		assert(world.set_route(entrance),"Museum must remain reachable around the plaza tree")
+		var route: Array = [world.target]+world.waypoints.duplicate()
+		for point in route:
+			var iterations := 0
+			while world.player_xz().distance_to(point) > .06 and iterations < 1600:
+				var move := (Vector2(point)-world.player_xz()).limit_length(.04)
+				world._try_move(move.x,0)
+				world._try_move(0,move.y)
+				iterations += 1
+			assert(world.player_xz().distance_to(point) <= .06,"Player must physically walk the museum route")
+	world.cancel_journey()
+	world.teleport(-2,5)
+	print("MUSEUM_ROUTE_PASS: three approaches physically walk to the museum entrance")
+
+
+func _board_button(text: String) -> Button:
+	for node in ui.board_view.find_children("*","Button",true,false):
+		if node.text == text: return node
+	return null
+
+func _audit_board_controls() -> void:
+	g.village_ballot = VillageBallot.seed_entries(g.npcs)
+	ui._close_board()
+	var spot: Vector2 = world.zone_pos("board")
+	world.teleport(spot.x,spot.y+5)
+	world.check_zones()
+	world.teleport(spot.x,spot.y)
+	world.check_zones()
+	await get_tree().process_frame
+	assert(is_instance_valid(ui.board_view),"Arrival must immediately show the noticeboard")
+	assert(ui.board_view.board_pan != null)
+	var pan := ui.board_view.board_pan
+	var hit: Vector2 = pan.surface.position+NoticeboardPan.POPULAR.get_center()*pan.image_scale
+	var touch := InputEventScreenTouch.new()
+	touch.index = 0
+	touch.position = hit
+	touch.pressed = true
+	pan._gui_input(touch)
+	touch.pressed = false
+	pan._gui_input(touch)
+	await get_tree().process_frame
+	assert(ui.board_view.ballot_open,"Only the popular poster opens voting")
+	ui.board_view._open_entry(g.village_ballot["entries"][0]["catId"])
+	await get_tree().process_frame
+	var before: int = g.village_ballot["entries"][0]["votes"]
+	for click in 3:
+		var vote_button: Button
+		for button in ui.board_view.find_children("*","Button",true,false):
+			if button.has_meta("vote_cat_id"): vote_button = button
+		assert(vote_button != null)
+		vote_button.pressed.emit()
+		await get_tree().process_frame
+	assert(g.village_ballot["entries"][0]["votes"] == before+3,"Unlimited repeat taps add one myo each")
+	assert(ui.board_view.stamp_layer.get_child_count()>0,"Votes create a paw stamp at the tap")
+	ui.board_view.selected_cat = ""
+	ui.board_view._render()
+	_board_button("내 고양이 올리기").pressed.emit()
+	await get_tree().process_frame
+	_board_button("게시하기").pressed.emit()
+	await get_tree().process_frame
+	assert(g.village_ballot["entries"].any(func(entry): return g.mine.has(entry["catId"])))
+	assert(VillageBallot.valid(g.village_ballot,g.cats))
+	# A real leader change must rebuild the podium with the celebration.
+	ui.board_view.picking = false
+	g.village_ballot["entries"][1]["votes"] = 99
+	ui.board_view._render()
+	await get_tree().process_frame
+	var podium := ui.board_view.find_children("*","SubViewportContainer",true,false)[0] as RankingPodium
+	assert(podium != null and podium.celebrate and podium.models.size() == 3)
+	assert(podium.models[0].current == podium.models[0]._clip("happy"))
+	assert(podium.crowns[0].get_child_count() == 1,"Use actual Royal_Crown geometry")
+	for frame in 200:
+		podium._process(.1)
+		for i in podium.models.size():
+			var box: AABB = podium.footprints[i].last_bounds
+			var center: Vector3 = podium.models[i].get_parent().position
+			assert(box.position.x>=center.x-.95 and box.end.x<=center.x+.95)
+			assert(box.position.z>=center.z-.95 and box.end.z<=center.z+.95)
+	assert(podium.get_global_rect().get_center().x > 0)
+	for id in g.mine: VillageBallot.post(g.village_ballot,id,g.mine)
+	ui.board_view._render()
+	await get_tree().process_frame
+	var ranks := []
+	for row in ui.board_view.find_children("*","PanelContainer",true,false):
+		if row.has_meta("leaderboard_rank"): ranks.append(row.get_meta("leaderboard_rank"))
+	assert(ranks == [4,5,6],"Leaderboard lists exactly ranks four through six")
+	var sorted := VillageBallot.ranked(g.village_ballot)
+	var challenger: String = sorted[3]["catId"]
+	sorted[3]["votes"] = int(sorted[2]["votes"])-1
+	ui.board_view._render()
+	await get_tree().process_frame
+	for click in 2:
+		var row_vote: Button
+		for button in ui.board_view.find_children("*","Button",true,false):
+			if button.get_meta("vote_cat_id","") == challenger: row_vote = button
+		assert(row_vote != null)
+		row_vote.pressed.emit()
+		await get_tree().process_frame
+	assert(VillageBallot.ranked(g.village_ballot)[2]["catId"] == challenger,"Row votes immediately promote a candidate onto the podium")
+	assert(g.village_ballot["entries"].any(func(e): return e["catId"] == challenger and e.get("supporters",{}).get("나",0) == 2))
+	assert(_board_button("투표하기") == null)
+	var leader_id: String = VillageBallot.leader(g.village_ballot)["catId"]
+	var clickable := ui.board_view.find_children("*","SubViewportContainer",true,false)[0] as RankingPodium
+	clickable._process(.016)
+	var projected: Vector2 = clickable.camera.unproject_position(clickable.footprints[0].last_bounds.get_center())*clickable.size/Vector2(clickable.viewport.size)
+	var tap := InputEventScreenTouch.new()
+	tap.position = projected
+	tap.pressed = true
+	clickable._gui_input(tap)
+	tap.pressed = false
+	clickable._gui_input(tap)
+	assert(ui.board_view.selected_cat == leader_id,"Tap the actual 3D cat to open detail")
+	await get_tree().process_frame
+	var detail := ui.board_view.find_children("*","SubViewportContainer",true,false)[0] as RankingPodium
+	assert(detail.detail_mode and detail.crowned and detail.crowns.size() == 1)
+	assert(ui.board_view.find_children("*","Button",true,false).any(func(b): return b.has_meta("vote_cat_id")))
+	ui.board_view.selected_cat = ""
+	ui.board_view._render()
+	print("LEADERBOARD_UI_PASS: six-rank cap, row voting, select-to-vote and crowned winner detail")
+	print("PODIUM_UI_PASS: leader celebration, crown geometry and animated skin bounds inside moving slots")
+	assert(ui.handle_escape() and not is_instance_valid(ui.board_view) and world.enabled)
+	print("BOARD_UI_PASS: immediate arrival, unlimited myo votes, paw stamps, own-cat posting, escape and movement restore")
+
+
+func _audit_grandma_and_dex() -> void:
+	await _draft_state("breed")
+	var labels := []
+	for button in ui.panel_body.find_children("*","Button",true,false): labels.append(button.text)
+	assert(not labels.has("이웃") and labels.has("내 고양이") and labels.has("동물샵"))
+	assert(world.matchmaker_grandma.animation.has_animation("SitIdle"))
+	var npc: Dictionary = g.npcs[0]
+	var partner: Dictionary = g.cat(npc["cats"][0])
+	var location: Vector2 = world.zone_pos("npc:"+npc["id"])
+	world.teleport(location.x,location.y)
+	world.check_zones()
+	ui._npc_breed(partner["id"])
+	await get_tree().process_frame
+	assert(ui.U["open"] and ui.U["tab"] == "breed" and ui._breeding_zone() == "npc:"+npc["id"])
+	var own: Dictionary = g.my_cats().filter(func(c): return c["sex"] != partner["sex"] and c.get("personality") != null)[0]
+	ui.U["breed"]["father" if own["sex"] == "M" else "mother"] = own["id"]
+	var room: Vector2 = world.zone_pos("breed")
+	world.teleport(room.x,room.y)
+	var before := g.mine.size()
+	ui._run_breed()
+	assert(g.mine.size() == before and world.destination == "npc:"+npc["id"],"Neighbor breeding cannot run at the breeding room")
+	ui._open_panel("breed")
+	assert(ui.U["breed"].get("neighbor","") == "")
+	ui._show_matchmaker()
+	ui._match_choose_owned(g.mine[0])
+	assert(not ui.match_choices.is_empty())
+	ui._match_show_pairs(ui.match_choices.keys()[0])
+	assert(ui.modal.visible)
+	assert(ui.modal_body.find_children("*","Button",true,false).any(func(b): return b.text == "이웃집으로 가기" or b.text == "이 짝 선택"))
+	ui._close_modal()
+	var library: Vector2 = world.zone_pos("dex")
+	world.teleport(library.x,library.y)
+	ui.U["dexSearch"] = ""
+	for grade in [0,1,2,3,4,"S"]:
+		ui.U["dexGrade"] = grade
+		ui._open_panel("dex")
+		await get_tree().process_frame
+		var tiles := ui.panel_body.find_children("*","PanelContainer",true,false).filter(func(n): return n.has_meta("dex_key"))
+		assert(tiles.size() == (20 if grade is String else [5,4,4,2,4][grade]))
+		for tile in tiles:
+			if not tile.get_meta("discovered"):
+				assert(tile.find_children("*","TextureRect",true,false).any(func(n): return n.material is ShaderMaterial and n.material.shader.resource_path.ends_with("undiscovered.gdshader")))
+	ui.U["dexGrade"] = -1
+	print("GRANDMA_DEX_UI_PASS: local neighbor breeding, seated grandma, exact matchmaking, all grade slots and costume silhouettes")
+
+func _audit_activities() -> void:
+	ui._close_panel()
+	ui._close_care()
+	var a := world.activities
+	assert(a.benches.size() == 2)
+	var first: String = g.mine[0]
+	var second: String = g.mine[1]
+	assert(a.toggle_follow(first) and a.toggle_follow(second))
+	assert(a.followers == [first,second])
+	# Real route movement from the enclosure to the player must progress.
+	world.teleport(0,10)
+	a.trail = [world.player.position]
+	var start: Vector3 = world.cat_objs[first]["holder"].position
+	for tick in 50: a.update(.1,world.elapsed+tick*.1)
+	assert(world.cat_objs[first]["holder"].position.distance_to(start)>.5,"Companions leave their initial position through navigation")
+	for tick in 150: a.update(.1,world.elapsed+5+tick*.1)
+	assert(world.cat_objs[first]["holder"].position.distance_to(a._trail_point(1.4))<2.0,"Companion reaches the player's trail")
+	print("ACTIVITY_FOLLOW_PASS: companions reach the player's trail")
+	a.toggle_follow(second)
+	assert(a.followers == [first])
+	var bench: Node3D = a.benches[0]
+	var point := bench.to_global(Vector3(-.35,0,.4))
+	assert(a.try_sit(Vector2(point.x,point.z)))
+	a.update_seated(.016)
+	a.update(.016,world.elapsed)
+	var human: HumanModel = world.player
+	var skeleton: Skeleton3D = human.find_children("*","Skeleton3D",true,false)[0]
+	var hips := skeleton.to_global(skeleton.get_bone_global_pose(skeleton.find_bone("Hips")).origin)
+	assert(hips.distance_to(a.seat_position(0)+Vector3(0,.12,0))<.01,"Pelvis rests on the actual seat")
+	assert(world.cat_objs[first]["holder"].position.distance_to(a.seat_position(1)+Vector3(0,.025,0))<.01)
+	print("ACTIVITY_SEAT_PASS: two slots and one loafing companion")
+	a.stand_up()
+	a.toggle_follow(first)
+	for tick in 500: a.update(.1,world.elapsed+30+tick*.1)
+	assert(not a.returning.has(first),"Stopped companion completes its trip home")
+	print("ACTIVITY_HOME_PASS: companion returned home without teleporting")
+	ui._update_location_menus()
+	print("ACTIVITY_PASS: follower activation order, home return and bench interaction")
+
+func _audit_podium_restored() -> void:
+	await _draft_state("board_leaders")
+	await get_tree().process_frame
+	var podium := ui.board_view.find_children("*","SubViewportContainer",true,false)[0] as RankingPodium
+	assert(podium.viewport.find_children("*","Label3D",true,false).is_empty())
+	var blocks := podium.viewport.find_children("*","MeshInstance3D",true,false).filter(func(block): return block.has_meta("podium_rank"))
+	assert(blocks.size() == 3)
+	for block in blocks: assert(block.material_override.get_shader_parameter("rank_style") == block.get_meta("podium_rank")-1)
+	var caps := podium.viewport.find_children("*","MeshInstance3D",true,false).filter(func(mesh): return mesh.has_meta("grass_cap"))
+	assert(caps.size() == 3,"Every distinct block has its original grass top")
+	print("PODIUM_RESTORED_PASS: three materials, three grass caps, no numbers")
+
+func _audit_retirement() -> void:
+	ui._close_panel(); ui._close_care()
+	var decorative := world.prop_objects.filter(func(object): return object.get_meta("prop",{}).get("asset","") in ["apple_tree","apple_crate","apple_cart","mushroom_red","mushroom_brown_cluster"])
+	assert(decorative.size()>40,"Original resource prop models remain in the village")
+	for object in decorative:
+		world.teleport(object.position.x,object.position.z+.1)
+		world.activities._scan_action()
+		assert(world.activities.interaction.is_empty(),"Decorations have no harvesting/storage actions")
+	assert(not g.snapshot().has("apples") and not g.snapshot().has("mushrooms") and not g.snapshot().has("orchard"))
+	var owned := g.mine.duplicate()
+	var legacy: Dictionary = g.snapshot().duplicate(true)
+	legacy["apples"] = 8; legacy["mushrooms"] = 3; legacy["orchard"] = {}
+	assert(g.import_save(JSON.stringify(legacy)) == "" and g.mine == owned)
+	print("RESOURCE_REMOVAL_PASS: original models retained, no resource interaction/inventory, legacy cats preserved")

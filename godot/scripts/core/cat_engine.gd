@@ -1,12 +1,11 @@
 class_name CatEngine
 extends RefCounted
-## 웹 engine.js에서 유전자좌 부분만 유전 가이드(Genetics)로 바꾸고 나머지(외형 파라미터 유전, SPECIAL,
-## 판타지, 의상, 근친 규칙, 가격·수입)는 같은 규칙으로 옮겼다.
+## CAT_STAGE1_SPEC: 유전 외형을 보존하고 별도 RNG로 스페셜 털·스킨을 독립 추첨.
 
-const SPECIALS := {"sphynx": "스핑크스", "manx": "맨스크", "curl": "아메리칸 컬", "singapura": "싱가푸라"}
-const SPECIAL_KEYS := ["sphynx", "manx", "curl", "singapura"]
-const FANTASY := {"mint": "네온 민트", "galaxy": "은하 보라", "holo": "홀로그램 핑크", "aurora": "오로라 블루"}
-const FANTASY_KEYS := ["mint", "galaxy", "holo", "aurora"]
+const SPECIALS := {"special_1":"외계 민트", "special_2":"오로라", "special_3":"우주", "special_4":"외계 라임"}
+const SPECIAL_KEYS := ["special_1","special_2","special_3","special_4"]
+const FANTASY := {}
+const FANTASY_KEYS := []
 const BODY_KEYS := ["whisker", "ear", "face", "bulk"]
 const NAMES := ["모찌", "두부", "호두", "콩이", "보리", "쌀이", "김치", "치즈", "라떼", "구름", "별이", "달이", "밤이", "자두", "망고", "레몬", "푸딩", "쿠키", "마루", "나비", "하루", "솜이", "밍밍", "초코", "복실", "찹쌀", "고구마", "유자", "도토리", "미소"]
 
@@ -27,17 +26,17 @@ static func draw_allele(rng: Rng, table: Dictionary) -> String:
 	return keys[keys.size() - 1]
 
 
-static func random_genome(rng: Rng) -> Dictionary:
+static func random_genome(rng: Rng, sex := "F") -> Dictionary:
 	var g := {}
 	for loc in Genetics.LOCI:
-		g[loc] = [draw_allele(rng, Params.FREQ[loc]), draw_allele(rng, Params.FREQ[loc])]
+		g[loc] = [draw_allele(rng, Params.FREQ[loc])] if loc == "O" and sex == "M" else [draw_allele(rng, Params.FREQ[loc]), draw_allele(rng, Params.FREQ[loc])]
 	return g
 
 
 static func hidden_carrier_count(genome: Dictionary) -> int:
 	var n := 0
 	for loc in Genetics.LOCI:
-		if genome[loc][0] != genome[loc][1]:
+		if genome[loc].size() == 2 and genome[loc][0] != genome[loc][1]:
 			n += 1
 	return n
 
@@ -48,30 +47,29 @@ static func grade_index(genome: Dictionary) -> int:
 
 ## 유전자형에서 파생 값(표현형·등급·도감 ID·보인자 수)을 다시 계산한다.
 static func finalize_cat(cat: Dictionary) -> Dictionary:
+	cat["genome"] = Genetics.normalize(cat["genome"], cat["sex"])
 	var id := Genetics.phenotype_id(cat["genome"])
 	var info: Dictionary = Genetics.PHENOTYPES[id]
 	cat["ph"] = {"id": id, "name": info["name"], "base": info["base"], "bicolor": info["bicolor"],
 		"genotype": Genetics.genotype_string(cat["genome"])}
 	cat["baseGrade"] = grade_index(cat["genome"])
 	var special = cat.get("special")
-	var fantasy = cat.get("fantasy")
-	cat["grade"] = Params.SPECIAL_GRADE if special != null else cat["baseGrade"]
+	cat["fantasy"] = null
+	cat["grade"] = 4 if special != null else cat["baseGrade"]
+	cat["catalogId"] = special if special != null else ("calico:" + str(int(cat.get("calicoPattern",0))) if id == "calico" else id)
 	if special != null:
-		cat["catalogId"] = "special:" + special
-	elif fantasy != null:
-		cat["catalogId"] = "fantasy:" + fantasy
-	else:
-		cat["catalogId"] = id
+		cat["ph"]["name"] = SPECIALS[special]
+	cat["skinRarity"] = skin_rarity(cat)
 	cat["carriers"] = hidden_carrier_count(cat["genome"])
 	return cat
 
 
 static func is_special(cat: Dictionary) -> bool:
-	return cat.get("grade") == Params.SPECIAL_GRADE
+	return cat.get("grade") == 4
 
 
 static func grade_label(cat: Dictionary) -> String:
-	return "SPECIAL" if is_special(cat) else Params.GRADES[cat["grade"]]
+	return Params.GRADES[cat["grade"]]
 
 
 static func grade_color(cat: Dictionary) -> String:
@@ -96,20 +94,17 @@ static func new_id() -> String:
 static func create_founder(seed_value: String, opts: Dictionary = {}) -> Dictionary:
 	var rng := Rng.new(seed_value)
 	var sex: String = opts["sex"] if opts.get("sex") != null else ("M" if rng.chance(0.5) else "F")
-	var genome := random_genome(rng)
+	var genome := random_genome(rng,sex)
 	var body := {}
 	for k in BODY_KEYS:
 		body[k] = clampf(0.5 + rng.gauss() * 0.2, 0.0, 1.0)
 	var special = null
-	var special_chance: float = opts.get("specialChance", Params.SPECIAL_CHANCE * 0.5)
-	if rng.chance(special_chance):
-		special = rng.pick(SPECIAL_KEYS)
 	var personality = opts["personality"] if opts.has("personality") else rng.int_below(8)
 	var cat := {
 		"id": new_id(), "name": random_name(rng), "sex": sex, "genome": genome, "body": body,
 		"special": special, "fantasy": null, "costume": null, "fatherId": null, "motherId": null,
 		"seed": seed_value, "birthTime": opts.get("birthTime", 0.0), "personality": personality,
-		"lastBreedAt": -1e15,
+		"lastBreedAt": -1e15, "calicoPattern": rng.int_below(3), "chubby": rng.chance(0.2),
 	}
 	return finalize_cat(cat)
 
@@ -135,46 +130,38 @@ static func can_breed(father, mother, now_ms: float) -> String:
 		return bad
 	for c in [father, mother]:
 		if c.get("personality") == null:
-			return "%s은(는) 아직 아기라서 성장이 끝나야 해요 (1시간)" % c["name"]
-		if now_ms - float(c["lastBreedAt"]) < Params.BREED_COOLDOWN_MS:
+			return "%s은(는) 아직 아기라서 성장이 끝나야 해요 (%s)" % [c["name"], "30초" if Params.exhibition else "1시간"]
+		if now_ms - float(c["lastBreedAt"]) < Params.cooldown_ms():
 			return "%s은(는) 쿨다운 중이에요" % c["name"]
 	return ""
 
 
 static func breed(father: Dictionary, mother: Dictionary, seed_value: String, now_ms: float = 0.0) -> Dictionary:
 	var rng := Rng.new(seed_value)
-	var genome := {}
-	for loc in Genetics.LOCI:
-		genome[loc] = [father["genome"][loc][rng.int_below(2)], mother["genome"][loc][rng.int_below(2)]]
 	var sex := "M" if rng.chance(0.5) else "F"
+	var genome := {}
+	for loc in Genetics.AUTOSOMAL:
+		genome[loc] = [father["genome"][loc][rng.int_below(2)], mother["genome"][loc][rng.int_below(2)]]
+	var ma: String = mother["genome"]["O"][rng.int_below(2)]
+	genome["O"] = [ma] if sex == "M" else [father["genome"]["O"][0],ma]
 	var body := {}
 	for k in BODY_KEYS:
 		var mid: float = (father["body"][k] + mother["body"][k]) / 2.0
 		var spread: float = absf(father["body"][k] - mother["body"][k]) / 2.0
 		body[k] = clampf(mid + (rng.next() - 0.5) * 2.0 * spread * 0.6 + rng.gauss() * Params.BODY_MUTATION_SIGMA, 0.0, 1.0)
-	var special = rng.pick(SPECIAL_KEYS) if rng.chance(Params.SPECIAL_CHANCE) else null
+	var bonus := roll_bonus(father["grade"],mother["grade"],seed_value)
+	var special = bonus["special"]
 	var cat := finalize_cat({
 		"id": new_id(), "name": random_name(rng), "sex": sex, "genome": genome, "body": body,
-		"special": special, "fantasy": null, "costume": null, "fatherId": father["id"], "motherId": mother["id"],
+		"special": special, "fantasy": null, "costume": bonus["costume"], "calicoPattern": rng.int_below(3), "chubby": rng.chance(0.2), "fatherId": father["id"], "motherId": mother["id"],
 		"seed": seed_value, "birthTime": now_ms, "personality": null, "lastBreedAt": -1e15,
 		"care": {"scores": [0, 0, 0, 0, 0, 0, 0, 0], "last": {}, "log": []},
 	})
-	if special == null and cat["baseGrade"] == Params.GRADES.size() - 1 and rng.chance(Params.FANTASY_CHANCE_ON_TOP):
-		cat["fantasy"] = rng.pick(FANTASY_KEYS)
-		cat = finalize_cat(cat)
-	# 의상: 부모 등급이 같을 때만(둘 다 SPECIAL 아님). 유전 엔진과 독립 RNG
-	var cr := Rng.new(seed_value + ":costume")
-	if not is_special(father) and not is_special(mother) and father["grade"] == mother["grade"]:
-		var g: String = Genetics.GRADE_ORDER[father["grade"]]
-		if cr.chance(Genetics.costume_chance(g, g)):
-			cat["costume"] = cr.pick(Genetics.COSTUMES)
 	return cat
 
 
 static func sell_price(cat: Dictionary) -> int:
 	var base: float = Params.SELL_SPECIAL if is_special(cat) else Params.SELL_PRICE_BY_GRADE[cat["grade"]]
-	if cat.get("fantasy") != null:
-		base *= Params.FANTASY_PRICE_MULT
 	if cat.get("costume") != null:
 		base *= 1.3
 	base *= 1.0 + Params.CARRIER_BONUS_RATE * cat["carriers"]
@@ -189,3 +176,30 @@ static func income_per_hour(cat: Dictionary) -> float:
 	if is_special(cat):
 		return Params.INCOME_SPECIAL_PER_HOUR
 	return Params.INCOME_PER_HOUR_BY_GRADE[cat["grade"]] * (2 if cat.get("fantasy") != null else 1)
+
+
+static func roll_bonus(a: int,b: int,seed_value: String,theme := "",mode := "") -> Dictionary:
+	var out := {"special":null,"costume":null}
+	if a != b: return out
+	var row: Array = Params.BONUS[a]
+	var fur := Rng.new(seed_value+":fur")
+	if fur.chance(row[0]): out["special"] = fur.pick(SPECIAL_KEYS)
+	var skin := Rng.new(seed_value+":skin")
+	var r := skin.next()
+	for tier in 3:
+		r -= row[tier+1]
+		if r < 0:
+			var pool := Params.skin_pool(tier,theme,mode)
+			if not pool.is_empty(): out["costume"] = skin.pick(pool)
+			break
+	return out
+
+static func skin_rarity(cat: Dictionary) -> String:
+	var skin = cat.get("costume")
+	if skin == null: return ""
+	if skin == "santa": return "산타냥"
+	if skin == "alienglasses" and cat.get("special") in ["special_1","special_4"]: return "초희귀"
+	return "희귀" if skin in Params.skin_pool(1,"christmas","all") else "일반"
+
+static func skin_name(cat: Dictionary) -> String:
+	return "외계 선글라스" if cat.get("costume") == "alienglasses" and cat.get("special") in ["special_1","special_4"] else costume_name(str(cat.get("costume","")))

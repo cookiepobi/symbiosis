@@ -9,6 +9,7 @@ const WORLD_SCALE := 2.4
 const CATEGORY_SCALE := {"furniture": 0.6, "prop": 0.6, "nature": 0.85}
 
 static var _catalog = null          # Array
+static var _catalog_by_id := {}
 static var _templates := {}         # id -> Node3D (툰 재질로 바꾼 원본, 복제해서 씀)
 
 
@@ -20,14 +21,13 @@ static func catalog() -> Array:
 			var data = JSON.parse_string(FileAccess.get_file_as_string(path))
 			if data is Dictionary:
 				_catalog = data.get("assets", [])
+		for asset in _catalog: _catalog_by_id[asset["id"]] = asset
 	return _catalog
 
 
 static func entry(id) -> Dictionary:
-	for a in catalog():
-		if a["id"] == id:
-			return a
-	return {}
+	catalog()
+	return _catalog_by_id.get(id,{})
 
 
 ## 에셋 1m → 게임 단위 (분류 배율 포함)
@@ -57,19 +57,10 @@ static func _template(id: String) -> Node3D:
 		if ResourceLoader.exists(path):
 			var scene = AssetPreload.get_resource(path)
 			if scene is PackedScene:
-				# 움직이지 않는 에셋이라 메시만 평평하게 모아 둠 (복제가 가벼워짐)
-				var src: Node3D = scene.instantiate()
-				toonify(src)
-				t = Node3D.new()
-				for mi in src.find_children("*", "MeshInstance3D", true, false):
-					var m := MeshInstance3D.new()
-					m.mesh = mi.mesh
-					m.transform = _relative(mi, src)
-					m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-					for i in mi.mesh.get_surface_count():
-						m.set_surface_override_material(i, mi.get_surface_override_material(i))
-					t.add_child(m)
-				src.free()
+				# Keep named pivots (blades/swing/vane/pinwheel) for ambient motion.
+				t = scene.instantiate()
+				toonify(t)
+
 		if t == null:
 			push_warning("에셋을 불러오지 못했어요: " + id)
 	_templates[id] = t
@@ -98,11 +89,24 @@ static func make(item: Dictionary) -> Node3D:
 	obj.position = Vector3(item.get("x", 0.0), 0, item.get("z", 0.0))
 	obj.rotation = Vector3(0, item.get("ry", 0.0), 0)
 	obj.scale = Vector3.ONE * (item.get("s", 1.0) * asset_scale(item["asset"]))
+	obj.name = str(item["asset"])
 	obj.set_meta("prop", item)
 	return obj
 
 
 ## 충돌 영역 [x0,x1,z0,z1]. solid=회전한 바운딩 박스, trunk=줄기 주변만, none=통과. force_solid: 건물처럼 항상 막기
+static func oriented_collider(item: Dictionary) -> Array:
+	var box: Array = collider(item,true)
+	var entry_data := entry(item["asset"])
+	var scale_factor: float = item.get("s",1.0)*asset_scale(item["asset"])
+	var low: Array = entry_data["bbox"]["min"]
+	var high: Array = entry_data["bbox"]["max"]
+	box.append(Vector2(item.get("x",0),item.get("z",0)))
+	box.append(float(item.get("ry",0)))
+	box.append([low[0]*scale_factor,high[0]*scale_factor,low[2]*scale_factor,high[2]*scale_factor])
+	return box
+
+
 static func collider(item: Dictionary, force_solid := false):
 	var e := entry(item["asset"])
 	if e.is_empty() or (e.get("collider") == "none" and not force_solid):

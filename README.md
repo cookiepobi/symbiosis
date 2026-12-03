@@ -7,13 +7,24 @@
 - ⏳ **아직 구현되지 않음**
 - 🔸 부분 구현 (한계를 옆에 적음)
 
-플레이: https://nogarinogarsia.github.io/symbiosis/ (PC 브라우저, 인터넷 연결 필요)
+최신 Godot 플레이: [웹버전](https://nogarinogarsia.github.io/symbiosis/play/) · [모바일 버전](https://nogarinogarsia.github.io/symbiosis/play/mobile/)
+구 웹 프로토타입: https://nogarinogarsia.github.io/symbiosis/
 기획 요약 문서: [GAME_OVERVIEW.md](GAME_OVERVIEW.md)
 
 > **Godot 전환 진행 중** — `godot/` 폴더에서 Godot 4.7로 단계적으로 옮기고 있습니다. 아래 명세는 웹 프로토타입 기준입니다.
 > - 전환 계획·유전 규칙(고양이 유전 가이드 기준): [docs/GODOT_MIGRATION.md](docs/GODOT_MIGRATION.md)
 > - 팀원 에셋(.blend/.fbx/.obj) 업로드·크기 확인: [docs/ASSET_WORKFLOW.md](docs/ASSET_WORKFLOW.md)
 > - 셰이더 참고: [docs/SHADER_NOTES.md](docs/SHADER_NOTES.md)
+
+### Godot 고양이 1단계 (2026-12-03)
+
+`godot/`에는 [CAT_STAGE1_SPEC](docs/CAT_STAGE1_SPEC.md)의 B/D/S/C/X연관 O 유전, 5등급, 같은 등급 교배의 독립 스페셜 털·스킨 추첨, newcat4 모델 88종과 민트 정점색 변형을 적용했습니다. 구 웹 프로토타입의 규칙과는 구분합니다.
+
+- 스킨 풀: `Params.SKIN_POOL_MODE = "christmas_all"`. `all`, `split`도 설정 가능.
+- 일반 실행은 일반 테마. `-- --exhibition` 또는 웹 `?exhibition=1`은 눈·트리 장식의 크리스마스 테마, 재교배 1분·성장 30초, 커먼/언커먼 각 한 쌍으로 시작합니다.
+- 전시 저장은 기본 저장과 별도 키를 사용합니다. 이전 저장은 원본 백업이 성공한 뒤 B/D/S·개체·재화를 보존하며 이전합니다. 새 유전자의 초기값, 구 SPECIAL/판타지 매핑 등은 [구현 기록](docs/CAT_STAGE1_IMPLEMENTATION_REVIEW.md)을 참조하세요.
+- 테스트: `godot --headless --path godot -s res://tests/run_tests.gd`.
+- 원본 에셋 재반입: `python tools/import_newcat4.py <newcat4.zip 경로>` 후 Godot 재가져오기. 원본 ZIP/Blend는 게임 배포에 포함하지 않습니다.
 
 ## 실행
 
@@ -261,3 +272,14 @@ python serve.py 8765
 우리 앞 버튼은 **⬆ 업그레이드**만 표시하며, 누르면 바로 확장 확인창이 열립니다. 레벨·보유 마릿수·수용 정원은 **내 고양이**에서 확인합니다.
 
 재화 단위는 **냥**입니다. 확장 비용은 유지하고 증가 정원만 첫 확장 +1, 이후 +2로 조정했습니다. 기존 고양이는 자동 삭제되지 않으며 새 정원을 초과하면 판매/확장 안내를 따릅니다.
+
+광장 오른쪽 위 **마을 게시판**에 다가가거나 게시판 모델을 누르면 포스터 화면을 볼 수 있습니다. 인기 고양이에 내 고양이를 게시하고 투표·취소할 수 있으며, 12월 18일 크리스마스 에디션 예고 포스터도 있습니다. 현재는 이 기기에 저장되는 프로토타입으로 다른 기기와 공유되지 않습니다. 기존 저장과 호환되며 백업에 게시판 기록도 포함됩니다. [구현·검증 기록](docs/VILLAGE_BOARD_PROTOTYPE_DEC04.md)
+
+
+### 산책·광장 의자 및 순위 UI (2026-12-04)
+
+내 고양이 돌봄 창에서 산책을 시작하면 선택한 순서대로 따라오며, 산책을 그만하면 집으로 돌아갑니다. 광장 벤치 좌우 자리에 앉을 수 있고 동행 고양이가 한 마리면 옆에서 플레이어를 바라보며 식빵 자세로 쉽니다.
+
+사과나무·버섯·바구니 모델은 장식으로 유지합니다. 채집·재생·운반·보관·바닥 버리기와 NPC 교배의 재료 요구 기능은 제거했습니다. 기존 저장의 고양이와 게임 진행은 유지합니다.
+
+순위 단상은 노랑/회색 벽돌/붉은 벽돌의 세 재질을 유지하며, 세 자리 모두 기존 풀 윗면을 사용합니다. 숫자·메달은 없고, 뒤에는 크기와 높이가 다른 구름이 비대칭으로 배치됩니다. BGM 1·2번과 상황별 효과음은 유지합니다. [최신 변경·검증](docs/RESOURCE_RETIREMENT_DEC04.md).

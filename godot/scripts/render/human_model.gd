@@ -300,3 +300,43 @@ func greet(towards = null) -> void:
 	cur = ""
 	anim.play("Wave", 0.2)
 	cur = "Wave"
+
+
+var seat_skeleton: Skeleton3D
+var seat_pose_active := false
+
+## Runtime sitting pose; the original mesh and animation resources stay intact.
+func sit_at(surface: Vector3) -> void:
+	if not anim: return
+	if not seat_pose_active:
+		anim.play("Idle")
+		anim.seek(.2,true)
+		anim.pause()
+		cur = ""
+		get_meta("inner").position.y = 0
+		seat_skeleton = model.find_children("*","Skeleton3D",true,false)[0]
+		var skeleton := seat_skeleton
+		for side in ["L","R"]:
+			var upper := skeleton.find_bone("UpperLeg."+side)
+			var lower := skeleton.find_bone("LowerLeg."+side)
+			var parent := skeleton.get_bone_parent(upper)
+			var old_upper := skeleton.get_bone_global_rest(upper).basis
+			var bent := Basis(Vector3.RIGHT,-PI/2)*old_upper
+			var parent_basis := skeleton.get_bone_global_pose(parent).basis
+			skeleton.set_bone_pose_rotation(upper,(parent_basis.inverse()*bent).get_rotation_quaternion())
+			skeleton.set_bone_pose_rotation(lower,(bent.inverse()*skeleton.get_bone_global_rest(lower).basis).get_rotation_quaternion())
+		skeleton.force_update_all_bone_transforms()
+		seat_pose_active = true
+	var skeleton := seat_skeleton
+	var hips := skeleton.find_bone("Hips")
+	var pelvis := skeleton.to_global(skeleton.get_bone_global_pose(hips).origin)
+	global_position += surface+Vector3(0,.12,0)-pelvis
+
+func leave_seat() -> void:
+	seat_pose_active = false
+	if not anim: return
+	var skeleton: Skeleton3D = model.find_children("*","Skeleton3D",true,false)[0]
+	skeleton.reset_bone_poses()
+	cur = ""
+	_to("Idle")
+	anim.advance(0)

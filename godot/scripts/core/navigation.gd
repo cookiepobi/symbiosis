@@ -13,6 +13,11 @@ static func segment_clear(a: Vector2, b: Vector2, obstacles: Array, radius := 0.
 		# 최적화: 선분의 바운딩 박스가 (반지름만큼 넓힌) 장애물과 떨어져 있으면 아래 검사도 '통과'라서 바로 넘어감
 		if hi_x < o[0] - radius or lo_x > o[1] + radius or hi_z < o[2] - radius or lo_z > o[3] + radius:
 			continue
+		if o.size() > 6:
+			# Rotate into the building's own footprint; its empty AABB corners are walkable.
+			if not segment_clear((a-o[4]).rotated(o[5]),(b-o[4]).rotated(o[5]),[o[6]],radius):
+				return false
+			continue
 		var low := 0.0
 		var high := 1.0
 		var separated := false

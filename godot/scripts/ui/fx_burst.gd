@@ -12,6 +12,7 @@ var icon: Texture2D
 var icon_size := 26.0
 var rise := 0.0
 var t := 0.0
+const GLINT: Texture2D = preload("res://assets/ui/reference/fx-trail.svg")
 var _star: Texture2D
 var _angles: Array = []
 
@@ -56,6 +57,10 @@ func _draw() -> void:
 			if sz > 0.5:
 				draw_texture_rect(_star, Rect2(d - Vector2(sz, sz) / 2, Vector2(sz, sz)), false, Color(1, 1, 1, a))
 	if icon:
+		for side in [-1,1]:
+			var offset := Vector2(side*(icon_size*.65+5*e),-rise*e-9)
+			var glint_size := 9.0*sin(k*PI)
+			draw_texture_rect(GLINT,Rect2(offset-Vector2.ONE*glint_size/2,Vector2.ONE*glint_size),false,Color(1,1,1,a))
 		var bounce := 1.0 + 0.3 * sin(minf(1.0, k * 2.2) * PI)
 		var s2 := icon_size * bounce
 		var off := Vector2(0, -rise * e)

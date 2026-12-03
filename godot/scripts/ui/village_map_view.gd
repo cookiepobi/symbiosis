@@ -5,6 +5,8 @@ extends Control
 
 signal picked(id)
 
+const MAP_ART: Texture2D = preload("res://assets/ui/map/village-windmill.png")
+
 var pens: Dictionary
 var zones: Array
 var player: Vector2
@@ -27,7 +29,7 @@ func setup(p: Dictionary, z: Array, pl: Vector2, n: Array) -> VillageMapView:
 static func zone_icon(id) -> String:
 	if str(id).begins_with("npc:"):
 		return "home"
-	return {"shop": "shop", "breed": "heart", "dex": "book", "home": "fence"}.get(str(id), "pin")
+	return {"board":"stamp","shop": "shop", "breed": "heart", "dex": "book", "home": "sprout"}.get(str(id), "pin")
 
 
 func _label_text(id) -> String:
@@ -35,15 +37,59 @@ func _label_text(id) -> String:
 		for i in npcs.size():
 			if "npc:" + npcs[i]["id"] == id:
 				return "이웃집 %s" % ["①", "②", "③", "④", "⑤", "⑥", "⑦"][mini(i, 6)]
-	return {"shop": "동물샵", "breed": "교배소", "dex": "도서관", "home": "우리 집"}.get(str(id), Locations.destination_name(id, npcs))
+	return {"board":"게시판","shop": "동물샵", "breed": "교배소", "dex": "도서관", "home": "아형의 집"}.get(str(id), Locations.destination_name(id, npcs))
 
 
 func _draw() -> void:
 	_hits = []
-	var k := minf(size.x / 600.0, size.y / 370.0)
-	var off := Vector2((size.x - 600 * k) / 2, (size.y - 370 * k) / 2)
-	var P := func(v: Vector2) -> Vector2: return off + Locations.map_point(v) * k
-	draw_style_box(UIKit.sb("#cfe5b8", int(14 * k), 3, UIKit.OUTLINE), Rect2(off, Vector2(600, 370) * k))
+	var k := minf(size.x / 600.0,size.y / 370.0)
+	var off := (size-Vector2(600,370)*k)/2
+	var P := func(v: Vector2) -> Vector2: return off+_illustrated_point(v)*k
+	var art_path := "res://assets/ui/map/village-windmill.png"
+	if ResourceLoader.exists(art_path):
+		draw_texture_rect(MAP_ART,Rect2(off,Vector2(600,370)*k),false)
+	else:
+		draw_style_box(UIKit.sb("#d9e3ad",14),Rect2(off,Vector2(600,370)*k))
+		_draw_terrain(k,off)
+	var font := Fonts.title()
+	var fs := int(clampf(14*k,10,15))
+	var all := zones.duplicate()
+	all.append({"id":"home","x":pens["mine"]["cx"],"z":pens["mine"]["cz"]})
+	for zone in all:
+		var id = zone["id"]
+		var point: Vector2 = P.call(Vector2(zone["x"],zone["z"]))
+		var active: bool = id == selected
+		var radius := clampf(10*k,9,15)
+		draw_circle(point+Vector2(0,2),radius+2,Color(0.35,0.25,0.1,0.15))
+		draw_circle(point,radius+2,Color("#fff7df"))
+		draw_circle(point,radius,Color(UIKit.GREEN) if active else Color("#f5d36b"))
+		if str(id).begins_with("npc:"):
+			var number := "1"
+			for i in npcs.size():
+				if "npc:"+str(npcs[i]["id"]) == id: number = str(i+1)
+			draw_string(font,point+Vector2(-radius,fs*.35),number,HORIZONTAL_ALIGNMENT_CENTER,radius*2,fs,Color.WHITE if active else Color(UIKit.INK))
+		else:
+			var icon := UIKit.icon_tex(zone_icon(id))
+			if icon: draw_texture_rect(icon,Rect2(point-Vector2.ONE*radius*.65,Vector2.ONE*radius*1.3),false,Color.WHITE if active else Color(UIKit.INK))
+		var hit := Rect2(point-Vector2.ONE*maxf(16,radius),Vector2.ONE*maxf(32,radius*2))
+		if active:
+			var text := _label_text(id)
+			var tw := minf(140,font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x)
+			var label_rect := Rect2(point+Vector2(-tw/2-9,-radius-fs-14),Vector2(tw+18,fs+9))
+			label_rect.position.x = clampf(label_rect.position.x,off.x+4,off.x+600*k-label_rect.size.x-4)
+			label_rect.position.y = maxf(off.y+4,label_rect.position.y)
+			draw_style_box(UIKit.sb(UIKit.GREEN,99),label_rect)
+			draw_string(font,label_rect.position+Vector2(9,fs+1),text,HORIZONTAL_ALIGNMENT_CENTER,tw,fs,Color.WHITE)
+			hit = hit.merge(label_rect)
+		if id != "home": _hits.append({"rect":hit,"id":id})
+	var pp: Vector2 = P.call(player)
+	draw_circle(pp,7*maxf(k,0.8)+2,Color("#fff8e6"))
+	draw_circle(pp,7*maxf(k,0.8),Color("#b07845"))
+	draw_circle(pp,3*maxf(k,0.8),Color("#ffe096"))
+
+
+func _draw_terrain(k: float,off: Vector2) -> void:
+	var P := func(v: Vector2) -> Vector2: return off+Locations.map_point(v)*k
 	var road := Color("#ead7ae")
 	var MB := Locations.map_rect()
 	var L := MapLayout.current()
@@ -71,32 +117,12 @@ func _draw() -> void:
 		var p0: Vector2 = P.call(Vector2(pen["cx"] - pen["w"] / 2, pen["cz"] - pen["d"] / 2))
 		var r := Rect2(p0, Vector2(pen["w"] / MB.size.x * 600, pen["d"] / MB.size.y * 370) * k)
 		draw_style_box(UIKit.sb("#f7e7bf" if pen["id"] == "mine" else "#eadfbe", int(8 * k), 1, "#d3b98c"), r)
-	var font := Fonts.title()
-	var fs := int(clampf(19 * k, 10, 15))
-	var all := zones.duplicate()
-	all.append({"id": "home", "x": pens["mine"]["cx"], "z": pens["mine"]["cz"]})
-	for zone in all:
-		var id = zone["id"]
-		var p: Vector2 = P.call(Vector2(zone["x"], zone["z"]))
-		var npc: bool = str(id).begins_with("npc:")
-		var sel: bool = id == selected
-		# 장소 표시: 크림 원 + 갈색 테두리 + 선 아이콘 (컨셉 지도처럼)
-		var rr := (11.0 if not npc else 9.0) * maxf(k, 0.7)
-		draw_circle(p, rr + 2, Color(UIKit.GREEN_D) if sel else Color(UIKit.OUTLINE))
-		draw_circle(p, rr, Color(UIKit.GREEN) if sel else Color("#fff8ea"))
-		var tex := UIKit.icon_tex(zone_icon(id))
-		if tex:
-			draw_texture_rect(tex, Rect2(p - Vector2(rr, rr) * 0.7, Vector2(rr, rr) * 1.4), false, Color.WHITE if sel else Color(UIKit.INK))
-		var text := _label_text(id)
-		var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		var box := Rect2(p + Vector2(-tw / 2 - 7, -(fs + 6) - rr - 4), Vector2(tw + 14, fs + 6))
-		draw_style_box(UIKit.sb(UIKit.GREEN if sel else "#fffdf6", 99, 2, UIKit.GREEN_D if sel else UIKit.OUTLINE), box)
-		draw_string(font, box.position + Vector2(7, fs + 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE if sel else Color(UIKit.INK))
-		if id != "home":
-			_hits.append({"rect": box.grow(4).merge(Rect2(p - Vector2(10, 10), Vector2(20, 20))), "id": id})
-	var pp: Vector2 = P.call(player)
-	draw_circle(pp, 8 * k + 2, Color.WHITE)
-	draw_circle(pp, 8 * k, Color("#4a8fd6"))
+
+
+func _get_tooltip(at_position: Vector2) -> String:
+	for hit in _hits:
+		if hit["rect"].has_point(at_position): return _label_text(hit["id"])
+	return ""
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -106,3 +132,29 @@ func _gui_input(event: InputEvent) -> void:
 				picked.emit(h["id"])
 				accept_event()
 				return
+
+
+## Calibrate the illustration's door/gate centers to the world-map projection.
+## The same continuous projection is used for the player and destinations;
+## travel still receives the original zone id and original world coordinates.
+func _illustrated_point(world_point: Vector2) -> Vector2:
+	var base := Locations.map_point(world_point)
+	# Door and gate centers in the final, lightly cropped illustration.
+	var targets := {"npc:n5":Vector2(.166,.291),"npc:n1":Vector2(.365,.291),
+		"npc:n2":Vector2(.548,.264),"npc:n3":Vector2(.744,.303),
+		"shop":Vector2(.888,.28),"npc:n4":Vector2(.246,.60),
+		"dex":Vector2(.443,.608),"home":Vector2(.739,.642),"breed":Vector2(.27,.859)}
+	var anchors := zones.duplicate()
+	anchors.append({"id":"home","x":pens["mine"]["cx"],"z":pens["mine"]["cz"]})
+	var shift := Vector2.ZERO
+	var total := 0.000001
+	for anchor in anchors:
+		if not targets.has(anchor["id"]): continue
+		var source := Locations.map_point(Vector2(anchor["x"],anchor["z"]))
+		var target: Vector2 = targets[anchor["id"]]*Vector2(600,370)
+		var distance := base.distance_to(source)
+		if distance < .01: return target
+		var weight := 1.0/pow(maxf(1.0,distance),4)
+		shift += (target-source)*weight
+		total += weight
+	return (base+shift/total).clamp(Vector2(10,10),Vector2(590,360))

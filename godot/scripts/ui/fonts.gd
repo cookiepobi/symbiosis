@@ -1,12 +1,12 @@
 class_name Fonts
 extends RefCounted
-## UI 글꼴: IBM Plex Sans KR (SIL OFL, IBM · 예약 이름 "Plex" — 수정하지 않고 그대로 씀).
-## 제목·버튼은 SemiBold, 본문은 Medium. 없는 기호는 고운돋움, 이모지는 Noto Color Emoji(웹) / 시스템 이모지 글꼴로 대체.
-const TITLE_PATH := "res://assets/fonts/IBMPlexSansKR-SemiBold.ttf"
-const BODY_PATH := "res://assets/fonts/IBMPlexSansKR-Medium.ttf"
+## UI 글꼴: 사용자 선택 C안. 제목·버튼은 배민 주아, 본문은 고운돋움 (모두 SIL OFL 1.1).
+## 이모지는 Noto Color Emoji(웹) / 시스템 이모지 글꼴로 대체.
+const TITLE_PATH := "res://assets/fonts/Jua-Regular.ttf"
+const BODY_PATH := "res://assets/fonts/GowunDodum-Regular.ttf"
 const EMOJI_PATH := "res://assets/fonts/NotoColorEmoji.ttf"
 
-const DISPLAY_PATH := "res://assets/fonts/Jua-Regular.ttf"   # 창 제목·이름표 전용 둥근 글꼴 (OFL)
+const DISPLAY_PATH := TITLE_PATH
 
 static var _title: Font
 static var _body: Font

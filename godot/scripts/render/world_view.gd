@@ -27,6 +27,7 @@ var zones: Array = []
 var pens := {}
 var cat_objs := {}
 var npc_avatars: Array = []
+var matchmaker_grandma: GrandmaModel
 var pulsers: Array = []
 var near_items: Array = []
 var fx: WorldFx   # 클릭·이동·도착·돌봄 이펙트   # 도착했을 때만 보이는 이름표·바닥 표시 [{node, zone, dist}]
@@ -45,6 +46,9 @@ var view_distance := 15.5
 var orbit := 0.0
 var follow_cat_id = null
 var location_key := ""
+var _checked_position := Vector2(INF,INF)
+var _checked_zone_count := -1
+var _checked_destination = null
 var npc_positions: Array = []
 var npc_slots: Array = []
 var npc_row_z := -14.0
@@ -56,10 +60,12 @@ var litter_label: LabelSprite
 var litter_key = null
 var pen_sign: LabelSprite
 var pen_sign_key = null
+var pen_upgrade_anchor := Vector3.ZERO
 var ground_size := Vector2(170, 130)
 var elapsed := 0.0
 var layout: Dictionary
 var terrain: Terrain
+var ambient: WorldAmbient
 var prop_objects: Array = []
 var prop_colliders: Array = []
 var pen_house := {}
@@ -77,6 +83,8 @@ var _fps_est := 60.0
 var _last_x := 0.0
 
 
+var activities: WorldActivities
+
 func _ready() -> void:
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
@@ -92,10 +100,13 @@ func _ready() -> void:
 	camera.current = true
 	layout = MapLayout.current()
 	terrain = Terrain.make(layout.get("terrain"))
+	ambient = WorldAmbient.new()
+	add_child(ambient)
 	_build_ground()
 	_build_decor()
 	_build_buildings()
 	_build_pens()
+	if Params.MAP_THEME == "christmas": _build_christmas()
 	# 집사: Blender 캐릭터(main_human_garden.glb)가 있으면 그걸로, 없으면 코드 아바타
 	player = HumanModel.build_main()
 	if player == null:
@@ -104,6 +115,9 @@ func _ready() -> void:
 	player.position = Vector3(start["x"], T(start["x"], start["z"]), start["z"])
 	add_child(player)
 	_load_props(layout["props"])
+	activities = WorldActivities.new()
+	add_child(activities)
+	activities.setup(self)
 	fx = WorldFx.new().setup(self)
 	add_child(fx)
 	snap_camera()
@@ -133,8 +147,8 @@ static func _label(text: String, scale: float) -> LabelSprite:
 
 ## 웹 노란 장소 링
 func _ring(x: float, z: float, inner: float, outer: float, seg: int, color, opacity: float) -> MeshInstance3D:
-	var ring := ToonMat.mesh_node(ThreeGeo.ring(inner, outer, seg), ToonMat.basic(color, {"transparent": true, "opacity": opacity, "double_sided": true}),
-		Vector3(x, T(x, z) + 0.07, z), Vector3.ONE, Vector3(-PI / 2, 0, 0))
+	var ring := WorldFx.halo_mesh(outer,opacity*0.82)
+	ring.position = Vector3(x,T(x,z)+0.09,z)
 	add_child(ring)
 	pulsers.append(ring)
 	return ring
@@ -239,9 +253,27 @@ func _build_ground() -> void:
 		mat = ToonMat.basic(Color(1, 1, 1), {"map": _grass_texture(), "map_repeat": Vector2(26, 20)})
 	for part in parts:
 		if not part.positions.is_empty():
-			add_child(ToonMat.mesh_node(part, mat))
+			add_child(ToonMat.mesh_node(part, ToonMat.basic(Color("#eef3e7")) if Params.MAP_THEME == "christmas" else mat))
 	_build_paths(layout["paths"])
 	_build_roads(layout.get("roads", []), layout.get("plazas", []))
+
+
+func _build_christmas() -> void:
+	var home: Dictionary = layout["places"]["home"]
+	var x: float = home["x"] - 8
+	var z: float = home["z"] + 4
+	var tree := ToonMat.group(Vector3(x,T(x,z),z))
+	add_child(tree)
+	for i in 3:
+		tree.add_child(ToonMat.mesh_node(ThreeGeo.cone(1.4-i*0.3,1.8,12),ToonMat.toon(0x536b42),Vector3(0,1.0+i*0.8,0)))
+	tree.add_child(ToonMat.mesh_node(ThreeGeo.sphere(0.22,10,8),ToonMat.basic(Color("#f7d25c")),Vector3(0,3.6,0)))
+	for i in 12:
+		var angle: float = i*2.4
+		var y: float = 0.7+(i%4)*0.65
+		var r: float = 1.35-y*0.28
+		tree.add_child(ToonMat.mesh_node(ThreeGeo.sphere(0.11,8,6),ToonMat.basic(Color("#ed947b") if i%2 else Color("#f7d25c")),Vector3(cos(angle)*r,y,sin(angle)*r)))
+	for i in 3:
+		tree.add_child(ToonMat.mesh_node(ThreeGeo.box(0.5,0.5,0.5),ToonMat.toon([0xd9927b,0xb7c895,0xe9c56e][i]),Vector3(-1+i*0.7,0.25,1.1)))
 
 
 ## 지형 바닥 메시(170×130, 0.5칸 격자)가 실제로 그려지는 높이: 격자 칸의 두 삼각형(대각선 왼아래-오른위)을 그대로 보간
@@ -366,6 +398,21 @@ func _build_paths(paths: Array) -> void:
 
 ## 배경 에셋 배치. 파일이 없거나 실패한 에셋은 건너뜀(게임은 계속)
 func _load_props(props: Array) -> void:
+	var home: Dictionary = pens["mine"]
+	var gate: Vector2 = home["gate"]
+	pen_upgrade_anchor = Vector3(gate.x, home.get("baseY", 0.0), gate.y)
+	var nearest_sign := INF
+	for item in props:
+		if item["asset"] != "sign_hanging":
+			continue
+		var point := Vector2(item["x"], item["z"])
+		var distance := point.distance_to(gate)
+		if distance < nearest_sign:
+			nearest_sign = distance
+			pen_upgrade_anchor = Vector3(point.x, _prop_y(item), point.y)
+	zones = zones.filter(func(zone): return zone["id"] != "board")
+	clickables = clickables.filter(func(node): return is_instance_valid(node) and node.get_meta("zoneId","") != "board")
+	_checked_zone_count = -1
 	for o in prop_objects:
 		o.queue_free()
 	colliders = colliders.filter(func(c): return not prop_colliders.has(c))
@@ -379,10 +426,24 @@ func _load_props(props: Array) -> void:
 		obj.position.y = _prop_y(item)
 		add_child(obj)
 		prop_objects.append(obj)
+		ambient.register_house(obj)
 		var box = Props.collider(item)
 		if box != null:
 			prop_colliders.append(box)
 			colliders.append(box)
+
+	for object in prop_objects:
+		var item: Dictionary = object.get_meta("prop",{})
+		if item.get("asset") == "village_notice_board":
+			var entry_data := Props.entry("village_notice_board")
+			var front: float = entry_data["bbox"]["max"][2]*Props.asset_scale("village_notice_board")*item.get("s",1.0)+1.2
+			var point := Vector2(item["x"],item["z"])+Vector2(sin(item.get("ry",0)),cos(item.get("ry",0)))*front
+			var clear_point = Navigation.free_point(point,colliders,BOUNDS)
+			if clear_point != null: point = clear_point
+			zones.append({"id":"board","x":point.x,"z":point.y,"r":1.8})
+			object.set_meta("zoneId","board")
+			clickables.append(object)
+	ambient.set_props(prop_objects)
 
 
 ## 에셋 높이: 지형 높이 + 마당 잔디 두께. 축대·계단은 경계에 걸치므로 아래층 높이에 세움
@@ -477,10 +538,6 @@ func house(cx: float, cz: float, w: float, d: float, wall, roof_c, title: String
 	_box(1.1, 1.0, 0.12, 0xbfe4f5, -w / 2 + 1.3, 1.5, d / 2 + 0.05, g)
 	_box(1.1, 1.0, 0.12, 0xbfe4f5, w / 2 - 1.3, 1.5, d / 2 + 0.05, g)
 	g.add_child(ToonMat.mesh_node(ThreeGeo.box(w * 0.7, 0.14, 1.5), ToonMat.toon(0xf4a7a0), Vector3(0, 2.7, d / 2 + 0.6), Vector3.ONE, Vector3(0.28, 0, 0)))
-	var lb := _label(title, 1.1)
-	lb.position = Vector3(0, 7.4, 0)
-	g.add_child(lb)
-	_near(lb, zone_id)
 	add_child(g)
 	colliders.append([cx - w / 2, cx + w / 2, cz - d / 2, cz + d / 2])
 	var zx := cx
@@ -495,18 +552,13 @@ func house(cx: float, cz: float, w: float, d: float, wall, roof_c, title: String
 func _custom_house(g: Node3D, item: Dictionary, title: String, zone_id: String) -> Node3D:
 	var model := Props.make({"asset": item["asset"], "x": 0.0, "z": 0.0, "ry": item["ry"], "s": item["s"]})
 	g.add_child(model)
-	colliders.append(Props.collider(item, true))
+	colliders.append(Props.oriented_collider(item))
 	var e := Props.entry(item["asset"])
 	var S: float = item["s"] * Props.asset_scale(item["asset"])
 	var front: float = maxf(0.5, e["bbox"]["max"][2] * S)
-	var height: float = e["bbox"]["max"][1] * S
 	var ry: float = item["ry"]
 	var zx: float = item["x"] + sin(ry) * (front + 1.6)
 	var zz: float = item["z"] + cos(ry) * (front + 1.6)
-	var lb := _label(title, 1.1)
-	lb.position = Vector3(0, height + 1.6, 0)
-	g.add_child(lb)
-	_near(lb, zone_id)
 	add_child(g)
 	zones.append({"id": zone_id, "x": zx, "z": zz, "r": 1.9})
 	_near(_ring(zx, zz, 1.1, 1.45, 28, 0xffe27a, 0.85), zone_id, NEAR_RING)
@@ -518,8 +570,18 @@ func _custom_house(g: Node3D, item: Dictionary, title: String, zone_id: String) 
 func _build_buildings() -> void:
 	var P: Dictionary = layout["places"]
 	house(P["dex"]["x"], P["dex"]["z"], 5.8, 4, 0xf1ead5, 0x8daf9c, "📖 유전 도서관", "dex")
-	house(P["shop"]["x"], P["shop"]["z"], 6.5, 4.6, 0xfbeed1, 0xe58a6a, "🛍️ 동물샵", "shop")
+	# The deployed village replaces the shop building with the animated prop windmill.
 	house(P["breed"]["x"], P["breed"]["z"], 5.4, 4, 0xffe0e6, 0xf08a9b, "💞 교배집", "breed")
+	var entrance: Vector2 = zone_pos("breed")
+	matchmaker_grandma = GrandmaModel.new()
+	var spot: Vector2 = entrance+Vector2(-2.4,.1)
+	matchmaker_grandma.position = Vector3(spot.x,T(spot.x,spot.y),spot.y)
+	matchmaker_grandma.set_meta("zoneId","matchmaker")
+	matchmaker_grandma.rotation.y = .25
+	add_child(matchmaker_grandma)
+	clickables.append(matchmaker_grandma)
+	zones.append({"id":"matchmaker","x":spot.x,"z":spot.y+1.7,"r":1.7})
+	colliders.append([spot.x-.95,spot.x+.95,spot.y-.65,spot.y+1.25])
 
 
 # ───── 우리(울타리) ─────
@@ -572,11 +634,6 @@ func build_pen(id: String, cx: float, cz: float, w: float, d: float, title: Stri
 		post.call(x0, z)
 		post.call(x1, z)
 		z += 1.5
-	if id != "mine":   # 우리집 이름표는 띄우지 않음. 이웃 우리 이름표는 그 집에 도착했을 때만
-		var lb := _label(title, 0.95)
-		lb.position = Vector3(cx, 3.1, z0 + 0.3)
-		g.add_child(lb)
-		_near(lb, id)
 	pens[id] = {"id": id, "cx": cx, "cz": cz, "w": w, "d": d, "group": g, "obstacles": obstacles, "baseY": by,
 		"minX": x0 + 1, "maxX": x1 - 1, "minZ": z0 + 1, "maxZ": z1 - 1, "gate": Vector2(cx, z1)}
 	_build_shelters(pens[id])
@@ -690,12 +747,8 @@ func _build_garden_pen(id: String, cx: float, cz: float, title: String, key: Str
 	if house_obj:
 		house_obj.position.y = LAWN
 		g.add_child(house_obj)
+		ambient.register_house(house_obj)
 	var house_back := z0 + 0.9
-	if id != "mine":
-		var lb := _label(title, 0.95)
-		lb.position = Vector3(cx, 7.6, z0 + 0.8)
-		g.add_child(lb)
-		_near(lb, id)
 	# 고양이가 서는 높이(집 바닥·계단)와 집 벽·기둥: 집 메시에 광선을 쏘아 한 번만 재 둠
 	var tri = _house_triangles(house_obj)
 	var surface := _sample_surface(tri, cx, cz, w, d, by)
@@ -1202,7 +1255,7 @@ func snap_camera() -> void:
 
 func place_camera() -> void:
 	var o := orbit if follow_cat_id != null else 0.0
-	camera.position = Vector3(cam_pos.x + sin(o) * view_distance * .97, view_distance + cam_pos.y, cam_pos.z + cos(o) * view_distance * .97)
+	camera.position = Vector3(cam_pos.x + sin(o) * view_distance * 1.08, view_distance * .88 + cam_pos.y, cam_pos.z + cos(o) * view_distance * 1.08)
 	camera.look_at(Vector3(cam_pos.x, 1 + cam_pos.y, cam_pos.z - 0.5))
 
 
@@ -1258,7 +1311,9 @@ func set_route(end: Vector2) -> bool:
 	var s2 = Navigation.free_point(start, colliders, BOUNDS)
 	if s2 == null:
 		return false
-	waypoints = Navigation.find_path(s2, end, colliders, BOUNDS)
+	var end_point = Navigation.free_point(end,colliders,BOUNDS)
+	if end_point == null: return false
+	waypoints = Navigation.find_path(s2, end_point, colliders, BOUNDS)
 	if not waypoints.is_empty() and s2 != start:
 		waypoints.push_front(s2)
 	target = waypoints.pop_front() if not waypoints.is_empty() else null
@@ -1276,7 +1331,7 @@ func cancel_journey() -> void:
 
 # ───── 고양이 동기화 ─────
 func key_of(c: Dictionary) -> String:
-	return "%s|%s|%s" % [c["id"], "baby" if c.get("personality") == null else str(c["personality"]), str(c.get("costume")) if c.get("costume") != null else ""]
+	return "%s|%s|%s" % [c["id"], "baby" if c.get("personality") == null else str(c["personality"]), ModelCat.model_path(c) + "|" + ModelCat.coat_name(c)]
 
 
 func _cat_spot_ok(pen: Dictionary, p: Vector2) -> bool:
@@ -1360,6 +1415,9 @@ func activity_of(id) -> String:
 
 func focus_cat(id: String) -> void:
 	if cat_objs.has(id):
+		if follow_cat_id != null: stop_watching()
+		var root = cat_objs[id]["root"]
+		if root is ModelCat: root.set_portrait_lighting(true)
 		follow_cat_id = id
 		orbit = 0
 		target = null
@@ -1370,6 +1428,9 @@ func focus_cat(id: String) -> void:
 func stop_watching() -> void:
 	if follow_cat_id == null:
 		return
+	if cat_objs.has(follow_cat_id):
+		var root = cat_objs[follow_cat_id]["root"]
+		if root is ModelCat: root.set_portrait_lighting(false)
 	follow_cat_id = null
 	_hook("on_focus", [null])
 
@@ -1384,7 +1445,9 @@ func _process(delta: float) -> void:
 	_frame_no += 1
 	if delta > 0:
 		_fps_est = lerpf(_fps_est, 1.0 / delta, 0.05)
+	ambient.update(dt,t,player.position)
 	_move_player(dt, t)
+	activities.update(dt,t)
 	var followed = cat_objs.get(follow_cat_id) if follow_cat_id != null else null
 	var anchor: Vector3 = followed["holder"].position if followed != null else player.position
 	cam_pos = cam_pos.lerp(anchor, 1 - exp(-dt * 4))
@@ -1396,8 +1459,7 @@ func _process(delta: float) -> void:
 	camera.fov = 40.0 if portrait else 36.0
 	place_camera()
 	_frustum = camera.get_frustum()
-	var pen: Dictionary = pens["mine"]
-	var marker := Vector3(pen["maxX"], 2.3 + pen.get("baseY", 0.0), pen["gate"].y)
+	var marker := pen_upgrade_anchor + Vector3(0, 2.3, 0)
 	var vp := get_viewport().get_visible_rect().size
 	var sp := camera.unproject_position(marker)
 	var visible := not camera.is_position_behind(marker) and sp.x >= 0 and sp.x <= vp.x and sp.y >= 0 and sp.y <= vp.y
@@ -1410,8 +1472,7 @@ func _process(delta: float) -> void:
 		av.get_meta("inner").position.y = sin(t * 2 + av.position.x) * (0.01 if av.has_meta("human") else 0.03)
 		av.get_meta("head").rotation.z = sin(t * 1.3 + av.position.x) * 0.06
 	for p in pulsers:
-		var s := 1 + sin(t * 3) * 0.12
-		p.scale = Vector3(s, s, 1)
+		if p.visible: WorldFx.animate_halo(p,t)
 	check_zones()
 	if _frame_no % 6 == 0:
 		_update_near()
@@ -1434,12 +1495,11 @@ func near_home(dist := NEAR_HOME) -> bool:
 	return player_xz().distance_to(Vector2(pen["cx"], pen["cz"])) < dist + maxf(pen["w"], pen["d"]) * 0.35
 
 
-## 우리 문 앞에 서 있을 때 (우리 관리 표지)
+## 집 팻말 가까이에 서 있을 때 (우리 확장 버튼)
 func at_gate(dist := 2.2) -> bool:
 	if not pens.has("mine"):
 		return false
-	var pen: Dictionary = pens["mine"]
-	return player_xz().distance_to(Vector2(pen["maxX"], pen["gate"].y + 1.0)) < dist
+	return player_xz().distance_to(Vector2(pen_upgrade_anchor.x, pen_upgrade_anchor.z)) < dist
 
 
 func _update_near() -> void:
@@ -1488,6 +1548,9 @@ func _move_player(dt: float, t: float) -> void:
 				dx = ex / dist
 				dz = ez / dist
 	var moving := dx != 0 or dz != 0
+	if activities and activities.seated:
+		if moving: activities.stand_up()
+		else: activities.update_seated(dt); return
 	if moving:
 		stop_watching()
 		var l := sqrt(dx * dx + dz * dz)
@@ -1499,6 +1562,7 @@ func _move_player(dt: float, t: float) -> void:
 			spd = minf(PLAYER_SPEED * dt, Vector2(target.x - p.position.x, target.y - p.position.z).length())
 		_try_move(dx * spd, 0)
 		_try_move(0, dz * spd)
+		if activities.seated: activities.update_seated(dt); return
 		p.position.y = T(p.position.x, p.position.z)   # 계단·층 높이 따라가기
 		var ang := atan2(dx, dz)
 		var da := ang - p.rotation.y
@@ -1533,21 +1597,28 @@ func _should_animate(pos: Vector3, radius: float, salt: int, always_near := fals
 
 
 func _try_move(dx: float, dz: float) -> void:
+	if activities and activities.seated: return
 	var nx := clampf(player.position.x + dx, BOUNDS["minX"], BOUNDS["maxX"])
 	var nz := clampf(player.position.z + dz, BOUNDS["minZ"], BOUNDS["maxZ"])
+	if activities and activities.try_sit(Vector2(nx,nz)): return
 	var r := 0.4
 	var px := player.position.x
 	var pz := player.position.z
 	for c in colliders:
-		if nx > c[0] - r and nx < c[1] + r and nz > c[2] - r and nz < c[3] + r:
-			# 이미 여유 안에 서 있으면(예: 도서관 앞 장소 자리) 빠져나가는 쪽 이동은 허용
-			var inside_now: bool = px > c[0] - r and px < c[1] + r and pz > c[2] - r and pz < c[3] + r
-			if not inside_now:
-				return
-			var depth_now := minf(minf(px - (c[0] - r), (c[1] + r) - px), minf(pz - (c[2] - r), (c[3] + r) - pz))
-			var depth_new := minf(minf(nx - (c[0] - r), (c[1] + r) - nx), minf(nz - (c[2] - r), (c[3] + r) - nz))
-			if depth_new > depth_now + 1e-4:
-				return
+		if nx < c[0]-r or nx > c[1]+r or nz < c[2]-r or nz > c[3]+r: continue
+		var next_point := Vector2(nx,nz)
+		var current := Vector2(px,pz)
+		var rect: Array = c
+		if c.size() > 6:
+			next_point = (next_point-c[4]).rotated(c[5])
+			current = (current-c[4]).rotated(c[5])
+			rect = c[6]
+		if not Navigation.segment_clear(next_point,next_point,[rect],r):
+			if Navigation.segment_clear(current,current,[rect],r): return
+			var now_depth := minf(minf(current.x-(rect[0]-r),(rect[1]+r)-current.x),minf(current.y-(rect[2]-r),(rect[3]+r)-current.y))
+			var next_depth := minf(minf(next_point.x-(rect[0]-r),(rect[1]+r)-next_point.x),minf(next_point.y-(rect[2]-r),(rect[3]+r)-next_point.y))
+			if next_depth > now_depth+1e-4: return
+
 	player.position.x = nx
 	player.position.z = nz
 
@@ -1555,6 +1626,7 @@ func _try_move(dx: float, dz: float) -> void:
 func _update_cats(dt: float, t: float) -> void:
 	var salt := 0
 	for o in cat_objs.values():
+		if activities and (activities.followers.has(o["id"]) or activities.returning.has(o["id"])): continue
 		var pen: Dictionary = pens[o["pen"]]
 		var h: Node3D = o["holder"]
 		var root: CatModel = o["root"]
@@ -1661,6 +1733,10 @@ func _update_cats(dt: float, t: float) -> void:
 
 func check_zones() -> void:
 	var p := player_xz()
+	if p == _checked_position and zones.size() == _checked_zone_count and destination == _checked_destination: return
+	_checked_position = p
+	_checked_zone_count = zones.size()
+	_checked_destination = destination
 	var nearby := Locations.nearby_zones(p, zones)
 	var key := "|".join(nearby.map(func(z): return z["id"]))
 	if location_key != key:

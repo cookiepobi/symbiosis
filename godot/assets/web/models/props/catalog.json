@@ -356,28 +356,28 @@
    "id": "green_hip_cottage",
    "name": "초록 기와 오두막",
    "category": "building",
-   "file": "green_hip_cottage.glb",
+   "file": "green_hip_cabin_261203.glb",
    "thumb": null,
    "size": [
-    2.486,
-    2.384,
+    2.366,
+    2.17,
     2.4
    ],
    "bbox": {
     "min": [
-     -1.243,
+     -1.183,
      0.0,
-     -1.192
+     -1.085
     ],
     "max": [
-     1.243,
+     1.183,
      2.4,
-     1.192
+     1.085
     ]
    },
-   "tris": 27694,
+   "tris": 35304,
    "collider": "solid",
-   "bytes": 1077276
+   "bytes": 1341536
   },
   {
    "id": "green_round_bush",
@@ -410,28 +410,28 @@
    "id": "green_timber_cottage",
    "name": "초록 목조 오두막",
    "category": "building",
-   "file": "green_timber_cottage.glb",
+   "file": "green_timber_cabin_261203.glb",
    "thumb": null,
    "size": [
-    3.052,
-    1.673,
+    3.153,
+    1.729,
     2.4
    ],
    "bbox": {
     "min": [
-     -1.526,
+     -1.576,
      0.0,
-     -0.836
+     -0.864
     ],
     "max": [
-     1.526,
+     1.576,
      2.4,
-     0.836
+     0.864
     ]
    },
-   "tris": 26578,
+   "tris": 35954,
    "collider": "solid",
-   "bytes": 1115136
+   "bytes": 1379376
   },
   {
    "id": "hollow_log_tunnel",
@@ -546,82 +546,82 @@
    "id": "red_hip_cottage",
    "name": "빨간 기와 오두막",
    "category": "building",
-   "file": "red_hip_cottage.glb",
+   "file": "red_hip_cabin_a_261203.glb",
    "thumb": null,
    "size": [
-    2.385,
-    2.269,
+    2.399,
+    2.164,
     2.4
    ],
    "bbox": {
     "min": [
-     -1.193,
+     -1.2,
      0.0,
-     -1.135
+     -1.082
     ],
     "max": [
-     1.193,
+     1.2,
      2.4,
-     1.135
+     1.082
     ]
    },
-   "tris": 28205,
+   "tris": 35722,
    "collider": "solid",
-   "bytes": 1243180
+   "bytes": 1463476
   },
   {
    "id": "red_hip_cottage_2",
    "name": "빨간 기와 오두막 2",
    "category": "building",
-   "file": "red_hip_cottage_2.glb",
+   "file": "red_hip_cabin_b_261203.glb",
    "thumb": null,
    "size": [
-    2.483,
-    2.307,
+    2.399,
+    2.164,
     2.4
    ],
    "bbox": {
     "min": [
-     -1.242,
+     -1.2,
      0.0,
-     -1.153
+     -1.082
     ],
     "max": [
-     1.242,
+     1.2,
      2.4,
-     1.153
+     1.082
     ]
    },
-   "tris": 27615,
+   "tris": 35775,
    "collider": "solid",
-   "bytes": 1144008
+   "bytes": 1479532
   },
   {
    "id": "red_timber_cottage",
    "name": "빨간 목조 오두막",
    "category": "building",
-   "file": "red_timber_cottage.glb",
+   "file": "red_timber_cabin_261203.glb",
    "thumb": null,
    "size": [
-    3.097,
-    1.642,
+    3.117,
+    1.602,
     2.4
    ],
    "bbox": {
     "min": [
-     -1.549,
+     -1.559,
      0.0,
-     -0.821
+     -0.801
     ],
     "max": [
-     1.549,
+     1.559,
      2.4,
-     0.821
+     0.801
     ]
    },
-   "tris": 25746,
+   "tris": 35851,
    "collider": "solid",
-   "bytes": 1048444
+   "bytes": 1483528
   },
   {
    "id": "small_rock",
@@ -948,33 +948,6 @@
    "bytes": 170552
   },
   {
-   "id": "wooden_windmill",
-   "name": "나무 풍차",
-   "category": "building",
-   "file": "wooden_windmill.glb",
-   "thumb": null,
-   "size": [
-    2.052,
-    1.237,
-    2.8
-   ],
-   "bbox": {
-    "min": [
-     -1.026,
-     0.0,
-     -0.619
-    ],
-    "max": [
-     1.026,
-     2.8,
-     0.619
-    ]
-   },
-   "tris": 11677,
-   "collider": "solid",
-   "bytes": 626684
-  },
-  {
    "id": "mailbox",
    "name": "우체통",
    "category": "furniture",
@@ -1081,33 +1054,6 @@
    "tris": 1947,
    "collider": "solid",
    "bytes": 196616
-  },
-  {
-   "id": "sign_hanging",
-   "name": "매달린 팻말",
-   "category": "furniture",
-   "file": "sign_hanging.glb",
-   "thumb": null,
-   "size": [
-    0.808,
-    0.152,
-    1.25
-   ],
-   "bbox": {
-    "min": [
-     -0.404,
-     0.0,
-     -0.076
-    ],
-    "max": [
-     0.404,
-     1.25,
-     0.076
-    ]
-   },
-   "tris": 1544,
-   "collider": "solid",
-   "bytes": 151936
   },
   {
    "id": "sign_roofed",
@@ -1297,6 +1243,114 @@
    "tris": 1045,
    "collider": "none",
    "bytes": 181220
+  },
+  {
+   "id": "wooden_windmill",
+   "name": "나무 풍차",
+   "category": "building",
+   "file": "wooden_windmill_261203.glb",
+   "thumb": null,
+   "size": [
+    2.052,
+    1.237,
+    2.8
+   ],
+   "bbox": {
+    "min": [
+     -1.026,
+     0.0,
+     -0.619
+    ],
+    "max": [
+     1.026,
+     2.8,
+     0.619
+    ]
+   },
+   "tris": 11677,
+   "collider": "solid",
+   "bytes": 626684
+  },
+  {
+   "id": "sign_hanging",
+   "name": "매달린 팻말",
+   "category": "furniture",
+   "file": "sign_hanging_261203.glb",
+   "thumb": null,
+   "size": [
+    0.808,
+    0.152,
+    1.25
+   ],
+   "bbox": {
+    "min": [
+     -0.404,
+     0.0,
+     -0.076
+    ],
+    "max": [
+     0.404,
+     1.25,
+     0.076
+    ]
+   },
+   "tris": 1544,
+   "collider": "solid",
+   "bytes": 151936
+  },
+  {
+   "id": "cat_weathervane",
+   "name": "고양이 풍향계",
+   "category": "furniture",
+   "file": "cat_weathervane.glb",
+   "thumb": null,
+   "size": [
+    1.119,
+    0.657,
+    1.5
+   ],
+   "bbox": {
+    "min": [
+     -0.559,
+     0.0,
+     -0.328
+    ],
+    "max": [
+     0.559,
+     1.5,
+     0.328
+    ]
+   },
+   "tris": 3201,
+   "collider": "solid",
+   "bytes": 151296
+  },
+  {
+   "id": "pastel_pinwheel",
+   "name": "바람개비",
+   "category": "furniture",
+   "file": "pastel_pinwheel.glb",
+   "thumb": null,
+   "size": [
+    0.531,
+    0.168,
+    1.0
+   ],
+   "bbox": {
+    "min": [
+     -0.266,
+     0.0,
+     -0.084
+    ],
+    "max": [
+     0.266,
+     1.0,
+     0.084
+    ]
+   },
+   "tris": 2109,
+   "collider": "none",
+   "bytes": 131704
   }
  ]
 }

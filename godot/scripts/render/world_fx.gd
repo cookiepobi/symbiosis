@@ -5,6 +5,9 @@ extends Node3D
 ## - 장소로 이동 중: 목적지 위 초록 발자국 핀(통통 튀며) + 바닥 금색 빛 고리 + 집사→목적지 노란 점선
 ## - 돌보는 고양이: 발밑 금색 고리 + 머리 위 느낌표 선(잠깐)
 
+const HALO: Texture2D = preload("res://assets/ui/reference/fx-halo.svg")
+const HALO_SHADER: Shader = preload("res://shaders/ground_halo.gdshader")
+const TRAIL_ART: Texture2D = preload("res://assets/ui/reference/fx-trail.svg")
 var world  # WorldView
 var pin: Sprite3D
 var dest_ring: MeshInstance3D
@@ -23,15 +26,13 @@ func setup(w) -> WorldFx:
 	pin = _sprite("pin_paw", 0.012)
 	pin.visible = false
 	add_child(pin)
-	dest_ring = _ring_mesh(0.95, 1.25, Color("#f6c445"), 0.9)
+	dest_ring = halo_mesh(1.4,0.85)
 	dest_ring.visible = false
 	add_child(dest_ring)
 	dest_glow = _ring_mesh(0.2, 1.35, Color("#ffe9a6"), 0.28)
 	dest_glow.visible = false
 	add_child(dest_glow)
-	cat_ring = _ring_mesh(0.6, 0.86, Color("#f6c445"), 0.9)
-	cat_ring.add_child(_ring_mesh(0.86, 0.95, Color("#ffffff"), 0.8))
-	cat_ring.get_child(0).rotation = Vector3.ZERO
+	cat_ring = halo_mesh(0.96,0.85)
 	cat_ring.visible = false
 	add_child(cat_ring)
 	cat_mark = _sprite("attention", 0.0095)
@@ -102,15 +103,12 @@ func set_journey(route: Array, end) -> void:
 		var d := carry
 		while d < len:
 			var p := a.lerp(b, d / len)
-			# 흰 테두리 + 노란 점 (컨셉 04의 반짝이는 점선)
-			var dot := _ring_mesh(0.0, 0.2, Color("#fffaf0"), 0.95)
-			dot.position = _ground(p, 0.08)
-			var core := _ring_mesh(0.0, 0.14, Color("#f6c445"), 1.0)
-			core.position = Vector3(0, 0, 0.01)
-			dot.add_child(core)
+			var dot := decal(TRAIL_ART,0.43,0.85)
+			dot.position = _ground(p,0.085)
+			dot.rotation.z = 0.15 if trail.size()%2 else -0.15
 			add_child(dot)
-			trail.append({"node": dot, "p": p})
-			d += 0.9
+			trail.append({"node":dot,"p":p,"phase":trail.size()*0.45})
+			d += 1.25
 		carry = d - len
 		prev = b
 
@@ -155,8 +153,12 @@ func _process(delta: float) -> void:
 		var base: Vector3 = _ground(dest_pos, 0.0)
 		pin.position = base + Vector3(0, 2.1 + sin(t * 4.0) * 0.18, 0)
 		var s := 1.0 + sin(t * 3.0) * 0.08
-		dest_ring.scale = Vector3(s, s, 1)
+		animate_halo(dest_ring,t)
 		dest_glow.scale = Vector3(1, 1, 1) * (1.0 + sin(t * 3.0 + 1.0) * 0.06)
+		for mark in trail:
+			if is_instance_valid(mark["node"]):
+				var material: ShaderMaterial = mark["node"].material_override
+				material.set_shader_parameter("opacity",0.62+0.22*sin(t*2.8-mark["phase"]))
 		# 지나간 점은 지움
 		var pp: Vector2 = world.player_xz()
 		while not trail.is_empty() and pp.distance_to(trail[0]["p"]) < 0.9:
@@ -171,9 +173,28 @@ func _process(delta: float) -> void:
 			var hp: Vector3 = o["holder"].global_position
 			cat_ring.position = Vector3(hp.x, hp.y + 0.14, hp.z)
 			var s2 := 1.0 + sin(t * 4.0) * 0.07
-			cat_ring.scale = Vector3(s2, s2, 1)
+			animate_halo(cat_ring,t)
 			cat_mark.visible = t < cat_mark_until
 			if cat_mark.visible:
 				var k := clampf((cat_mark_until - t) / 1.6, 0.0, 1.0)
 				cat_mark.position = hp + Vector3(0, 2.0 + (1.0 - k) * 0.25, 0)
 				cat_mark.modulate.a = minf(1.0, k * 2.5)
+
+
+static func decal(texture: Texture2D, width: float, opacity: float) -> MeshInstance3D:
+	var material := ToonMat.basic(Color.WHITE,{"transparent":true,"opacity":opacity,"double_sided":true,"map":texture,"view_bias":0.012})
+	var result := ToonMat.mesh_node(ThreeGeo.plane(width,width),material,Vector3.ZERO,Vector3.ONE,Vector3(-PI/2,0,0))
+	result.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return result
+
+static func halo_mesh(radius: float, opacity := 0.8) -> MeshInstance3D:
+	var material := ShaderMaterial.new()
+	material.shader = HALO_SHADER
+	material.set_shader_parameter("opacity",opacity)
+	var mesh := ToonMat.mesh_node(ThreeGeo.plane(radius*2.45,radius*2.45),material,Vector3.ZERO,Vector3.ONE,Vector3(-PI/2,0,0))
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mesh
+
+static func animate_halo(mesh: MeshInstance3D,clock: float) -> void:
+	mesh.scale = Vector3.ONE
+	(mesh.material_override as ShaderMaterial).set_shader_parameter("clock",clock)

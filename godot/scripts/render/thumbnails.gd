@@ -8,6 +8,7 @@ static var instance: Thumbnails
 var _vp: SubViewport
 var _cam: Camera3D
 var _cache := {}
+var _body_bounds := {}
 var _queue: Array = []
 var _busy := false
 
@@ -30,11 +31,46 @@ func _ready() -> void:
 
 
 static func key_of(cat: Dictionary, size: int) -> String:
-	return "%s|%s|%s|%s|%d" % [cat["seed"], cat["catalogId"], str(cat.get("costume")), "b" if cat.get("personality") == null else str(cat["personality"]), size]
+	return "%s|%s|%s|%s|%d" % [cat["seed"], cat["catalogId"], ModelCat.model_path(cat) + "|" + ModelCat.coat_name(cat), "b" if cat.get("personality") == null else str(cat["personality"]), size]
 
 
 static func get_texture(cat: Dictionary, size := 180) -> Texture2D:
 	return instance._request(cat, size)
+
+
+static func get_showcase_texture(cat: Dictionary, size := 900) -> Texture2D:
+	return instance._request(cat,size,false,"hero")
+
+
+static func get_portrait(cat: Dictionary, size := 256) -> Texture2D:
+	return instance._request(cat, size, true)
+
+
+static func get_crowned_portrait(cat: Dictionary,size := 384) -> Texture2D:
+	return instance._request(cat,size,true,"crowned")
+
+
+static func get_bust_texture(cat: Dictionary, size := 384) -> Texture2D:
+	return instance._request(cat,size,true,"bust")
+
+
+static func body_bounds(cat: Dictionary, size := 900) -> Rect2:
+	return instance._body_bounds.get(key_of(cat, size)+"|hero", Rect2(0.18, 0.1, 0.64, 0.82))
+
+
+## Duplicate per-instance materials so previews never alter world cats.
+static func studio_materials(model: Node3D, cat: Dictionary = {}) -> void:
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		for surface in mi.mesh.get_surface_count():
+			var src = mi.get_surface_override_material(surface)
+			if not src is ShaderMaterial or src.resource_name == "outline": continue
+			var mat := ShaderMaterial.new()
+			mat.shader = preload("res://shaders/portrait.gdshader")
+			mat.resource_name = src.resource_name
+			for key in ["albedo", "use_map", "map", "use_vertex_color", "alpha_test"]:
+				var value = src.get_shader_parameter(key)
+				if value != null: mat.set_shader_parameter(key, value)
+			mi.set_surface_override_material(surface, mat)
 
 
 ## 이웃 NPC 얼굴(상반신) 이미지: 실제 월드의 NPC 모델(HumanModel.build_npc(i))을 찍는다. 미소 짓는 얼굴로
@@ -50,13 +86,13 @@ static func get_npc_texture(index: int, size := 128) -> Texture2D:
 	return tex
 
 
-func _request(cat: Dictionary, size: int) -> Texture2D:
-	var key := key_of(cat, size)
+func _request(cat: Dictionary, size: int, portrait := false, view := "body") -> Texture2D:
+	var key := key_of(cat, size) + ("|face|"+view if portrait else "|"+view)
 	if _cache.has(key):
 		return _cache[key]
 	var tex := ImageTexture.create_from_image(Image.create(size, size, false, Image.FORMAT_RGBA8))
 	_cache[key] = tex
-	_queue.append({"cat": cat.duplicate(true), "size": size, "tex": tex})
+	_queue.append({"cat": cat.duplicate(true), "size": size, "tex": tex, "portrait": portrait, "view": view})
 	if _cache.size() > 400:
 		_cache.erase(_cache.keys()[0])
 	if not _busy:
@@ -75,30 +111,106 @@ func _pump() -> void:
 				continue
 		else:
 			model = CatModel.build(job["cat"])
-			model.rotation.y = 0.35
-			model.tick(0.2)
-			_cam.look_at_from_position(Vector3(0, 1.6, 5.6), Vector3(0, 0.95, 0))
-			_cam.fov = 30
+			model.rotation.y = 0.0 if job.get("portrait",false) else (0.68 if job.get("view","")=="hero" else -0.55)
+			if model is ModelCat and model.anim:
+				model.anim.stop()
+				model.anim.play(model._clip("idle"))
+				model.anim.advance(0.15)
+			studio_materials(model,job["cat"])
+			_cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+			var baby: bool = job["cat"].get("personality") == null
+			var face: bool = job.get("portrait", false)
+			# Extra head room for ears, chubby heads, and accessories.
+			var target := Vector3(0, (0.92 if baby else 1.30) if face else (0.66 if baby else 0.94), 0.1)
+			if face and job.get("view","") == "bust": target.y -= 0.15
+			_cam.size = (1.15 if baby else 1.5) if face else (1.75 if baby else 2.12)
+			_cam.look_at_from_position(target + Vector3(0, 0.18 if face else 0.65, 6), target)
 		_vp.add_child(model)
+		if job.get("view","") == "crowned":
+			var existing_crown := model.find_child("Royal_Crown",true,false)
+			if existing_crown is MeshInstance3D: existing_crown.visible = false
+			var crown := CrownModel.build()
+			Props.toonify(crown,"basic")
+			model.add_child(crown)
+			var skeleton := model.find_child("Skeleton3D",true,false) as Skeleton3D
+			var bone := skeleton.find_bone("head") if skeleton else -1
+			crown.position = Vector3(0,1.3,.1)
+			if bone>=0: crown.position = model.to_local(skeleton.to_global(skeleton.get_bone_global_pose(bone).origin))+Vector3(0,.24,.08)
 		_vp.size = Vector2i(job["size"], job["size"])
 		_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 		await RenderingServer.frame_post_draw
 		var img := _vp.get_texture().get_image()
+		if job.has("cat"):
+			for attempt in 3:
+				if not _needs_margin(img, job.get("portrait", false)): break
+				_cam.size *= 1.14
+				_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+				await RenderingServer.frame_post_draw
+				img = _vp.get_texture().get_image()
 		model.queue_free()
 		if img != null and not img.is_empty():
 			img.convert(Image.FORMAT_RGBA8)
+			if job.has("cat"):
+				if job.get("portrait", false):
+					_soft_portrait_edge(img,job.get("view","") == "bust")
+					img = _trim_portrait(img)
+				else:
+					if job.get("view", "body") == "body": img = _trim_portrait(img)
+					var bounds := img.get_used_rect()
+					_body_bounds[key_of(job["cat"], job["size"])+"|"+job.get("view","body")] = Rect2(Vector2(bounds.position) / Vector2(img.get_size()), Vector2(bounds.size) / Vector2(img.get_size()))
 			job["tex"].set_image(img)
 	_busy = false
 
 
+func _needs_margin(img: Image, portrait: bool) -> bool:
+	if img == null or img.is_empty(): return false
+	var bounds := img.get_used_rect()
+	var padding := maxi(3, int(img.get_width() * 0.025))
+	return bounds.position.x < padding or bounds.position.y < padding or bounds.end.x > img.get_width()-padding or (not portrait and bounds.end.y > img.get_height()-padding)
+
+
+func _trim_portrait(img: Image) -> Image:
+	var bounds := img.get_used_rect()
+	if bounds.size.x == 0: return img
+	var side := maxi(bounds.size.x, bounds.size.y)
+	var pad := maxi(6, int(side * 0.08))
+	var center := Vector2(bounds.position) + Vector2(bounds.size) / 2
+	var region := Rect2i(Vector2i(center - Vector2.ONE * (side/2.0 + pad)), Vector2i.ONE * (side + pad*2))
+	var framed := Image.create(region.size.x, region.size.y, false, Image.FORMAT_RGBA8)
+	var clipped := region.intersection(Rect2i(Vector2i.ZERO, img.get_size()))
+	framed.blit_rect(img, clipped, clipped.position - region.position)
+	framed.resize(img.get_width(),img.get_height(),Image.INTERPOLATE_LANCZOS)
+	if OS.get_environment("NYANG_CAPTURE") != "":
+		assert(not _needs_margin(framed, true), "Portrait ears and face need a transparent safety margin")
+	return framed
+
+
+## Fade only the chest edge; eyes and ears stay inside a fully opaque safe area.
+func _soft_portrait_edge(img: Image, bust := false) -> void:
+	var w := img.get_width()
+	var bounds := img.get_used_rect()
+	var start := bounds.position.y+bounds.size.y*(.87 if bust else .72)
+	var end := bounds.position.y+bounds.size.y*(.98 if bust else .86)
+	for y in range(int(start),img.get_height()):
+		var alpha := 1.0-smoothstep(start,end,float(y))
+		for x in w:
+			var pixel := img.get_pixel(x,y)
+			pixel.a *= alpha
+			img.set_pixel(x,y,pixel)
+
+
+
 func _npc_model(i: int) -> Node3D:
+	_cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_cam.size = 1.18
 	var h := HumanModel.build_npc(i)
 	if h == null:
 		h = HumanModel.build_legacy_npc(2 + i)
 	if h == null:
 		return null
-	h.rotation.y = 0.25
+	h.rotation.y = -0.08
 	h._set_face(true)
+	studio_materials(h)
 	if h.anim:
 		h.anim.advance(0.5)
 	# 머리 높이: 모델 키(게임 단위) 기준으로 얼굴~어깨를 찍음
@@ -109,5 +221,5 @@ func _npc_model(i: int) -> Node3D:
 	var height: float = h.npc_info.get("gameHeight", HumanModel.BASE_HEIGHT)
 	var head_y := height * 0.86
 	_cam.fov = 26
-	_cam.look_at_from_position(Vector3(0, head_y + 0.05, 2.6), Vector3(0, head_y - 0.08, 0))
+	_cam.look_at_from_position(Vector3(0, head_y + 0.04, 3), Vector3(0, head_y - 0.07, 0))
 	return h

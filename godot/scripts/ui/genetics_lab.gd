@@ -1,11 +1,11 @@
 extends Control
-## 웹 lab.html/lab.js/simulation.js/expectation.js: 유전 실험실 (유전 가이드 3좌위 버전).
+## CAT_STAGE1_SPEC 유전 실험실: B/D/S/C + X연관 O, 성별·판정 순서 반영.
 ## 게임 진행에는 영향을 주지 않는다.
 
 signal closed
 
-const LABELS := {"B": "갈색 (B)", "D": "희석 (D)", "S": "흰반점 (S)"}
-const OPTIONS := {"B": ["B", "b"], "D": ["D", "d"], "S": ["S", "s"]}
+const LABELS := {"B": "갈색 (B)", "D": "희석 (D)", "S": "흰반점 (S)", "C":"포인트 (C)", "O":"X연관 주황 (O)"}
+const OPTIONS := Genetics.ALLELES
 const COUNTS := [100, 1000, 10000]
 
 var father: Dictionary
@@ -29,7 +29,7 @@ var width := 800.0
 
 func _ready() -> void:
 	var bg := ColorRect.new()
-	bg.color = Color("#fbf8ef")
+	bg.color = Color("#e7e7cc")
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	var scroll := ScrollContainer.new()
@@ -40,21 +40,24 @@ func _ready() -> void:
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(center)
 	width = minf(860.0, get_viewport_rect().size.x - 32)
-	var main := UIKit.vbox([], 14)
-	main.custom_minimum_size = Vector2(width, 0)
-	center.add_child(main)
+	var page := PanelContainer.new()
+	page.custom_minimum_size = Vector2(width,0)
+	page.add_theme_stylebox_override("panel",UIKit.paper_style(24 if width > 650 else 18))
+	center.add_child(page)
+	var main := UIKit.vbox([],14)
+	main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page.add_child(main)
 	var header := HBoxContainer.new()
-	var back := LinkButton.new()
-	back.text = "🐾 냥냥 유전 하우스로 돌아가기"
-	back.add_theme_color_override("font_color", Color("#426d5a"))
+	var back := UIKit.button("← 마을로 돌아가기",Callable(),"pale",true)
+	back.text = "마을로 돌아가기"
+	back.add_theme_color_override("font_color", Color(UIKit.GREEN_INK))
 	back.pressed.connect(func(): closed.emit())
 	header.add_child(back)
 	main.add_child(UIKit.spacer(10))
 	main.add_child(header)
-	main.add_child(UIKit.label("CAT GENETICS LAB", 11, "#7a8f72", true))
-	main.add_child(UIKit.label("어떤 아기가 태어날까요?", 30, "#3f4a3a", true))
-	main.add_child(UIKit.label("부모의 숨은 유전자를 바꾸고, 같은 seed로 결과를 다시 확인해 보세요.", 14, "#3f4a3a"))
-	main.add_child(UIKit.hint("게임 진행에는 영향을 주지 않는 실험 공간이에요. 고양이 유전 가이드(B·D·S 3좌위)를 그대로 사용합니다."))
+	main.add_child(UIKit.section("유전 연구 수첩"))
+	main.add_child(UIKit.label("어떤 아기가 태어날까요?",UIKit.MOBILE_TITLE_SIZE if width < 650 else 26,UIKit.INK,true))
+	main.tooltip_text = "게임 진행과 별개로 부모의 유전 조합을 살펴보는 공간이에요."
 	seed_edit = LineEdit.new()
 	seed_edit.text = "nyang-lab-2026"
 	seed_edit.max_length = 120
@@ -65,14 +68,15 @@ func _ready() -> void:
 		count_opt.add_item(t)
 	count_opt.select(1)
 	count_opt.item_selected.connect(func(_i): _invalidate())
-	var rnd := UIKit.button("이 seed로 부모 생성", _randomize, "pale")
-	run_btn = UIKit.button("🧬 교배 실험 시작", _run, "leaf")
+	var rnd := UIKit.button("부모 생성", _randomize, "pale")
+	run_btn = UIKit.button("🧬 실험 시작", _run, "leaf")
 	cancel_btn = UIKit.button("실험 중지", func(): cancelled = true, "gray")
 	cancel_btn.visible = false
 	lockables = [seed_edit, count_opt, rnd, run_btn]
-	main.add_child(UIKit.box([UIKit.row([UIKit.vbox([UIKit.label("실험 seed", 12, UIKit.INK, true), seed_edit], 4), UIKit.vbox([UIKit.label("교배 횟수", 12, UIKit.INK, true), count_opt], 4), rnd, run_btn, cancel_btn], 12)], "#eef0e6", "#eef0e6", 16, 0, 16))
-	var presets := [UIKit.label("예제", 13, UIKit.INK2, false, false)]
-	for p in [["dilute", "희석 Dd × Dd"], ["white", "흰반점 Ss × Ss"], ["chocolate", "초콜릿 Bb × Bb"], ["all", "모두 이형접합 BbDdSs × BbDdSs"]]:
+	main.add_child(UIKit.box([UIKit.row([UIKit.vbox([UIKit.label("실험 seed", 12, UIKit.INK, true), seed_edit], 4), UIKit.vbox([UIKit.label("교배 횟수", 12, UIKit.INK, true), count_opt], 4), rnd, run_btn, cancel_btn], 12)], UIKit.SAGE, UIKit.SAGE, 16, 0, 16))
+	main.add_child(UIKit.section("조합 예제"))
+	var presets := []
+	for p in [["point", "포인트 C/cs"], ["orange", "X연관 치즈 × 일반"], ["dilute", "희석 Dd × Dd"], ["white", "흰반점 Ss × Ss"], ["chocolate", "초콜릿 Bb × Bb"], ["all", "전체 이형접합"]]:
 		var key: String = p[0]
 		var b := UIKit.button(p[1], func(): _preset(key), "pale", true)
 		lockables.append(b)
@@ -80,28 +84,29 @@ func _ready() -> void:
 	main.add_child(UIKit.row(presets, 6))
 	father_box = UIKit.vbox([], 6)
 	mother_box = UIKit.vbox([], 6)
-	var parents := HBoxContainer.new()
+	var parents: BoxContainer = VBoxContainer.new() if width < 650 else HBoxContainer.new()
 	parents.add_theme_constant_override("separation", 16)
 	for b in [father_box, mother_box]:
-		var bx := UIKit.box([b], "#ffffff", "#e6e1d2", 16, 1, 16)
+		var bx := UIKit.box([b], "#ffffff", UIKit.LINE, 16, 1, 20)
 		bx.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		parents.add_child(bx)
 	main.add_child(parents)
 	expect_box = UIKit.vbox([], 6)
-	main.add_child(UIKit.box([expect_box], "#ffffff", "#e6e1d2", 16, 1, 16))
+	main.add_child(UIKit.box([expect_box], "#ffffff", UIKit.LINE, 16, 1, 20))
 	var exp := UIKit.button("💾 실험 설정 저장", _export, "pale", true)
 	var imp := UIKit.button("📂 설정 불러오기", _import, "pale", true)
 	lockables.append_array([exp, imp])
-	main.add_child(UIKit.row([exp, imp, UIKit.hint("seed·부모 유전자·횟수를 JSON 파일로 보관합니다.")], 8))
-	status = UIKit.label("부모 유전자를 선택하거나 예제를 골라 보세요.", 14, "#426d5a")
+	main.add_child(UIKit.row([exp,imp],10))
+	main.add_child(UIKit.hint("seed·부모 유전자·횟수를 JSON 파일로 보관합니다."))
+	status = UIKit.label("", 14, UIKit.GREEN_INK)
 	main.add_child(status)
 	progress = ProgressBar.new()
 	progress.visible = false
 	main.add_child(progress)
 	results = UIKit.vbox([], 8)
 	results.visible = false
-	main.add_child(UIKit.box([results], "#ffffff", "#e6e1d2", 16, 1, 16))
-	main.add_child(UIKit.hint("성격은 돌봄으로 결정되므로 이 실험에는 포함하지 않습니다. SPECIAL·판타지·의상은 게임 규칙에 따라 별도로 추첨합니다."))
+	main.add_child(UIKit.box([results], "#ffffff", UIKit.LINE, 16, 1, 20))
+	main.add_child(UIKit.hint("성격은 돌봄으로 결정되므로 이 실험에는 포함하지 않습니다. 스페셜 털·스킨은 게임 규칙에 따라 별도로 추첨합니다."))
 	main.add_child(UIKit.spacer(30))
 	_randomize()
 
@@ -118,9 +123,14 @@ static func experiment_parent(seed_value: String, sex: String, genome = null) ->
 		return {}
 	var p := CatEngine.create_founder("%s:%s" % [seed_value, sex], {"sex": sex, "specialChance": 0.0})
 	if genome != null:
+		if not (genome is Dictionary): return {}
+		for loc in ["B","D","S"]:
+			if not (genome.get(loc) is Array): return {}
+		if genome.has("O") and (not (genome["O"] is Array) or genome["O"].is_empty()): return {}
+		genome = Genetics.normalize(genome,sex)
 		for loc in OPTIONS:
 			var pair = genome.get(loc)
-			if not (pair is Array) or pair.size() != 2 or not (pair[0] in OPTIONS[loc]) or not (pair[1] in OPTIONS[loc]):
+			if not (pair is Array) or pair.size() != (1 if loc == "O" and sex == "M" else 2) or pair.any(func(a): return a not in OPTIONS[loc]):
 				return {}
 		p["genome"] = genome.duplicate(true)
 	return CatEngine.finalize_cat(p)
@@ -155,6 +165,10 @@ func _preset(key: String) -> void:
 	var fg: Dictionary = f["genome"]
 	var mg: Dictionary = m["genome"]
 	match key:
+		"point":
+			fg["C"] = ["C","cs"]; mg["C"] = ["C","cs"]
+		"orange":
+			fg["O"] = ["O"]; mg["O"] = ["o","o"]
 		"dilute":
 			fg["D"] = ["D", "d"]; mg["D"] = ["D", "d"]
 		"white":
@@ -172,7 +186,7 @@ func _preset(key: String) -> void:
 func _render_parent(box: VBoxContainer, parent: Dictionary, title: String, key: String) -> void:
 	for ch in box.get_children():
 		ch.queue_free()
-	box.add_child(UIKit.label(title, 20, UIKit.INK, true))
+	box.add_child(UIKit.label(title,16 if width < 650 else 20,UIKit.INK,true))
 	var prev := HBoxContainer.new()
 	prev.add_theme_constant_override("separation", 12)
 	prev.add_child(UIKit.thumb_bg(parent, 130, 90, 14))
@@ -189,12 +203,12 @@ func _render_parent(box: VBoxContainer, parent: Dictionary, title: String, key: 
 	for loc in OPTIONS:
 		table.add_child(UIKit.label(LABELS[loc], 13, UIKit.INK, false, false))
 		var r := HBoxContainer.new()
-		for i in 2:
+		for i in parent["genome"][loc].size():
 			var opt := OptionButton.new()
 			for a in OPTIONS[loc]:
 				opt.add_item(a)
 			opt.select(OPTIONS[loc].find(parent["genome"][loc][i]))
-			var index := i
+			var index: int = i
 			var locus: String = loc
 			opt.item_selected.connect(func(sel):
 				var genome: Dictionary = (father if key == "father" else mother)["genome"].duplicate(true)
@@ -235,9 +249,9 @@ func _render_expectation() -> void:
 	var metrics := []
 	for id in Genetics.PHENOTYPE_ORDER:
 		if dist[id] > 0:
-			metrics.append(UIKit.box([UIKit.label(Genetics.PHENOTYPES[id]["name"], 12, UIKit.INK2, false, false), UIKit.label(_pct(dist[id]), 18, UIKit.INK, true, false)], "#f3f4ec", "#f3f4ec", 12, 0, 10))
+			metrics.append(UIKit.box([UIKit.label(Genetics.PHENOTYPES[id]["name"], 12, UIKit.INK2, false, false), UIKit.label(_pct(dist[id]), 18, UIKit.INK, true, false)], UIKit.PANEL_2, UIKit.PANEL_2, 12, 0, 10))
 	expect_box.add_child(UIKit.row(metrics, 8))
-	expect_box.add_child(UIKit.hint("성별은 암컷·수컷 각각 50%. SPECIAL·판타지·의상·외형 파라미터는 이 표에 포함하지 않습니다."))
+	expect_box.add_child(UIKit.hint("성별은 암컷·수컷 각각 50%. 스페셜 털·스킨·외형 파라미터는 이 표에 포함하지 않습니다."))
 	var table := GridContainer.new()
 	table.columns = 3
 	table.add_theme_constant_override("h_separation", 24)
@@ -251,6 +265,13 @@ func _render_expectation() -> void:
 				pair.sort()
 				var k := "/".join(pair)
 				counts[k] = counts.get(k, 0.0) + 0.25
+		if loc == "O":
+			counts = {}
+			for ma in mother["genome"]["O"]:
+				var son: String = "X"+ma+"Y (수컷)"
+				var daughter: String = "X"+father["genome"]["O"][0]+"/X"+ma+" (암컷)"
+				counts[son] = counts.get(son,0.0)+0.25
+				counts[daughter] = counts.get(daughter,0.0)+0.25
 		for k in counts:
 			table.add_child(UIKit.label(loc, 13, UIKit.INK, false, false))
 			table.add_child(UIKit.label(k, 13, UIKit.INK, false, false))
@@ -283,7 +304,7 @@ func _run() -> void:
 	father = f
 	mother = m
 	_render_parents()
-	var report := {"total": 0, "sexes": {"M": 0, "F": 0}, "grades": [0, 0, 0, 0], "special": 0, "fantasy": 0, "costume": 0,
+	var report := {"total": 0, "sexes": {"M": 0, "F": 0}, "grades": [0, 0, 0, 0, 0], "special": 0, "fantasy": 0, "costume": 0,
 		"catalog": {}, "phen": {}, "samples": [], "loci": {}}
 	var expected_rev := revision
 	cancelled = false
@@ -299,8 +320,7 @@ func _run() -> void:
 			report["sexes"][child["sex"]] += 1
 			if child.get("special") != null:
 				report["special"] += 1
-			else:
-				report["grades"][child["baseGrade"]] += 1
+			report["grades"][child["grade"]] += 1
 			if child.get("fantasy") != null:
 				report["fantasy"] += 1
 			if child.get("costume") != null:
@@ -349,21 +369,21 @@ func _show_results(report: Dictionary, s: String, complete: bool) -> void:
 	results.add_child(UIKit.hint("seed: %s · 고정된 부모 쌍의 독립 교배 %s회 · 표본 비율이며 확정 확률은 아닙니다." % [s, GameUI._comma(n)]))
 	var metrics := []
 	for kv in [["교배 표본", GameUI._comma(n)], ["발견 외형", str(report["catalog"].size())], ["암컷 / 수컷", "%d / %d" % [report["sexes"]["F"], report["sexes"]["M"]]], ["최다 외형 비율", "%.1f%%" % (100.0 * largest / n)]]:
-		metrics.append(UIKit.box([UIKit.label(kv[0], 12, UIKit.INK2, false, false), UIKit.label(kv[1], 20, "#2f4a35", true, false)], "#f3f4ec", "#f3f4ec", 12, 0, 12))
+		metrics.append(UIKit.box([UIKit.label(kv[0], 12, UIKit.INK2, false, false), UIKit.label(kv[1], 20, UIKit.GREEN_INK, true, false)], UIKit.PANEL_2, UIKit.PANEL_2, 12, 0, 12))
 	results.add_child(UIKit.row(metrics, 8))
-	results.add_child(UIKit.label("외형 (기본 8종)", 15, UIKit.INK, true))
+	results.add_child(UIKit.label("유전 외형 (13종)", 15, UIKit.INK, true))
 	for id in Genetics.PHENOTYPE_ORDER:
 		results.add_child(_hist(Genetics.PHENOTYPES[id]["name"], report["phen"].get(id, 0), n))
 	results.add_child(UIKit.label("등급과 별도 추첨", 15, UIKit.INK, true))
 	for i in Params.GRADES.size():
 		results.add_child(_hist(Params.GRADES[i], report["grades"][i], n))
-	for kv in [["SPECIAL", report["special"]], ["판타지", report["fantasy"]], ["의상", report["costume"]]]:
+	for kv in [["스페셜 털", report["special"]], ["스킨", report["costume"]]]:
 		results.add_child(_hist(kv[0], kv[1], n))
-	results.add_child(UIKit.hint("등급 + SPECIAL은 전체 표본입니다. 판타지·의상은 해당 표본과 중복 집계합니다. 의상은 부모 등급이 같을 때만 나옵니다."))
+	results.add_child(UIKit.hint("5등급을 합하면 전체 표본입니다. 스페셜 털과 스킨은 독립 추첨이며 같은 등급 부모에게만 적용됩니다."))
 	results.add_child(UIKit.label("처음 태어난 아기 8마리", 15, UIKit.INK, true))
 	var cards := []
 	for c in report["samples"]:
-		cards.append(UIKit.box([UIKit.thumb_bg(c, 130, 110), UIKit.rich("%s %s" % [UIKit.sex_text(c), CatEngine.grade_label(c)], 13), UIKit.hint(CatEngine.phenotype_name(c))], "#ffffff", "#e6e1d2", 14, 1, 8))
+		cards.append(UIKit.box([UIKit.thumb_bg(c, 130, 110), UIKit.rich("%s %s" % [UIKit.sex_text(c), CatEngine.grade_label(c)], 13), UIKit.hint(CatEngine.phenotype_name(c))], UIKit.PANEL_2, UIKit.LINE, 14, 1, 8))
 	results.add_child(UIKit.grid(cards, width - 40, 160))
 	results.add_child(UIKit.label("이론과 표본 비교", 15, UIKit.INK, true))
 	var dist := Genetics.offspring_distribution(father["genome"], mother["genome"])
@@ -425,6 +445,9 @@ func _import() -> void:
 		var cfg = JSON.parse_string(f.get_as_text())
 		if not (cfg is Dictionary) or cfg.get("version") != 1.0 or not (int(cfg.get("count", 0)) in COUNTS):
 			status.text = "지원하지 않는 실험 파일이에요"
+			return
+		if not (cfg.get("seed") is String) or not (cfg.get("father") is Dictionary) or not (cfg.get("mother") is Dictionary):
+			status.text = "유전자형을 확인해 주세요"
 			return
 		var fa := experiment_parent(str(cfg["seed"]), "M", cfg.get("father"))
 		var ma := experiment_parent(str(cfg["seed"]), "F", cfg.get("mother"))

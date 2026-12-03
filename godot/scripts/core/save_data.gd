@@ -3,7 +3,7 @@ extends RefCounted
 ## 웹 save-data.js: 전체 스냅샷을 검사한 뒤에만 현재 게임을 교체한다. 실패하면 오류(문자열)를 돌려준다.
 
 const ERR := "올바른 냥냥 유전 하우스 저장 파일이 아니에요"
-const ALLELES := {"B": ["B", "b"], "D": ["D", "d"], "S": ["S", "s"]}
+const ALLELES := Genetics.ALLELES
 static var _id_re: RegEx
 static var _unsafe_re: RegEx
 
@@ -23,7 +23,7 @@ static func validate(data) -> String:
 		_unsafe_re = RegEx.create_from_string("[<>&\"']")
 	if not (data is Dictionary):
 		return ERR
-	if data.get("version") != null and float(data["version"]) != 1.0:
+	if data.get("version") != null and float(data["version"]) not in [1.0,2.0]:
 		return ERR
 	if not _num(data.get("coins")) or float(data["coins"]) < 0 or not _num(data.get("offset")) or not _num(data.get("lastCollect")):
 		return ERR
@@ -43,11 +43,11 @@ static func validate(data) -> String:
 			return ERR
 		if _id_re.search(id) == null or id in ["__proto__", "constructor", "prototype"] or not (c.get("seed") is String) or not (c.get("sex") in ["M", "F"]):
 			return ERR
-		if c.get("special") != null and not CatEngine.SPECIALS.has(c["special"]):
+		if c.get("special") != null and not (CatEngine.SPECIALS.has(c["special"]) or (float(data.get("version",1)) == 1 and c["special"] in ["sphynx","manx","curl","singapura"])):
 			return ERR
-		if c.get("fantasy") != null and not CatEngine.FANTASY.has(c["fantasy"]):
+		if c.get("fantasy") != null and not (float(data.get("version",1)) == 1 and c["fantasy"] in ["mint","galaxy","holo","aurora"]):
 			return ERR
-		if c.get("costume") != null and not (c["costume"] in Genetics.COSTUMES):
+		if c.get("costume") != null and not (c["costume"] in Genetics.COSTUMES or (float(data.get("version",1)) == 1 and c["costume"] in ["captain","explorer"])):
 			return ERR
 		if not _num(c.get("birthTime")) or not (c.get("lastBreedAt") == null or _num(c.get("lastBreedAt"))):
 			return ERR
@@ -62,12 +62,15 @@ static func validate(data) -> String:
 		if not (genome is Dictionary):
 			return ERR
 		for locus in ALLELES:
+			if float(data.get("version",1)) == 1 and locus in ["C","O"]: continue
 			var pair = genome.get(locus)
-			if not (pair is Array) or pair.size() != 2:
+			if not (pair is Array) or pair.size() != (1 if locus == "O" and c["sex"] == "M" else 2):
 				return ERR
 			for a in pair:
 				if not (a in ALLELES[locus]):
 					return ERR
+		if float(data.get("version",1)) == 2:
+			if not (c.get("chubby") is bool) or not _int(c.get("calicoPattern")) or int(c["calicoPattern"]) not in [0,1,2]: return ERR
 		var body = c.get("body")
 		if not (body is Dictionary):
 			return ERR
@@ -115,4 +118,5 @@ static func validate(data) -> String:
 	for e in data["dex"].values():
 		if not (e is Dictionary) or not has.call(e.get("catId")) or not _num(e.get("first")):
 			return ERR
+	if data.has("villageBallot") and data["villageBallot"] != {} and not VillageBallot.valid(data["villageBallot"],cats): return ERR
 	return ""

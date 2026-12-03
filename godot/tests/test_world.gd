@@ -2,6 +2,21 @@ extends "res://tests/test_case.gd"
 ## 맵 배치(map-layout.json)·지형·배경 에셋·모델 고양이 털색 (웹 map-layout.js · terrain.js · props.js · model-cat.js)
 
 
+func test_pen_upgrade_requires_home_sign_proximity() -> void:
+	var world := WorldView.new()
+	world.player = Node3D.new()
+	world.pens["mine"] = {"maxX": 25.4, "gate": Vector2(21.3, 8.3)}
+	world.pen_upgrade_anchor = Vector3(19.43, 1.296, 8.58)
+	world.player.position = Vector3(19.43, 0, 9.58)
+	check(world.at_gate(), "집 팻말 앞에서 확장 가능")
+	world.player.position = Vector3(25.4, 0, 9.3)
+	check(not world.at_gate(), "기존 수풀 위치에서는 표시하지 않음")
+	world.player.position = Vector3(19.43, 0, 12)
+	check(not world.at_gate(), "팻말에서 멀어지면 숨김")
+	world.player.free()
+	world.free()
+
+
 func test_layout_file_loads() -> void:
 	var L := MapLayout.current()
 	for id in MapLayout.PLACE_IDS:
@@ -105,3 +120,156 @@ func test_terrain_grid_matches_height() -> void:
 		for ix in range(0, 341, 3):
 			worst = maxf(worst, absf(grid[iz * 341 + ix] - t.height(-85.0 + ix * 0.5, -65.0 + iz * 0.5)))
 	check(worst < 1e-5, "격자 높이 = height() (최대 차 %f)" % worst)
+
+
+func test_museum_signs_leave_the_front_corridor_open() -> void:
+	var obstacles := []
+	for prop in MapLayout.current()["props"]:
+		if prop["asset"] in ["chalkboard_sign","signpost"]:
+			var box = Props.collider(prop)
+			if box != null: obstacles.append(box)
+	check(Navigation.segment_clear(Vector2(-2,2),Vector2(-2,-1.2),obstacles,0.42),"Museum front corridor must not be blocked by signboards")
+func test_ambient_named_pivots_survive_prop_loading() -> void:
+	for pair in [["wooden_windmill","blades"],["sign_hanging","swing"],["cat_weathervane","vane"],["pastel_pinwheel","pinwheel"]]:
+		var object := Props.make({"asset":pair[0]})
+		check(object != null, "동적 배경 에셋 로드: "+pair[0])
+		if object:
+			check(object.find_child(pair[1],true,false) != null,"회전축 보존: "+pair[1])
+			object.free()
+
+
+func test_mushroom_proximity_spring_recovers_without_drift() -> void:
+	var ambient := WorldAmbient.new()
+	ambient.scan = 1000
+	var mushroom := Node3D.new()
+	mushroom.set_meta("prop",{"asset":"mushroom_red"})
+	mushroom.scale = Vector3.ONE*2
+	ambient.set_props([mushroom])
+	for i in 120: ambient.update(1.0/60,i/60.0,Vector3.ZERO)
+	check(absf(mushroom.scale.y-1.4)<.01,"근접 시 높이 30% 눌림")
+	check(absf(mushroom.scale.x-2.32)<.01,"근접 시 너비 16% 증가")
+	for i in 120: ambient.update(1.0/60,2+i/60.0,Vector3(10,0,10))
+	check(mushroom.scale.distance_to(Vector3.ONE*2)<.01,"멀어지면 원래 크기로 복원")
+	check_eq(mushroom.position,Vector3.ZERO,"상호작용이 배치 좌표를 바꾸지 않음")
+	ambient.free()
+	mushroom.free()
+
+
+func test_chimney_scan_does_not_duplicate_nested_asset_roots() -> void:
+	var scene := Node3D.new()
+	var ambient := WorldAmbient.new()
+	scene.add_child(ambient)
+	var house := Node3D.new()
+	house.name = "red_hip_cottage"
+	var imported := Node3D.new()
+	imported.name = "red_hip_cottage"
+	house.add_child(imported)
+	scene.add_child(house)
+	ambient._scan_houses(scene)
+	ambient._scan_houses(scene)
+	check_eq(ambient.chimneys.size(),1,"중첩 루트와 반복 스캔에도 굴뚝은 하나")
+	check_eq(ambient.chimneys[0]["puffs"].size(),7,"굴뚝마다 연기 일곱 덩이만 유지")
+	scene.free()
+
+
+func test_rotated_building_empty_corners_are_walkable() -> void:
+	var box := [-3.0,3.0,-3.0,3.0,Vector2.ZERO,PI/4,[-3.0,3.0,-1.0,1.0]]
+	check(Navigation.segment_clear(Vector2(2,2),Vector2(2.2,2),[box]),"회전 건물 바깥의 빈 모서리를 통과")
+	check(not Navigation.segment_clear(Vector2(2,-2),Vector2(2,-2),[box]),"실제 건물 벽은 계속 막음")
+	var world := WorldView.new()
+	world.player = Node3D.new()
+	world.player.position = Vector3(2,0,2)
+	world.colliders = [box]
+	world._try_move(.1,0)
+	check(absf(world.player.position.x-2.1)<.001,"직접 이동과 길찾기에 같은 회전 충돌 적용")
+	world.player.free()
+	world.free()
+
+
+func test_stationary_zone_cache_keeps_arrival_and_reentry_events() -> void:
+	var world := WorldView.new()
+	world.player = Node3D.new()
+	world.zones = [{"id":"dex","x":0.0,"z":0.0,"r":1.9}]
+	var events := []
+	world.hooks = {"on_zone":func(id,_clicked): events.append("zone:"+id),"on_arrive":func(id): events.append("arrive:"+id)}
+	world.check_zones()
+	var first_count := events.size()
+	for i in 10: world.check_zones()
+	check_eq(events.size(),first_count,"정지 중 같은 장소 이벤트를 중복 발생시키지 않음")
+	world.destination = "dex"
+	world.check_zones()
+	check(events.has("arrive:dex"),"정지 중 새 목적지 도착도 처리")
+	world.player.position.x = 5
+	world.check_zones()
+	world.player.position.x = 0
+	world.check_zones()
+	check(events.size()>first_count+1,"장소에서 나갔다 재진입하면 다시 동작")
+	world.player.free()
+	world.free()
+
+
+func test_ambient_house_registration_handles_rebuilds() -> void:
+	var scene := Node3D.new()
+	var ambient := WorldAmbient.new()
+	scene.add_child(ambient)
+	var old_house := Node3D.new()
+	old_house.name = "red_hip_cottage"
+	scene.add_child(old_house)
+	ambient.register_house(old_house)
+	ambient.register_house(old_house)
+	check_eq(ambient.chimneys.size(),1,"등록이 중복돼도 굴뚝은 하나")
+	old_house.free()
+	ambient._prune_houses()
+	check_eq(ambient.chimneys.size(),0,"사라진 집 연기를 먼저 제거")
+	var new_house := Node3D.new()
+	new_house.name = "red_hip_cottage"
+	scene.add_child(new_house)
+	ambient.register_house(new_house)
+	check_eq(ambient.chimneys.size(),1,"우리 재건 후 사라진 집의 연기 제거")
+	check_eq(ambient.chimneys[0]["mouth"].get_parent(),new_house,"새 집 굴뚝으로 교체")
+	scene.free()
+
+
+func test_optimized_mushroom_matches_original_spring_across_frame_rates() -> void:
+	var ambient := WorldAmbient.new()
+	var mushroom := Node3D.new()
+	mushroom.set_meta("prop",{"asset":"mushroom_red"})
+	ambient.set_props([mushroom])
+	var x := 0.0
+	var velocity := 0.0
+	for frame in 900:
+		var dt: float = [1.0/120,1.0/60,1.0/30,.1][frame%4]
+		var near := 1.0 if frame%300 < 100 else 0.0
+		var steps := maxi(1,int(ceil(dt*120)))
+		for i in steps:
+			velocity += (-60*(x-near)-9*velocity)*dt/steps
+			x += velocity*dt/steps
+		ambient.update(dt,frame/60.0,Vector3.ZERO if near == 1 else Vector3(10,0,10))
+		var original := Vector3(1+.16*x,1-.3*x,1+.16*x)
+		check(mushroom.scale.distance_to(original)<.00001,"30/60/120fps와 느린 프레임에서 버섯 반응 유지")
+	ambient.free()
+	mushroom.free()
+
+
+func test_noticeboard_drag_does_not_vote_and_passive_posters_do_nothing() -> void:
+	var pan := NoticeboardPan.new()
+	pan.size = Vector2(390,700)
+	var surface := Control.new()
+	pan.setup(surface,.62)
+	pan._initial_position()
+	var clicks := []
+	pan.popular_pressed.connect(func(): clicks.append(true))
+	var at := surface.position+NoticeboardPan.POPULAR.get_center()*.62
+	pan._begin(0,at)
+	pan._end(0,at)
+	check_eq(clicks.size(),1,"인기 포스터 탭으로만 투표 화면 열기")
+	pan._begin(0,at)
+	pan._move(at+Vector2(-200,0))
+	pan._end(0,at+Vector2(-200,0))
+	check_eq(clicks.size(),1,"드래그 끝에서 투표 화면을 잘못 열지 않음")
+	check(surface.position.x<=0 and surface.position.x>=pan.size.x-surface.size.x,"드래그 경계 유지")
+	var passive := surface.position+Vector2(1318,700)*.62
+	pan._begin(0,passive)
+	pan._end(0,passive)
+	check_eq(clicks.size(),1,"크리스마스 포스터는 안내 이미지로만 사용")
+	pan.free()

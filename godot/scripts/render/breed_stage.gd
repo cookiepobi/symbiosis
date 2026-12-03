@@ -28,7 +28,7 @@ func _ready() -> void:
 	rug.add_child(ToonMat.mesh_node(ThreeGeo.cylinder(1.7, 1.7, 0.06, 40), ToonMat.toon(0xf3dcc0), Vector3(0, -0.03, 0)))
 	rug.add_child(ToonMat.mesh_node(ThreeGeo.torus(1.7 * 0.82, 0.03, 8, 48), ToonMat.toon(0xe9b8a0), Vector3(0, 0.01, 0), Vector3.ONE, Vector3(PI / 2, 0, 0)))
 	add_child(rug)
-	_heart = CatTextures.heart_texture()
+	_heart = preload("res://assets/ui/reference/fx-heart.svg")
 
 
 func clear() -> void:

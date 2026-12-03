@@ -1,6 +1,6 @@
 class_name GameState
 extends RefCounted
-## 웹 game.js: 보유 고양이, 동물샵, 이웃(NPC, 교환·교배 신청 목업), 도감, 재화, 저장.
+## 웹 game.js: 보유 고양이, 동물샵, 이웃(NPC, 교배 신청), 도감, 재화, 저장.
 ## 실행 중인 게임은 GameState.current 하나를 공유한다.
 
 const KEY := "catgene-save-v1"
@@ -25,6 +25,7 @@ var shop_refresh_at: float = 0
 var offset: float = 0
 var seq: int = 0
 var event_log: Array = []
+var village_ballot: Dictionary = {}
 var save_error := ""
 var load_issue = null   # {raw, message}
 
@@ -97,7 +98,7 @@ func add_cat(c: Dictionary) -> Dictionary:
 
 
 func make_founder(prefix: String, opts: Dictionary = {}) -> Dictionary:
-	var o := {"birthTime": now() - 2 * Params.GROWTH_WINDOW_MS}
+	var o := {"birthTime": now() - 2 * Params.growth_ms()}
 	o.merge(opts, true)
 	return add_cat(CatEngine.create_founder("%s-%s" % [prefix, _uid()], o))
 
@@ -116,8 +117,12 @@ func new_game() -> void:
 	shop_refresh_at = now() + Params.SHOP_REFRESH_MS
 	seq = 0
 	event_log = []
+	village_ballot = {}
 	for sex in ["M", "F", "M", "F"]:
 		var c := make_founder("start", {"sex": sex, "specialChance": 0.0})
+		if Params.exhibition:
+			c["genome"] = Genetics.normalize(Genetics.parse_genotype("BBDDss" if mine.size() < 2 else "BBDDSS"),sex)
+			CatEngine.finalize_cat(c)
 		mine.append(c["id"])
 		register_dex(c, true)
 	refill_shop()
@@ -157,7 +162,7 @@ func save() -> bool:
 	if load_issue != null:
 		save_error = "기존 저장을 보호하고 있어요. 복구 화면에서 진행 방법을 선택해 주세요."
 		return false
-	if storage.set_item(KEY, export_save()):
+	if storage.set_item(save_key(), export_save()):
 		save_error = ""
 		return true
 	save_error = "저장 공간에 기록하지 못했어요. 진행 백업을 내려받아 주세요."
@@ -167,7 +172,7 @@ func save() -> bool:
 func snapshot() -> Dictionary:
 	return {"coins": coins, "incomeRemainder": income_remainder, "penLevel": pen_level, "cats": cats, "mine": mine, "shop": shop,
 		"npcs": npcs, "dex": dex, "lastCollect": last_collect, "shopRefreshAt": shop_refresh_at, "offset": offset, "seq": seq,
-		"log": event_log, "version": 1, "savedAt": clock.call()}
+		"villageBallot": village_ballot, "log": event_log, "version": 2, "exhibition": Params.exhibition, "savedAt": clock.call()}
 
 
 func export_save() -> String:
@@ -186,6 +191,20 @@ static func _normalize_cat(c: Dictionary) -> Dictionary:
 		for s in out["care"]["scores"]:
 			scores.append(float(s))
 		out["care"]["scores"] = scores
+	var rng := Rng.new(str(out["seed"])+":migration")
+	if not out["genome"].has("O"):
+		out["genome"]["O"] = [CatEngine.draw_allele(rng,Params.FREQ["O"])]
+		if out["sex"] == "F": out["genome"]["O"].append(CatEngine.draw_allele(rng,Params.FREQ["O"]))
+	out["genome"] = Genetics.normalize(out["genome"],out["sex"])
+	if not out.has("chubby"): out["chubby"] = rng.chance(0.2)
+	if not out.has("calicoPattern"): out["calicoPattern"] = rng.int_below(3)
+	out["calicoPattern"] = int(out["calicoPattern"])
+	var old_special := ["sphynx","manx","curl","singapura"].find(str(out.get("special")))
+	var old_fantasy := ["mint","aurora","galaxy","holo"].find(str(out.get("fantasy")))
+	if old_special >= 0: out["special"] = CatEngine.SPECIAL_KEYS[old_special]
+	elif old_fantasy >= 0: out["special"] = CatEngine.SPECIAL_KEYS[old_fantasy]
+	if out.get("costume") == "captain": out["costume"] = "navy"
+	if out.get("costume") == "explorer": out["costume"] = "detective"
 	return CatEngine.finalize_cat(out)
 
 
@@ -200,6 +219,9 @@ func import_save(raw) -> String:
 	var err := SaveData.validate(data)
 	if err != "":
 		return err
+	if bool(data.get("exhibition",false)) != Params.exhibition: return "기본 저장과 전시 저장은 분리해서 사용해 주세요"
+	if float(data.get("version",1)) == 1 and storage.get_item(save_key()+"-before-stage1") == null:
+		if not storage.set_item(save_key()+"-before-stage1",raw): return "기존 원본 백업을 저장하지 못해 이전을 중단했어요"
 	var new_cats := {}
 	for id in data["cats"]:
 		new_cats[id] = _normalize_cat(data["cats"][id])
@@ -211,13 +233,28 @@ func import_save(raw) -> String:
 	mine = data["mine"].duplicate()
 	shop = data["shop"].duplicate()
 	npcs = data["npcs"].duplicate(true)
-	dex = data["dex"].duplicate(true)
+	dex = {}
+	for old_key in data["dex"]:
+		var e: Dictionary = data["dex"][old_key]
+		var key: String = old_key if str(old_key).begins_with("costume:") else cats[e["catId"]]["catalogId"]
+		if not dex.has(key) or e["first"] < dex[key]["first"]: dex[key] = e.duplicate(true)
+	for record in dex.values().duplicate():
+		var recorded: Dictionary = cats[record["catId"]]
+		if recorded.get("costume") != null and not dex.has("costume:"+recorded["costume"]): dex["costume:"+recorded["costume"]] = record.duplicate()
+	for id in mine:
+		var owned_cat: Dictionary = cats[id]
+		if owned_cat.get("costume") != null and not dex.has("costume:"+owned_cat["costume"]):
+			dex["costume:"+owned_cat["costume"]] = {"first":float(data.get("savedAt",0)),"catId":id}
 	last_collect = float(data["lastCollect"])
 	offset = float(data["offset"])
 	var sra = data.get("shopRefreshAt")
 	shop_refresh_at = float(sra) if SaveData._num(sra) else clock.call() + offset + Params.SHOP_REFRESH_MS
 	seq = int(data.get("seq", 0) if data.get("seq") != null else 0)
 	event_log = data["log"] if data.get("log") is Array else []
+	village_ballot = data.get("villageBallot",{}).duplicate(true)
+	for entry in village_ballot.get("entries",[]):
+		entry["votes"] = int(entry["votes"])
+		for who in entry.get("supporters",{}): entry["supporters"][who] = int(entry["supporters"][who])
 	load_issue = null
 	save()
 	return ""
@@ -225,7 +262,7 @@ func import_save(raw) -> String:
 
 func load_game() -> bool:
 	load_issue = null
-	var raw = storage.get_item(KEY)
+	var raw = storage.get_item(save_key())
 	if raw == null:
 		return false
 	var err := import_save(raw)
@@ -237,7 +274,7 @@ func load_game() -> bool:
 
 func reset() -> void:
 	load_issue = null
-	storage.remove_item(KEY)
+	storage.remove_item(save_key())
 	new_game()
 
 
@@ -283,15 +320,18 @@ func upgrade_pen(expected_level: int = -1) -> Dictionary:
 func dex_totals() -> Dictionary:
 	var keys := dex.keys()
 	return {"found": keys.size(),
-		"normal": keys.filter(func(k): return not k.begins_with("special:") and not k.begins_with("fantasy:")).size(),
-		"special": keys.filter(func(k): return k.begins_with("special:")).size(),
+		"normal": keys.filter(func(k): return not k.begins_with("special_") and not k.begins_with("costume:")).size(),
+		"costumes": keys.filter(func(k): return k.begins_with("costume:")).size(),
+		"special": keys.filter(func(k): return k.begins_with("special_")).size(),
 		"fantasy": keys.filter(func(k): return k.begins_with("fantasy:")).size()}
 
 
 func register_dex(c: Dictionary, silent := false) -> int:
+	if c.get("costume") != null and not dex.has("costume:"+c["costume"]):
+		dex["costume:"+c["costume"]] = {"first":now(),"catId":c["id"]}
 	if dex.has(c["catalogId"]):
 		return 0
-	var before := dex.size()
+	var before := dex.keys().filter(func(key): return not key.begins_with("costume:")).size()
 	dex[c["catalogId"]] = {"first": now(), "catId": c["id"]}
 	var reward: int = Params.DEX_REWARD_SPECIAL if CatEngine.is_special(c) else Params.DEX_REWARD_BY_GRADE[c["grade"]]
 	if c.get("fantasy") != null:
@@ -383,26 +423,6 @@ func sell(id: String):
 	return price
 
 
-func trade(my_id: String, npc_id: String, npc_cat_id: String) -> bool:
-	if pen_status()["over"] > 0:
-		return false
-	var npc = null
-	for n in npcs:
-		if n["id"] == npc_id:
-			npc = n
-	if npc == null or not mine.has(my_id) or not npc["cats"].has(npc_cat_id):
-		return false
-	collect_income()
-	cat(npc_cat_id)["incomeSince"] = now()
-	mine.erase(my_id)
-	mine.append(npc_cat_id)
-	npc["cats"].erase(npc_cat_id)
-	npc["cats"].append(my_id)
-	register_dex(cat(npc_cat_id))
-	save()
-	return true
-
-
 func source_of(id) -> String:
 	if mine.has(id):
 		return "mine"
@@ -467,3 +487,7 @@ func do_breed(father_id: String, mother_id: String) -> Dictionary:
 	refill_shop()
 	save()
 	return {"kitten": kitten, "cost": cost, "reward": reward, "father": f, "mother": m}
+
+
+func save_key() -> String:
+	return KEY+"-exhibition" if Params.exhibition else KEY

@@ -15,3 +15,6 @@ asset-report.md
 
 # 웹 내보내기 결과 (GitHub Pages에는 main의 play/ 폴더로 올림)
 build/
+
+# Local validation screenshots, logs, and review artifacts
+/output/
