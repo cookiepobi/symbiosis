@@ -204,6 +204,10 @@ func _capture_steps(path: String, steps: String) -> void:
 				await _audit_support_ui()
 			"mapaudit":
 				await _audit_map_controls()
+			"homefindaudit":
+				await _audit_home_finder()
+			"travelsafeaudit":
+				_audit_travel_interactions()
 			"referenceaudit":
 				await _audit_reference_controls()
 			"referencecats":
@@ -829,6 +833,94 @@ func _write_layout_audit(key: String) -> void:
 	if f: f.store_string(JSON.stringify({"state":key,"unbounded_text":issues,"button_fit":buttons,"cramped_text":cramped,"surface_overflow":surfaces,"content_overflow":content_overflow,"title_specs":title_specs},"  "))
 
 
+func _audit_travel_interactions() -> void:
+	ui._close_modal()
+	ui._close_panel()
+	var original = world.hooks["on_zone"]
+	var opened := []
+	world.hooks["on_zone"] = func(id,_clicked): opened.append(id)
+	var pass_ids := ["board","npc:"+g.npcs[0]["id"],"dex"]
+	for named_destination in [false,true]:
+		world.cancel_journey()
+		world.inside.clear()
+		world.route_active = true
+		world.target = Vector2(100,100)
+		world.destination = "home" if named_destination else null
+		for id in pass_ids:
+			var at: Vector2 = world.zone_pos(id)
+			world.player.position = Vector3(at.x,world.T(at.x,at.y),at.y)
+			world.check_zones()
+		assert(opened.is_empty(),"Click routes must not open passing board, NPC or library")
+		if not named_destination:
+			world.target = null
+			world.check_zones()
+			assert(not world.route_active and opened.is_empty(),"Ground-click finish does not open a nearby function")
+			world.cancel_journey(true)
+			world.check_zones()
+			assert(opened.has(pass_ids.back()),"Manual input after a click route restores nearby interactions")
+			opened.clear()
+	world.cancel_journey()
+	world.inside.clear()
+	for id in pass_ids:
+		var at: Vector2 = world.zone_pos(id)
+		world.player.position = Vector3(at.x,world.T(at.x,at.y),at.y)
+		world.check_zones()
+		assert(opened.has(id),"Direct movement still opens entered functions")
+	opened.clear()
+	world.inside.clear()
+	world.route_active = true
+	world.destination = "home"
+	var home: Vector2 = world.zone_pos("home")
+	world.zones.append({"id":"pass_probe","x":home.x,"z":home.y,"r":2.0})
+	world.player.position = Vector3(home.x,world.T(home.x,home.y),home.y)
+	world.check_zones()
+	assert(opened == ["home"],"Arrival opens only its explicit destination even if zones overlap")
+	world.zones = world.zones.filter(func(zone): return zone["id"] != "pass_probe")
+	world.hooks["on_zone"] = original
+	world.cancel_journey()
+	world.inside.clear()
+	world.teleport(-2,5)
+	print("TRAVEL_INTERACTION_PASS: explicit/ground click routes skip other functions; manual movement and destination arrival preserved")
+
+
+func _audit_home_finder() -> void:
+	world.teleport(-2,5)
+	ui._show_map()
+	await get_tree().process_frame
+	var find: Button
+	for button in ui.modal_body.find_children("*","Button",true,false):
+		if button.text.contains("내 집 찾기"): find = button
+	assert(find != null)
+	find.pressed.emit()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var map: VillageMapView = ui.modal_body.find_children("*","VillageMapView",true,false)[0]
+	assert(map.selected == "home")
+	assert(map._hits.filter(func(hit): return hit["id"] == "home").size()==1)
+	var move: Button
+	for button in ui.modal_body.find_children("*","Button",true,false):
+		if button.text == "집으로 이동": move = button
+	assert(move != null)
+	move.pressed.emit()
+	assert(not ui.modal.visible and world.destination == "home")
+	var route: Array = [world.target]+world.waypoints.duplicate()
+	for point in route:
+		var steps := 0
+		while world.player_xz().distance_to(point)>.07 and steps<1600:
+			var delta := (Vector2(point)-world.player_xz()).limit_length(.04)
+			world._try_move(delta.x,0)
+			world._try_move(0,delta.y)
+			steps += 1
+		assert(world.player_xz().distance_to(point)<=.07,"Home route is physically walkable")
+	world.check_zones()
+	assert(world.destination == null and world.near_zone("home"))
+	assert(ui.U["tab"]=="home")
+	ui._close_panel()
+	ui.U["mapSel"] = "home"
+	ui._show_map()
+	print("HOME_FINDER_PASS: map shortcut, one home pin, walkable route and arrival")
+
+
 func _audit_map_controls() -> void:
 	ui._show_map()
 	await get_tree().process_frame
@@ -843,10 +935,10 @@ func _audit_map_controls() -> void:
 		var event := InputEventMouseButton.new()
 		event.button_index = MOUSE_BUTTON_LEFT
 		event.pressed = true
-		event.position = hit["rect"].get_center()
+		event.position = hit.get("point",hit["rect"].get_center())
 		map._gui_input(event)
 		assert(not seen.is_empty() and seen.back() == hit["id"])
-	assert(seen.size() == world.zones.size())
+	assert(seen.size() == world.zones.size(),"Map hits=%d zones=%d" % [seen.size(),world.zones.size()])
 	ui._close_modal()
 	ui._navigate("dex")
 	assert(world.destination == "dex")
@@ -1151,7 +1243,10 @@ func _audit_birth_seat_display() -> void:
 	assert(a.try_sit(Vector2(wider.x,wider.z)),"Slightly widened contact region")
 	a.stand_up()
 	assert(world.shop_display.size() == 3)
+	var designs := {}
 	for id in world.shop_display: assert(g.shop.has(id),"Display cat must be a live list entry")
+	for id in world.shop_display: designs[GameState.shop_design_key(g.cat(id))] = true
+	assert(designs.size()==3,"Three displayed breeding cats have distinct actual designs")
 	var previous: String = world.shop_display.keys()[0]
 	world.sync_shop_cats(g.shop_cats().slice(1))
 	assert(not world.shop_display.has(previous),"Removed list entry leaves the world display")

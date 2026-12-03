@@ -54,12 +54,16 @@ func _draw() -> void:
 	var font := Fonts.title()
 	var fs := int(clampf(14*k,10,15))
 	var all := zones.duplicate()
-	all.append({"id":"home","x":pens["mine"]["cx"],"z":pens["mine"]["cz"]})
+	if not all.any(func(zone): return zone["id"] == "home"):
+		all.append({"id":"home","x":pens["mine"]["cx"],"z":pens["mine"]["cz"]})
 	for zone in all:
 		var id = zone["id"]
 		var point: Vector2 = P.call(Vector2(zone["x"],zone["z"]))
 		var active: bool = id == selected
 		var radius := clampf(10*k,9,15)
+		if active and id == "home":
+			draw_circle(point,radius+8,Color("#edf1ce"))
+			draw_arc(point,radius+7,0,TAU,48,Color(UIKit.GREEN),2,true)
 		draw_circle(point+Vector2(0,2),radius+2,Color(0.35,0.25,0.1,0.15))
 		draw_circle(point,radius+2,Color("#fff7df"))
 		draw_circle(point,radius,Color(UIKit.GREEN) if active else Color("#f5d36b"))
@@ -74,6 +78,9 @@ func _draw() -> void:
 		var hit := Rect2(point-Vector2.ONE*maxf(16,radius),Vector2.ONE*maxf(32,radius*2))
 		if active:
 			var text := _label_text(id)
+			if font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x>140:
+				while text.length()>1 and font.get_string_size(text+"…",HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x>140: text = text.left(text.length()-1)
+				text += "…"
 			var tw := minf(140,font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x)
 			var label_rect := Rect2(point+Vector2(-tw/2-9,-radius-fs-14),Vector2(tw+18,fs+9))
 			label_rect.position.x = clampf(label_rect.position.x,off.x+4,off.x+600*k-label_rect.size.x-4)
@@ -81,7 +88,8 @@ func _draw() -> void:
 			draw_style_box(UIKit.sb(UIKit.GREEN,99),label_rect)
 			draw_string(font,label_rect.position+Vector2(9,fs+1),text,HORIZONTAL_ALIGNMENT_CENTER,tw,fs,Color.WHITE)
 			hit = hit.merge(label_rect)
-		if id != "home": _hits.append({"rect":hit,"id":id})
+		if id == "home": hit = hit.merge(Rect2(point-Vector2(22,22),Vector2(44,44)))
+		_hits.append({"rect":hit,"point":point,"id":id})
 	var pp: Vector2 = P.call(player)
 	draw_circle(pp,7*maxf(k,0.8)+2,Color("#fff8e6"))
 	draw_circle(pp,7*maxf(k,0.8),Color("#b07845"))
@@ -120,18 +128,27 @@ func _draw_terrain(k: float,off: Vector2) -> void:
 
 
 func _get_tooltip(at_position: Vector2) -> String:
+	var hit := _hit_at(at_position)
+	return _label_text(hit["id"]) if not hit.is_empty() else ""
+
+func _hit_at(position: Vector2) -> Dictionary:
+	var nearest := INF
+	var result := {}
 	for hit in _hits:
-		if hit["rect"].has_point(at_position): return _label_text(hit["id"])
-	return ""
+		if not hit["rect"].has_point(position): continue
+		var distance: float = position.distance_squared_to(hit["point"])
+		if distance < nearest:
+			nearest = distance
+			result = hit
+	return result
 
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		for h in _hits:
-			if h["rect"].has_point(event.position):
-				picked.emit(h["id"])
-				accept_event()
-				return
+		var hit := _hit_at(event.position)
+		if not hit.is_empty():
+			picked.emit(hit["id"])
+			accept_event()
 
 
 ## Calibrate the illustration's door/gate centers to the world-map projection.
@@ -145,7 +162,8 @@ func _illustrated_point(world_point: Vector2) -> Vector2:
 		"shop":Vector2(.888,.28),"npc:n4":Vector2(.246,.60),
 		"dex":Vector2(.443,.608),"home":Vector2(.739,.642),"breed":Vector2(.27,.859)}
 	var anchors := zones.duplicate()
-	anchors.append({"id":"home","x":pens["mine"]["cx"],"z":pens["mine"]["cz"]})
+	if not anchors.any(func(zone): return zone["id"] == "home"):
+		anchors.append({"id":"home","x":pens["mine"]["cx"],"z":pens["mine"]["cz"]})
 	var shift := Vector2.ZERO
 	var total := 0.000001
 	for anchor in anchors:

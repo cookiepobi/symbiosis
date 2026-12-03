@@ -143,6 +143,35 @@ func refill_shop() -> void:
 	shop = shop.filter(func(id): return cats.has(id))
 	while shop.size() < Params.SHOP_SIZE:
 		shop.append(make_founder("shop")["id"])
+	ensure_shop_variety()
+
+
+static func shop_design_key(c: Dictionary) -> String:
+	return str(c["catalogId"])+"|"+str(c.get("costume",""))
+
+
+func ensure_shop_variety() -> void:
+	var seen := {}
+	var duplicates := []
+	for i in shop.size():
+		var key := shop_design_key(cat(shop[i]))
+		if seen.has(key): duplicates.append(i)
+		else: seen[key] = true
+	while seen.size()<3 and not duplicates.is_empty():
+		var candidate: Dictionary = {}
+		for attempt in 24:
+			candidate = CatEngine.create_founder("shop-"+_uid(),{"birthTime":now()-2*Params.growth_ms()})
+			if not seen.has(shop_design_key(candidate)): break
+		if seen.has(shop_design_key(candidate)):
+			# Ordinary black/white/bicolor founders are a bounded fallback, never rare rewards.
+			for genotype in ["BBDDss","BBDDSS","BBDDSs"]:
+				candidate["genome"] = Genetics.normalize(Genetics.parse_genotype(genotype),candidate["sex"])
+				candidate["genome"]["O"] = ["o"] if candidate["sex"]=="M" else ["o","o"]
+				CatEngine.finalize_cat(candidate)
+				if not seen.has(shop_design_key(candidate)): break
+		seen[shop_design_key(candidate)] = true
+		add_cat(candidate)
+		shop[duplicates.pop_back()] = candidate["id"]
 
 
 func refresh_shop(t: float = -1) -> bool:
@@ -261,6 +290,7 @@ func import_save(raw) -> String:
 		entry["votes"] = int(entry["votes"])
 		for who in entry.get("supporters",{}): entry["supporters"][who] = int(entry["supporters"][who])
 	load_issue = null
+	ensure_shop_variety()
 	save()
 	return ""
 

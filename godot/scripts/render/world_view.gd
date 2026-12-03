@@ -37,6 +37,8 @@ var keys := {}
 var target = null              # Vector2 또는 null
 var waypoints: Array = []
 var destination = null
+var route_active := false
+var route_suppressed_zones := {}
 var enabled := true
 var suspended := false
 var inside := {}
@@ -929,6 +931,7 @@ func _build_shelters(pen: Dictionary) -> void:
 func _build_pens() -> void:
 	var home: Dictionary = layout["places"]["home"]
 	build_pen("mine", home["x"], home["z"], 12, 9, "🏠 우리 집", 0xf5e6b8)
+	_sync_home_zone()
 	_build_litter_tray()
 	var row: Dictionary = layout["places"]["neighbors"]
 	var step: float = row.get("gw", 12.5) + row.get("gap", 1.6) if MapLayout.is_garden(row) else 12.0
@@ -942,6 +945,13 @@ func _build_pens() -> void:
 	npc_positions = npc_slots.map(func(q): return q["x"])
 	npc_row_z = row["z"]
 	pen_level = 1
+
+
+func _sync_home_zone() -> void:
+	var gate: Vector2 = pens["mine"]["gate"]
+	zones = zones.filter(func(zone): return zone["id"] != "home")
+	zones.append({"id":"home","x":gate.x,"z":gate.y+1.0,"r":1.2})
+	_checked_position = Vector2(INF,INF)
 
 
 func sync_pen(level: int, capacity: int, count: int) -> void:
@@ -960,6 +970,7 @@ func sync_pen(level: int, capacity: int, count: int) -> void:
 		pen_sign_key = null
 		var home: Dictionary = layout["places"]["home"]
 		build_pen("mine", home["x"], home["z"], 12 + (level - 1) * .8, 9 + (level - 1) * .3, "🏠 우리 집 Lv.%d" % level, 0xe0e8b9 if level >= 5 else 0xf5e6b8)
+		_sync_home_zone()
 		_build_litter_tray()
 		pen_level = level
 		for o in cat_objs.values():
@@ -1153,7 +1164,7 @@ func handle_key(event: InputEventKey) -> bool:
 		keys.erase(k)
 		return true
 	keys[k] = true
-	cancel_journey()
+	cancel_journey(true)
 	return true
 
 
@@ -1321,10 +1332,17 @@ func set_route(end: Vector2) -> bool:
 	if not waypoints.is_empty() and s2 != start:
 		waypoints.push_front(s2)
 	target = waypoints.pop_front() if not waypoints.is_empty() else null
+	route_active = target != null
+	_checked_position = Vector2(INF,INF)
 	return target != null
 
 
-func cancel_journey() -> void:
+func cancel_journey(manual := false) -> void:
+	if manual:
+		for id in route_suppressed_zones: inside.erase(id)
+		route_suppressed_zones.clear()
+	route_active = false
+	_checked_position = Vector2(INF,INF)
 	if activities: activities.pending_seat = {}
 	target = null
 	waypoints = []
@@ -1338,7 +1356,14 @@ func cancel_journey() -> void:
 ## The display uses live shop IDs: refreshed/bred cats leave with the list.
 func sync_shop_cats(cats: Array) -> void:
 	var slots := _shop_display_slots()
-	var selected := cats.slice(0, mini(3, slots.size()))
+	var selected := []
+	var designs := {}
+	for cat in cats:
+		var design := GameState.shop_design_key(cat)
+		if designs.has(design): continue
+		designs[design] = true
+		selected.append(cat)
+		if selected.size() >= mini(3,slots.size()): break
 	var desired := {}
 	for i in selected.size(): desired[selected[i]["id"]] = {"cat":selected[i],"slot":i}
 	for id in shop_display.keys():
@@ -1654,7 +1679,7 @@ func _try_move(dx: float, dz: float) -> void:
 	if activities and activities.seated: return
 	var nx := clampf(player.position.x + dx, BOUNDS["minX"], BOUNDS["maxX"])
 	var nz := clampf(player.position.z + dz, BOUNDS["minZ"], BOUNDS["maxZ"])
-	if activities and activities.try_sit(Vector2(nx,nz)): return
+	if activities and (not route_active or not activities.pending_seat.is_empty()) and activities.try_sit(Vector2(nx,nz)): return
 	var r := 0.4
 	var px := player.position.x
 	var pz := player.position.z
@@ -1787,10 +1812,13 @@ func _update_cats(dt: float, t: float) -> void:
 
 func check_zones() -> void:
 	var p := player_xz()
-	if p == _checked_position and zones.size() == _checked_zone_count and destination == _checked_destination: return
+	if p == _checked_position and zones.size() == _checked_zone_count and destination == _checked_destination and not (route_active and target == null and waypoints.is_empty()): return
 	_checked_position = p
 	_checked_zone_count = zones.size()
 	_checked_destination = destination
+	var click_travel := route_active or destination != null
+	if route_active and target == null and waypoints.is_empty() and destination == null:
+		route_active = false
 	var nearby := Locations.nearby_zones(p, zones)
 	var key := "|".join(nearby.map(func(z): return z["id"]))
 	if location_key != key:
@@ -1807,9 +1835,10 @@ func check_zones() -> void:
 	for z in zones:
 		var d := p.distance_to(Vector2(z["x"], z["z"]))
 		var is_inside: bool = d < z["r"]
+		if click_travel and is_inside: route_suppressed_zones[z["id"]] = true
 		if is_inside and not inside.get(z["id"], false):
 			inside[z["id"]] = true
-			if enabled and (destination == null or destination == z["id"]):
+			if enabled and not click_travel and z["id"] != "home":
 				_hook("on_zone", [z["id"], false])
 		elif not is_inside and d > z["r"] + 0.8:
 			inside[z["id"]] = false
