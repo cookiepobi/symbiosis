@@ -49,7 +49,7 @@ static func is_baby(cat: Dictionary) -> bool:
 static func growth_remaining(cat: Dictionary, now_ms: float) -> float:
 	if not is_baby(cat):
 		return 0.0
-	return maxf(0.0, float(cat["birthTime"]) + Params.GROWTH_WINDOW_MS - now_ms)
+	return maxf(0.0, float(cat["birthTime"]) + Params.growth_ms() - now_ms)
 
 
 static func care_cooldown(cat, action_id: String, now_ms: float) -> float:
@@ -89,7 +89,7 @@ static func personality_odds(cat: Dictionary) -> Array:
 	var slots := {}
 	for t in care["log"]:
 		slots[int(floor((float(t) - float(cat["birthTime"])) / SLOT))] = true
-	var idle: float = maxf(0.0, round(Params.GROWTH_WINDOW_MS / SLOT) - slots.size())
+	var idle: float = maxf(0.0, round(Params.growth_ms() / SLOT) - slots.size())
 	for i in [1, 3, 5]:
 		scores[i] += idle * IDLE_BONUS
 	if care["log"].size() > OVERSTIM:

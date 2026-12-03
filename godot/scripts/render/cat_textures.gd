@@ -23,7 +23,7 @@ static var _heart: ImageTexture
 
 static func resolve(cat: Dictionary) -> Dictionary:
 	var ph: Dictionary = cat["ph"]
-	var body := BASE_HEX[ph["base"]] as String
+	var body := BASE_HEX.get(ph["base"], "#f1e8df") as String
 	var h := Rng.hash_seed(str(cat.get("seed", "x")))
 	var app := {
 		"body": body,

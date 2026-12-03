@@ -1,145 +1,122 @@
 class_name GameAudio
 extends Node
-## 웹 audio.js: 직접 합성한 삼각파 음표(외부 음원·자동 재생 없음). 배경음악과 효과음 음량을 따로 조절.
-## 음표마다 지수 엔벨로프를 입힌 짧은 PCM을 미리 만들어 두고(캐시) 플레이어 풀로 재생한다.
-
-const MELODY := [0, 4, 7, 11, 9, 7, 4, 2, 0, 4, 9, 7, 4, 2, -1, 2]
-const EFFECTS := {"care": [72, 76, 79], "yarn": [79, 76, 81], "feed": [67, 72], "clean": [76, 84], "income": [72, 79, 84], "breed": [64, 67, 72], "birth": [72, 76, 79, 84]}
-const RATE := 22050
-const MASTER := 0.075
-
+## User-provided Drive tracks. Only unlock after the first intentional input.
+static var current: GameAudio
+const DIR := "res://assets/audio/"
+const MUSIC := ["bgm1.wav","bgm2.mp3"]
+const EFFECTS := {"click":"click.mp3","close":"click2.mp3","select":"select.mp3","error":"select2.mp3","care":"meow.mp3","baby":"baby.mp3","feed":"meow.mp3","play":"meow.mp3","yarn":"meow.mp3","pet":"meow.mp3","clean":"click3.mp3","income":"coin.mp3","buy":"coin2.mp3","sell":"coin2.mp3","breed":"breed.mp3","birth":"baby.mp3","level":"level.mp3","discover":"magic.mp3","vote":"click3.mp3","harvest":"click2.mp3","store":"click3.mp3","sit":"click2.mp3","stand":"click2.mp3","follow":"meow.mp3","arrive":"select2.mp3","book":"select.mp3","save":"select2.mp3"}
 var enabled := false
 var hidden := false
+var unlocked := false
 var volumes := Preferences.DEFAULT_AUDIO.duplicate()
 var music_running := false
-var clock := 0.0
-var next_note := 0.0
-var step := 0
-var pending: Array = []        # {at, stream, channel}
-var _cache := {}
-var _players: Array = []
-
+var world: WorldView
+var music: AudioStreamPlayer
+var steps: AudioStreamPlayer
+var players: Array[AudioStreamPlayer] = []
+var cache := {}
+var music_index := 0
+var last_position := Vector3.ZERO
+var has_position := false
+var last_effect := {}
+var wood_areas: Array[Vector2] = []
+var scanned_wood := false
 
 func _ready() -> void:
+	current = self
+	music = AudioStreamPlayer.new(); add_child(music)
+	music.finished.connect(func(): music_index = (music_index+1)%MUSIC.size(); _start_music())
+	steps = AudioStreamPlayer.new(); add_child(steps)
 	for i in 12:
-		var p := AudioStreamPlayer.new()
-		add_child(p)
-		_players.append(p)
+		var player := AudioStreamPlayer.new(); add_child(player); players.append(player)
+	get_tree().node_added.connect(_wire_button)
 
+func _wire_button(node: Node) -> void:
+	if node is BaseButton and not node.get_meta("audio_wired",false):
+		node.set_meta("audio_wired",true)
+		node.pressed.connect(func(): play("click"))
 
-static func frequency(midi: float) -> float:
-	return 440.0 * pow(2.0, (midi - 69.0) / 12.0)
+func _input(event: InputEvent) -> void:
+	if not unlocked and ((event is InputEventMouseButton or event is InputEventScreenTouch or event is InputEventKey) and event.pressed):
+		unlocked = true
+		set_enabled(true)
 
+func _stream(file: String) -> AudioStream:
+	if not cache.has(file): cache[file] = load(DIR+file)
+	return cache[file]
 
-## 0.0001 → volume (25ms) → 0.0001 (duration) 지수 램프
-static func _env(t: float, dur: float, vol: float) -> float:
-	if t < .025:
-		return 0.0001 * pow(vol / 0.0001, t / .025)
-	return vol * pow(0.0001 / vol, minf(1.0, (t - .025) / (dur - .025)))
-
-
-func _sample(midi: float, dur: float, vol: float) -> AudioStreamWAV:
-	var key := "%f|%f|%f" % [midi, dur, vol]
-	if _cache.has(key):
-		return _cache[key]
-	var n := int((dur + .02) * RATE)
-	var data := PackedByteArray()
-	data.resize(n * 2)
-	var f := frequency(midi)
-	for i in n:
-		var t := float(i) / RATE
-		var phase := fmod(t * f, 1.0)
-		var tri := 1.0 - 4.0 * absf(phase - 0.5)
-		var v := clampf(tri * _env(t, dur, vol) * MASTER, -1, 1)
-		data.encode_s16(i * 2, int(v * 32767))
-	var wav := AudioStreamWAV.new()
-	wav.format = AudioStreamWAV.FORMAT_16_BITS
-	wav.mix_rate = RATE
-	wav.data = data
-	_cache[key] = wav
-	return wav
-
-
-func _play_now(stream: AudioStreamWAV, channel: String) -> void:
-	var vol: float = volumes[channel]
-	if vol <= 0:
-		return
-	for p in _players:
-		if not p.playing:
-			p.stream = stream
-			p.volume_db = linear_to_db(vol)
-			p.set_meta("channel", channel)
-			p.play()
-			return
-
+func _start_music() -> void:
+	music_running = enabled and not hidden and volumes["music"]>0
+	if not music_running: return
+	music.stream = _stream(MUSIC[music_index])
+	music.volume_db = linear_to_db(volumes["music"]*.45)
+	music.play()
 
 func set_volumes(value) -> void:
-	var previous: float = volumes["music"]
 	volumes = Preferences.audio_preferences(value)
-	for p in _players:
-		if p.playing and p.has_meta("channel"):
-			var v: float = volumes[p.get_meta("channel")]
-			if v <= 0:
-				p.stop()
-			else:
-				p.volume_db = linear_to_db(v)
-	if volumes["music"] == 0:
-		music_running = false
-		pending = pending.filter(func(x): return x["channel"] != "music")
-	elif previous == 0 and enabled and not hidden:
-		next_note = clock + .05
-		music_running = true
-
+	if not music: return
+	music.volume_db = linear_to_db(maxf(.00001,volumes["music"]*.45))
+	music.stream_paused = hidden or not enabled or volumes["music"]<=0
+	steps.volume_db = linear_to_db(maxf(.00001,volumes["effects"]*.24))
+	if volumes["effects"]<=0:
+		steps.stop()
+		for player in players: player.stop()
+	else:
+		for player in players:
+			if player.playing: player.volume_db = linear_to_db(volumes["effects"]*player.get_meta("gain",.55))
+	if enabled and not hidden and volumes["music"]>0 and not music.playing: _start_music()
 
 func set_enabled(on: bool) -> bool:
 	enabled = on
+	unlocked = true
 	if not on:
-		music_running = false
-		pending = []
-		for p in _players:
-			p.stop()
-		return false
-	next_note = clock + .05
-	music_running = not hidden and volumes["music"] > 0
-	return true
-
-
-func play(effect := "care") -> void:
-	if not enabled or volumes["effects"] == 0 or hidden:
-		return
-	var notes: Array = EFFECTS.get(effect, EFFECTS["care"])
-	for i in notes.size():
-		pending.append({"at": clock + i * .11, "stream": _sample(notes[i], .28, .22), "channel": "effects"})
-
+		music.stream_paused = true; music_running = false; steps.stop()
+		for player in players: player.stop()
+	else:
+		music.stream_paused = hidden or volumes["music"]<=0
+		if not music.playing: _start_music()
+	return enabled
 
 func visibility(is_hidden: bool) -> void:
 	hidden = is_hidden
-	if not enabled:
-		return
-	if is_hidden:
-		music_running = false
-		pending = []
-		for p in _players:
-			p.stop()
-	else:
-		next_note = clock + .05
-		music_running = volumes["music"] > 0
+	if music: music.stream_paused = hidden or not enabled or volumes["music"]<=0
+	if hidden:
+		if steps: steps.stop()
+		for player in players: player.stop()
+	elif enabled and volumes["music"]>0 and not music.playing: _start_music()
 
-
-func _process(delta: float) -> void:
-	clock += delta
-	if not enabled or hidden:
+func play(effect := "care") -> void:
+	if not enabled or hidden or volumes["effects"]<=0: return
+	var now := Time.get_ticks_msec()
+	if now-int(last_effect.get(effect,-10000))<(65 if effect == "click" else 150): return
+	last_effect[effect] = now
+	var file: String = EFFECTS.get(effect,"click.mp3")
+	for player in players:
+		if player.playing: continue
+		player.stream = _stream(file)
+		var gain := .35 if effect in ["click","harvest","store","sit","stand"] else .55
+		player.set_meta("gain",gain)
+		player.volume_db = linear_to_db(volumes["effects"]*gain)
+		player.play()
 		return
-	if music_running:
-		if next_note < clock:
-			next_note = clock + .05
-		while next_note < clock + 1.5:
-			pending.append({"at": next_note, "stream": _sample(60 + MELODY[step % MELODY.size()], 1.1, .11), "channel": "music"})
-			if step % 4 == 0:
-				pending.append({"at": next_note, "stream": _sample(48 + (0 if step % 16 < 8 else 5), 2.4, .055), "channel": "music"})
-			step += 1
-			next_note += .8
-	var due := pending.filter(func(x): return x["at"] <= clock)
-	pending = pending.filter(func(x): return x["at"] > clock)
-	for x in due:
-		_play_now(x["stream"], x["channel"])
+
+func _process(_dt: float) -> void:
+	if not world or not world.player: return
+	var at := world.player.position
+	var moving := has_position and Vector2(at.x-last_position.x,at.z-last_position.z).length()>.001 and world.enabled and not world.suspended and not world.activities.seated
+	last_position = at; has_position = true
+	if not moving or not enabled or hidden or volumes["effects"]<=0:
+		steps.stop(); return
+	if not scanned_wood:
+		for object in world.prop_objects:
+			if object.get_meta("prop",{}).get("asset","") == "stone_wood_steps": wood_areas.append(Vector2(object.position.x,object.position.z))
+		scanned_wood = true
+	var wooden := wood_areas.any(func(point): return point.distance_squared_to(Vector2(at.x,at.z))<3.0)
+	var file := "snow.mp3" if Params.MAP_THEME == "christmas" else "wood.mp3" if wooden or at.y-world.T(at.x,at.z)>.15 else "walk.mp3"
+	if steps.get_meta("file","") != file:
+		steps.stream = _stream(file).duplicate()
+		steps.stream.loop = true
+		steps.set_meta("file",file)
+	if not steps.playing:
+		steps.volume_db = linear_to_db(volumes["effects"]*.24)
+		steps.play()

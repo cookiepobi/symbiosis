@@ -43,7 +43,10 @@ func _part(parent: Node3D, geo: ThreeGeo, mat: Material, pos := Vector3.ZERO, sc
 	return m
 
 
-static func build(cat: Dictionary) -> CatModel:
+## Blender 모델(newcat3.glb)이 있으면 그 모델로, 아니면 아래 코드 고양이로 (웹 buildCat)
+static func build(cat: Dictionary, procedural := false) -> CatModel:
+	if not procedural and ModelCat.ready():
+		return ModelCat.build_model(cat)
 	var m := CatModel.new()
 	m._build(cat)
 	return m
@@ -157,7 +160,8 @@ static func _lerp(a: float, b: float, t: float) -> float:
 
 
 ## 웹 root.userData.tick과 같은 계산
-func tick(t: float, activity := "idle", moving := false, dt := 1.0 / 60.0) -> void:
+## animate=false: 화면 밖 등으로 이번 프레임 뼈대 갱신을 건너뜀 (모델 고양이만 사용, 시간은 모아 두었다가 다음 갱신에 반영)
+func tick(t: float, activity := "idle", moving := false, dt := 1.0 / 60.0, _animate := true) -> void:
 	var s := t + t0
 	var blend := 1.0 - exp(-minf(.05, dt) * 9.0)
 	walk_blend = _lerp(walk_blend, 1.0 if moving else 0.0, blend)

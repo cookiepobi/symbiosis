@@ -1,0 +1,21 @@
+{
+  "pack_sha256": "b83024d82a4bd5d2b83e9c1febcb816a6e5b8ae428180dec9afb08dbefa44ffd",
+  "pack_size": 273404888,
+  "parts": [
+    {
+      "url": "index.pck.0?v=b83024d82a4b",
+      "size": 95000000
+    },
+    {
+      "url": "index.pck.1?v=b83024d82a4b",
+      "size": 95000000
+    },
+    {
+      "url": "index.pck.2?v=b83024d82a4b",
+      "size": 83404888
+    }
+  ],
+  "source_commit": "0e16aeef259f6a7dd57b15a33035b7134b08b114",
+  "source_branch": "godot-ui-261201",
+  "release": "2026-12-04-stitch-inset"
+}

@@ -17,6 +17,7 @@ global uniform float fog_far;
 
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform float opacity = 1.0;
+uniform bool portrait_mode = false;
 uniform bool lit = true;           // false = MeshBasicMaterial
 uniform bool use_map = false;
 uniform sampler2D map : source_color, filter_linear_mipmap, repeat_enable;
@@ -27,6 +28,10 @@ uniform bool emissive_from_map = false;
 uniform bool use_fog = true;
 uniform float alpha_test = 0.0;
 uniform float view_bias = 0.0;   // three polygonOffset 대신 카메라 쪽으로 살짝 당김
+uniform bool smooth_light = false;  // true = MeshStandardMaterial처럼 매끈한 N·L (glTF 사람 캐릭터)
+uniform bool use_vertex_color = false;  // glTF COLOR_0 (three vertexColors)
+uniform float tex_saturation = 1.0;  // 웹 world.js softenTexture: 바닥 텍스처 채도·밝기 (sRGB에서)
+uniform float tex_brightness = 1.0;
 
 varying float fog_depth;
 
@@ -52,23 +57,37 @@ void vertex() {
 void fragment() {
 	// Compatibility 렌더러(OUTPUT_IS_SRGB)는 색을 sRGB 그대로 다루므로 직접 선형으로 바꿔 계산한다
 	vec4 tex = use_map ? texture(map, UV * map_repeat) : vec4(1.0);
+	if (use_map && (tex_saturation != 1.0 || tex_brightness != 1.0)) {
+		vec3 s = OUTPUT_IS_SRGB ? tex.rgb : lin_to_srgb(tex.rgb);
+		float y = dot(s, vec3(0.299, 0.587, 0.114));
+		s = clamp((vec3(y) + (s - vec3(y)) * tex_saturation) * tex_brightness, vec3(0.0), vec3(1.0));
+		tex.rgb = OUTPUT_IS_SRGB ? s : srgb_to_lin(s);
+	}
 	vec3 tex_rgb = OUTPUT_IS_SRGB ? srgb_to_lin(tex.rgb) : tex.rgb;
 	vec3 base_rgb = OUTPUT_IS_SRGB ? srgb_to_lin(albedo.rgb) : albedo.rgb;
 	vec3 diffuse = base_rgb * tex_rgb;
+	if (use_vertex_color) diffuse *= COLOR.rgb;   // glTF 버텍스 컬러는 선형 값 그대로
 	float alpha = albedo.a * opacity * tex.a;
 	if (alpha_test > 0.0 && alpha < alpha_test) discard;
 	vec3 color = diffuse;
 	if (lit) {
 		vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 		vec3 irradiance = mix(hemi_ground, hemi_sky, 0.5 * n.y + 0.5);
-		vec3 direct = toon_grad(dot(n, dir1_dir) * 0.5 + 0.5) * dir1_color
-			+ toon_grad(dot(n, dir2_dir) * 0.5 + 0.5) * dir2_color;
+		vec3 direct = smooth_light
+			? max(dot(n, dir1_dir), 0.0) * dir1_color + max(dot(n, dir2_dir), 0.0) * dir2_color
+			: toon_grad(dot(n, dir1_dir) * 0.5 + 0.5) * dir1_color + toon_grad(dot(n, dir2_dir) * 0.5 + 0.5) * dir2_color;
 		color = (irradiance + direct) * diffuse / PI;
 		vec3 em = OUTPUT_IS_SRGB ? srgb_to_lin(emissive) : emissive;
 		color += em * emissive_intensity * (emissive_from_map ? tex_rgb : vec3(1.0));
 	}
 	vec3 srgb = lin_to_srgb(clamp(color, vec3(0.0), vec3(1.0)));
-	if (use_fog && fog_far > 0.0) {
+	if (portrait_mode) {
+		vec3 painted = lin_to_srgb(clamp(diffuse, vec3(0.0), vec3(1.0)));
+		float key = dot(normalize(NORMAL), normalize(vec3(-0.45, 0.65, 0.8)));
+		float band = key > 0.5 ? 1.06 : (key > -0.15 ? 0.97 : 0.87);
+		srgb = clamp(mix(painted, sqrt(painted), 0.14) * band * vec3(1.02,1.0,0.96), vec3(0.0),vec3(1.0));
+	}
+	if (use_fog && fog_far > 0.0 && !portrait_mode) {
 		srgb = mix(srgb, fog_color, smoothstep(fog_near, fog_far, fog_depth));
 	}
 	ALBEDO = OUTPUT_IS_SRGB ? srgb : srgb_to_lin(srgb);

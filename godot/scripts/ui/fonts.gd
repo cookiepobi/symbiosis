@@ -1,10 +1,23 @@
 class_name Fonts
 extends RefCounted
-## 제목·버튼·주요 표시: Jua(귀여운 글꼴), 본문: 고운돋움. 둘 다 SIL OFL.
-## 이모지는 시스템 이모지 글꼴로 대체(Windows: Segoe UI Emoji).
+## UI 글꼴: 사용자 선택 C안. 제목·버튼은 배민 주아, 본문은 고운돋움 (모두 SIL OFL 1.1).
+## 이모지는 Noto Color Emoji(웹) / 시스템 이모지 글꼴로 대체.
+const TITLE_PATH := "res://assets/fonts/Jua-Regular.ttf"
+const BODY_PATH := "res://assets/fonts/GowunDodum-Regular.ttf"
+const EMOJI_PATH := "res://assets/fonts/NotoColorEmoji.ttf"
+
+const DISPLAY_PATH := TITLE_PATH
 
 static var _title: Font
 static var _body: Font
+static var _display: Font
+
+
+## 창 제목·이름표·큰 숫자에만 쓰는 둥근 글꼴 (모여봐요 동물의 숲처럼 제목은 둥글게, 나머지는 깔끔하게)
+static func display() -> Font:
+	if _display == null:
+		_display = _make(DISPLAY_PATH)
+	return _display
 
 
 static func _fallbacks() -> Array[Font]:
@@ -12,20 +25,29 @@ static func _fallbacks() -> Array[Font]:
 	sys.font_names = PackedStringArray(["Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", "sans-serif"])
 	var emoji := SystemFont.new()
 	emoji.font_names = PackedStringArray(["Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji"])
-	return [emoji, sys]
+	var out: Array[Font] = []
+	# 웹은 시스템 글꼴을 못 쓰므로 Noto Color Emoji(OFL)를 함께 넣어 모든 기기에서 같은 이모지로
+	if ResourceLoader.exists(EMOJI_PATH):
+		out.append(load(EMOJI_PATH))
+	out.append(load("res://assets/fonts/GowunDodum-Regular.ttf"))   # 없는 기호(①, ⓘ 등)
+	out.append(sys)
+	out.append(emoji)
+	return out
+
+
+static func _make(path: String) -> Font:
+	var f: FontFile = (load(path) as FontFile).duplicate()
+	f.fallbacks = _fallbacks()
+	return f
 
 
 static func title() -> Font:
 	if _title == null:
-		var f: FontFile = (load("res://assets/fonts/Jua-Regular.ttf") as FontFile).duplicate()
-		f.fallbacks = _fallbacks()
-		_title = f
+		_title = _make(TITLE_PATH)
 	return _title
 
 
 static func body() -> Font:
 	if _body == null:
-		var f: FontFile = (load("res://assets/fonts/GowunDodum-Regular.ttf") as FontFile).duplicate()
-		f.fallbacks = _fallbacks()
-		_body = f
+		_body = _make(BODY_PATH)
 	return _body

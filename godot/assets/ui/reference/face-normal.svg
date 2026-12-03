@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="2048" viewBox="0 0 2048 2048"><!-- Dedicated UI illustration face, aligned to newcat4 UV coordinates. -->
+ <g fill="#513720"><ellipse cx="772" cy="927" rx="56" ry="73"/><ellipse cx="1277" cy="927" rx="56" ry="73"/></g>
+ <path d="M1004 1007Q1024 1002 1045 1007L1025 1030Z" fill="#e5ae99"/>
+ <g fill="none" stroke="#68482b" stroke-width="14" stroke-linecap="round"><path d="M1024 1030V1065M960 1070Q990 1106 1024 1065Q1055 1106 1089 1070"/>
+ <path d="M535 970L642 990M520 1050L633 1050M541 1131L643 1110M1403 992L1512 971M1411 1050L1527 1050M1405 1110L1510 1131"/></g></svg>
