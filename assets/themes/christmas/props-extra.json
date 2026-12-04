@@ -80,367 +80,395 @@
   },
   {
    "asset": "snowcat_kitten",
-   "x": 6.951,
-   "z": 11.053,
+   "x": 7.116,
+   "z": 10.948,
    "ry": -0.598,
-   "s": 0.18,
+   "s": 0.24,
    "on": {
     "asset": "stone_wall_straight",
     "x": 6.47,
     "z": 11.36
    },
-   "lift": 0.923
+   "lift": 0.854,
+   "tint": "#cddbef"
   },
   {
    "asset": "snowcat_kitten",
-   "x": 6.703,
-   "z": 11.212,
+   "x": 6.785,
+   "z": 11.159,
    "ry": -0.598,
-   "s": 0.18,
+   "s": 0.24,
    "on": {
     "asset": "stone_wall_straight",
     "x": 6.47,
     "z": 11.36
    },
-   "lift": 0.921
+   "lift": 0.921,
+   "tint": "#cddbef"
   },
   {
    "asset": "snowcat_kitten",
    "x": 6.454,
    "z": 11.37,
    "ry": -0.598,
-   "s": 0.18,
+   "s": 0.24,
    "on": {
     "asset": "stone_wall_straight",
     "x": 6.47,
     "z": 11.36
    },
-   "lift": 0.924
+   "lift": 0.924,
+   "tint": "#cddbef"
   },
   {
    "asset": "snowcat_kitten",
-   "x": 6.206,
-   "z": 11.528,
+   "x": 6.124,
+   "z": 11.581,
    "ry": -0.598,
-   "s": 0.18,
+   "s": 0.24,
    "on": {
     "asset": "stone_wall_straight",
     "x": 6.47,
     "z": 11.36
    },
-   "lift": 0.918
+   "lift": 0.851,
+   "tint": "#cddbef"
   },
   {
    "asset": "snowcat_kitten",
-   "x": 5.958,
-   "z": 11.686,
+   "x": 5.793,
+   "z": 11.792,
    "ry": -0.598,
-   "s": 0.18,
+   "s": 0.24,
    "on": {
     "asset": "stone_wall_straight",
     "x": 6.47,
     "z": 11.36
    },
-   "lift": 0.928
+   "lift": 0.854,
+   "tint": "#cddbef"
   },
   {
    "asset": "snowcat_kitten",
-   "x": 8.613,
-   "z": 9.583,
+   "x": 8.682,
+   "z": 9.513,
    "ry": -0.46,
-   "s": 0.18,
+   "s": 0.24,
    "on": {
     "asset": "stone_wall_straight",
     "x": 8.42,
     "z": 9.78
    },
-   "lift": 0.921
+   "lift": 0.921,
+   "tint": "#cddbef"
   },
   {
    "asset": "snowcat_kitten",
    "x": 8.407,
    "z": 9.793,
    "ry": -0.46,
-   "s": 0.18,
+   "s": 0.24,
    "on": {
     "asset": "stone_wall_straight",
     "x": 8.42,
     "z": 9.78
    },
-   "lift": 0.924
+   "lift": 0.924,
+   "tint": "#cddbef"
   },
   {
    "asset": "snowcat_kitten",
-   "x": 8.201,
-   "z": 10.003,
+   "x": 8.132,
+   "z": 10.073,
    "ry": -0.46,
-   "s": 0.18,
+   "s": 0.24,
    "on": {
     "asset": "stone_wall_straight",
     "x": 8.42,
     "z": 9.78
    },
-   "lift": 0.918
+   "lift": 0.851,
+   "tint": "#cddbef"
   },
   {
    "asset": "snowcat_kitten",
-   "x": -7.195,
-   "z": 10.047,
+   "x": -7.233,
+   "z": 10.016,
    "ry": 0.524,
-   "s": 0.18,
+   "s": 0.24,
    "on": {
     "asset": "stone_wall_straight",
     "x": -6.56,
     "z": 10.57
    },
-   "lift": 0.882
+   "lift": 0.858,
+   "tint": "#cddbef"
   },
   {
    "asset": "snowcat_kitten",
-   "x": -6.968,
-   "z": 10.234,
+   "x": -6.93,
+   "z": 10.265,
    "ry": 0.524,
-   "s": 0.18,
+   "s": 0.24,
    "on": {
     "asset": "stone_wall_straight",
     "x": -6.56,
     "z": 10.57
    },
-   "lift": 0.929
+   "lift": 0.854,
+   "tint": "#cddbef"
   },
   {
    "asset": "snowcat_kitten",
-   "x": -1.614,
-   "z": 13.373,
+   "x": -1.858,
+   "z": 13.345,
    "ry": 0.883,
-   "s": 0.18,
+   "s": 0.24,
    "on": {
     "asset": "stone_retaining_wall",
     "x": -1.4,
     "z": 13.4
    },
-   "lift": 1.388
+   "lift": 1.37,
+   "tint": "#cddbef"
   },
   {
    "asset": "snowcat_kitten",
-   "x": -1.322,
-   "z": 13.407,
+   "x": -1.468,
+   "z": 13.39,
    "ry": 0.883,
-   "s": 0.18,
+   "s": 0.24,
    "on": {
     "asset": "stone_retaining_wall",
     "x": -1.4,
     "z": 13.4
    },
-   "lift": 1.39
+   "lift": 1.39,
+   "tint": "#cddbef"
   },
   {
    "asset": "snowcat_kitten",
-   "x": -1.03,
-   "z": 13.441,
+   "x": -1.078,
+   "z": 13.436,
    "ry": 0.883,
-   "s": 0.18,
+   "s": 0.24,
    "on": {
     "asset": "stone_retaining_wall",
     "x": -1.4,
     "z": 13.4
    },
-   "lift": 1.39
+   "lift": 1.39,
+   "tint": "#cddbef"
   },
   {
    "asset": "snowcat_kitten",
-   "x": -0.737,
-   "z": 13.476,
+   "x": -0.689,
+   "z": 13.481,
    "ry": 0.883,
-   "s": 0.18,
+   "s": 0.24,
    "on": {
     "asset": "stone_retaining_wall",
     "x": -1.4,
     "z": 13.4
    },
-   "lift": 1.379
+   "lift": 1.255,
+   "tint": "#cddbef"
   },
   {
    "asset": "snowcat_kitten",
-   "x": -0.445,
-   "z": 13.51,
+   "x": -0.299,
+   "z": 13.527,
    "ry": 0.883,
-   "s": 0.18,
+   "s": 0.24,
    "on": {
     "asset": "stone_retaining_wall",
     "x": -1.4,
     "z": 13.4
    },
-   "lift": 1.242
+   "lift": 1.393,
+   "tint": "#cddbef"
   },
   {
    "asset": "snowcat_kitten",
-   "x": -0.153,
-   "z": 13.544,
+   "x": 0.091,
+   "z": 13.572,
    "ry": 0.883,
-   "s": 0.18,
+   "s": 0.24,
    "on": {
     "asset": "stone_retaining_wall",
     "x": -1.4,
     "z": 13.4
    },
-   "lift": 1.393
+   "lift": 1.393,
+   "tint": "#cddbef"
   },
   {
    "asset": "snowcat_kitten",
-   "x": 17.067,
-   "z": 14.625,
+   "x": 16.969,
+   "z": 14.622,
    "ry": 0.943,
-   "s": 0.18,
+   "s": 0.24,
    "on": {
     "asset": "stone_retaining_wall",
     "x": 18.4,
     "z": 14.66
    },
-   "lift": 1.376
+   "lift": 1.393,
+   "tint": "#cddbef"
   },
   {
    "asset": "snowcat_kitten",
    "x": 17.361,
    "z": 14.632,
    "ry": 0.943,
-   "s": 0.18,
+   "s": 0.24,
    "on": {
     "asset": "stone_retaining_wall",
     "x": 18.4,
     "z": 14.66
    },
-   "lift": 1.244
+   "lift": 1.244,
+   "tint": "#cddbef"
   },
   {
    "asset": "snowcat_kitten",
-   "x": 17.655,
-   "z": 14.64,
+   "x": 17.753,
+   "z": 14.642,
    "ry": 0.943,
-   "s": 0.18,
+   "s": 0.24,
    "on": {
     "asset": "stone_retaining_wall",
     "x": 18.4,
     "z": 14.66
    },
-   "lift": 1.252
+   "lift": 1.37,
+   "tint": "#cddbef"
   },
   {
    "asset": "snowcat_kitten",
-   "x": 8.123,
-   "z": 20.643,
+   "x": 8.213,
+   "z": 20.605,
    "ry": -0.702,
-   "s": 0.18,
+   "s": 0.24,
    "on": {
     "asset": "stone_wall_low",
     "x": 7.84,
     "z": 20.73
    },
-   "lift": 0.566
+   "lift": 0.571,
+   "tint": "#cddbef"
   },
   {
    "asset": "snowcat_kitten",
    "x": 7.852,
    "z": 20.757,
    "ry": -0.702,
-   "s": 0.18,
+   "s": 0.24,
    "on": {
     "asset": "stone_wall_low",
     "x": 7.84,
     "z": 20.73
    },
-   "lift": 0.55
+   "lift": 0.55,
+   "tint": "#cddbef"
   },
   {
    "asset": "snowcat_kitten",
-   "x": 7.581,
-   "z": 20.872,
+   "x": 7.49,
+   "z": 20.91,
    "ry": -0.702,
-   "s": 0.18,
+   "s": 0.24,
    "on": {
     "asset": "stone_wall_low",
     "x": 7.84,
     "z": 20.73
    },
-   "lift": 0.641
+   "lift": 0.564,
+   "tint": "#cddbef"
   },
   {
    "asset": "snowcat_kitten",
-   "x": 6.738,
+   "x": 6.591,
    "z": -11.702,
    "ry": 0.96,
-   "s": 0.18,
+   "s": 0.24,
    "on": {
     "asset": "stone_retaining_wall",
     "x": 6.4,
     "z": -11.7
    },
-   "lift": 1.39
+   "lift": 1.39,
+   "tint": "#cddbef"
   },
   {
    "asset": "snowcat_kitten",
-   "x": 7.032,
+   "x": 6.983,
    "z": -11.702,
    "ry": 0.96,
-   "s": 0.18,
+   "s": 0.24,
    "on": {
     "asset": "stone_retaining_wall",
     "x": 6.4,
     "z": -11.7
    },
-   "lift": 1.38
+   "lift": 1.38,
+   "tint": "#cddbef"
   },
   {
    "asset": "snowcat_kitten",
-   "x": 7.327,
+   "x": 7.376,
    "z": -11.702,
    "ry": 0.96,
-   "s": 0.18,
+   "s": 0.24,
    "on": {
     "asset": "stone_retaining_wall",
     "x": 6.4,
     "z": -11.7
    },
-   "lift": 1.242
+   "lift": 1.242,
+   "tint": "#cddbef"
   },
   {
    "asset": "snowcat_kitten",
-   "x": 7.621,
+   "x": 7.768,
    "z": -11.702,
    "ry": 0.96,
-   "s": 0.18,
+   "s": 0.24,
    "on": {
     "asset": "stone_retaining_wall",
     "x": 6.4,
     "z": -11.7
    },
-   "lift": 1.393
+   "lift": 1.393,
+   "tint": "#cddbef"
   },
   {
    "asset": "snowcat_kitten",
-   "x": -16.644,
-   "z": 11.269,
+   "x": -16.692,
+   "z": 11.26,
    "ry": 0.831,
-   "s": 0.18,
+   "s": 0.24,
    "on": {
     "asset": "stone_retaining_wall",
     "x": -16.5,
     "z": 11.3
    },
-   "lift": 1.388
+   "lift": 1.388,
+   "tint": "#cddbef"
   },
   {
    "asset": "snowcat_kitten",
-   "x": -16.355,
-   "z": 11.327,
+   "x": -16.307,
+   "z": 11.337,
    "ry": 0.831,
-   "s": 0.18,
+   "s": 0.24,
    "on": {
     "asset": "stone_retaining_wall",
     "x": -16.5,
     "z": 11.3
    },
-   "lift": 1.39
+   "lift": 1.39,
+   "tint": "#cddbef"
   }
  ]
 }

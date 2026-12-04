@@ -238,6 +238,7 @@ export class World {
     props.forEach((item, i) => {
       const obj = objs[i]; if (!obj) return;
       if (i < baseCount) obj.userData.propIndex = i; else obj.userData.themeExtra = true;
+      if (item.tint) obj.traverse(c => { if (c.isMesh) { c.material = c.material.clone(); c.material.color.set(item.tint); } });   // 색 살짝 입히기 (흰 눈 위 미니 눈사람이 묻히지 않게)
       obj.position.y = this.propY(item); this.scene.add(obj); this.propObjects.push(obj);
       const blades = obj.getObjectByName('blades'); if (blades) this.spinners.push(blades);   // 풍차 날개: 매 프레임 회전
       const box = propCollider(item);
