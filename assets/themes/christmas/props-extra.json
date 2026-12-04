@@ -77,6 +77,370 @@
    "z": 20.5,
    "ry": 0.0,
    "s": 0.28
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": 6.951,
+   "z": 11.053,
+   "ry": -0.598,
+   "s": 0.18,
+   "on": {
+    "asset": "stone_wall_straight",
+    "x": 6.47,
+    "z": 11.36
+   },
+   "lift": 0.923
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": 6.703,
+   "z": 11.212,
+   "ry": -0.598,
+   "s": 0.18,
+   "on": {
+    "asset": "stone_wall_straight",
+    "x": 6.47,
+    "z": 11.36
+   },
+   "lift": 0.921
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": 6.454,
+   "z": 11.37,
+   "ry": -0.598,
+   "s": 0.18,
+   "on": {
+    "asset": "stone_wall_straight",
+    "x": 6.47,
+    "z": 11.36
+   },
+   "lift": 0.924
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": 6.206,
+   "z": 11.528,
+   "ry": -0.598,
+   "s": 0.18,
+   "on": {
+    "asset": "stone_wall_straight",
+    "x": 6.47,
+    "z": 11.36
+   },
+   "lift": 0.918
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": 5.958,
+   "z": 11.686,
+   "ry": -0.598,
+   "s": 0.18,
+   "on": {
+    "asset": "stone_wall_straight",
+    "x": 6.47,
+    "z": 11.36
+   },
+   "lift": 0.928
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": 8.613,
+   "z": 9.583,
+   "ry": -0.46,
+   "s": 0.18,
+   "on": {
+    "asset": "stone_wall_straight",
+    "x": 8.42,
+    "z": 9.78
+   },
+   "lift": 0.921
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": 8.407,
+   "z": 9.793,
+   "ry": -0.46,
+   "s": 0.18,
+   "on": {
+    "asset": "stone_wall_straight",
+    "x": 8.42,
+    "z": 9.78
+   },
+   "lift": 0.924
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": 8.201,
+   "z": 10.003,
+   "ry": -0.46,
+   "s": 0.18,
+   "on": {
+    "asset": "stone_wall_straight",
+    "x": 8.42,
+    "z": 9.78
+   },
+   "lift": 0.918
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": -7.195,
+   "z": 10.047,
+   "ry": 0.524,
+   "s": 0.18,
+   "on": {
+    "asset": "stone_wall_straight",
+    "x": -6.56,
+    "z": 10.57
+   },
+   "lift": 0.882
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": -6.968,
+   "z": 10.234,
+   "ry": 0.524,
+   "s": 0.18,
+   "on": {
+    "asset": "stone_wall_straight",
+    "x": -6.56,
+    "z": 10.57
+   },
+   "lift": 0.929
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": -1.614,
+   "z": 13.373,
+   "ry": 0.883,
+   "s": 0.18,
+   "on": {
+    "asset": "stone_retaining_wall",
+    "x": -1.4,
+    "z": 13.4
+   },
+   "lift": 1.388
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": -1.322,
+   "z": 13.407,
+   "ry": 0.883,
+   "s": 0.18,
+   "on": {
+    "asset": "stone_retaining_wall",
+    "x": -1.4,
+    "z": 13.4
+   },
+   "lift": 1.39
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": -1.03,
+   "z": 13.441,
+   "ry": 0.883,
+   "s": 0.18,
+   "on": {
+    "asset": "stone_retaining_wall",
+    "x": -1.4,
+    "z": 13.4
+   },
+   "lift": 1.39
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": -0.737,
+   "z": 13.476,
+   "ry": 0.883,
+   "s": 0.18,
+   "on": {
+    "asset": "stone_retaining_wall",
+    "x": -1.4,
+    "z": 13.4
+   },
+   "lift": 1.379
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": -0.445,
+   "z": 13.51,
+   "ry": 0.883,
+   "s": 0.18,
+   "on": {
+    "asset": "stone_retaining_wall",
+    "x": -1.4,
+    "z": 13.4
+   },
+   "lift": 1.242
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": -0.153,
+   "z": 13.544,
+   "ry": 0.883,
+   "s": 0.18,
+   "on": {
+    "asset": "stone_retaining_wall",
+    "x": -1.4,
+    "z": 13.4
+   },
+   "lift": 1.393
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": 17.067,
+   "z": 14.625,
+   "ry": 0.943,
+   "s": 0.18,
+   "on": {
+    "asset": "stone_retaining_wall",
+    "x": 18.4,
+    "z": 14.66
+   },
+   "lift": 1.376
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": 17.361,
+   "z": 14.632,
+   "ry": 0.943,
+   "s": 0.18,
+   "on": {
+    "asset": "stone_retaining_wall",
+    "x": 18.4,
+    "z": 14.66
+   },
+   "lift": 1.244
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": 17.655,
+   "z": 14.64,
+   "ry": 0.943,
+   "s": 0.18,
+   "on": {
+    "asset": "stone_retaining_wall",
+    "x": 18.4,
+    "z": 14.66
+   },
+   "lift": 1.252
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": 8.123,
+   "z": 20.643,
+   "ry": -0.702,
+   "s": 0.18,
+   "on": {
+    "asset": "stone_wall_low",
+    "x": 7.84,
+    "z": 20.73
+   },
+   "lift": 0.566
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": 7.852,
+   "z": 20.757,
+   "ry": -0.702,
+   "s": 0.18,
+   "on": {
+    "asset": "stone_wall_low",
+    "x": 7.84,
+    "z": 20.73
+   },
+   "lift": 0.55
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": 7.581,
+   "z": 20.872,
+   "ry": -0.702,
+   "s": 0.18,
+   "on": {
+    "asset": "stone_wall_low",
+    "x": 7.84,
+    "z": 20.73
+   },
+   "lift": 0.641
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": 6.738,
+   "z": -11.702,
+   "ry": 0.96,
+   "s": 0.18,
+   "on": {
+    "asset": "stone_retaining_wall",
+    "x": 6.4,
+    "z": -11.7
+   },
+   "lift": 1.39
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": 7.032,
+   "z": -11.702,
+   "ry": 0.96,
+   "s": 0.18,
+   "on": {
+    "asset": "stone_retaining_wall",
+    "x": 6.4,
+    "z": -11.7
+   },
+   "lift": 1.38
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": 7.327,
+   "z": -11.702,
+   "ry": 0.96,
+   "s": 0.18,
+   "on": {
+    "asset": "stone_retaining_wall",
+    "x": 6.4,
+    "z": -11.7
+   },
+   "lift": 1.242
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": 7.621,
+   "z": -11.702,
+   "ry": 0.96,
+   "s": 0.18,
+   "on": {
+    "asset": "stone_retaining_wall",
+    "x": 6.4,
+    "z": -11.7
+   },
+   "lift": 1.393
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": -16.644,
+   "z": 11.269,
+   "ry": 0.831,
+   "s": 0.18,
+   "on": {
+    "asset": "stone_retaining_wall",
+    "x": -16.5,
+    "z": 11.3
+   },
+   "lift": 1.388
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": -16.355,
+   "z": 11.327,
+   "ry": 0.831,
+   "s": 0.18,
+   "on": {
+    "asset": "stone_retaining_wall",
+    "x": -16.5,
+    "z": 11.3
+   },
+   "lift": 1.39
   }
  ]
 }

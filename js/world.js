@@ -257,6 +257,7 @@ export class World {
   greetGrandma() { if (this.grandma?.visible) { this.grandma.userData.human.greet(); this.player.userData.human?.wave?.(); } }
   /* 에셋 높이: 지형 높이 + 마당 잔디 두께. 축대·계단은 경계에 걸치므로 아래층 높이에 세움 */
   propY(item) {
+    if (item.on) return this.propY(item.on) + (item.lift ?? 0);   // 다른 에셋 위에 올린 것 (예: 돌담 위 미니 눈사람)
     const low = item.asset === 'stone_retaining_wall' || item.asset === 'stone_wood_steps';
     const base = low ? Math.min(this.T(item.x, item.z - 2.2), this.T(item.x, item.z + 2.2)) : this.T(item.x, item.z);
     return base + this.groundY(item.x, item.z);
