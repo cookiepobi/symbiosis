@@ -32,7 +32,7 @@ function edgeAttr(g, r) {
   g.setAttribute('edgeDist', new THREE.BufferAttribute(a, 1));
 }
 /* 길 가장자리 들쭉날쭉하게: 가장자리에서 일정 거리 안쪽은 월드 좌표 노이즈로 잘라 냄 → 아래 눈 바닥이 드러남 */
-function softEdge(mat, amp = 0.55) {
+function softEdge(mat, amp = 0.55, soft = 0.32) {
   mat.onBeforeCompile = sh => {
     sh.uniforms.edgeAmp = { value: amp };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float edgeDist; varying float vEdge; varying vec2 vWXZ;')
@@ -44,9 +44,15 @@ float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
 float nz = vn(vWXZ * 0.9) * 0.6 + vn(vWXZ * 2.6) * 0.3 + vn(vWXZ * 7.0) * 0.1;
-if (vEdge < edgeAmp * (0.15 + nz)) discard;`);
+float thr = edgeAmp * (0.15 + nz);
+float edgeA = smoothstep(thr, thr + edgeSoft, vEdge);   // 가장자리 띠: 길이 점점 옅어져 아래 눈이 비침 (교차로에선 다른 길이 비쳐서 티 안 남)
+if (edgeA < 0.02) discard;`)
+      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= edgeA;');
+    sh.uniforms.edgeSoft = { value: soft };
+    sh.fragmentShader = sh.fragmentShader.replace('uniform float edgeAmp;', 'uniform float edgeAmp; uniform float edgeSoft;');
   };
-  mat.customProgramCacheKey = () => 'softEdge' + amp;
+  mat.transparent = true;
+  mat.customProgramCacheKey = () => 'softEdge' + amp + '/' + soft;
   mat.needsUpdate = true;
 }
 // 집사 이동 속도(게임 단위/초). 예전 6.2 → Blender 캐릭터 걷기 동작과 어울리게 줄임

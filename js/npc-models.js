@@ -18,7 +18,7 @@ const HEIGHT_SPREAD = 2;     // 1 = 모델 원래 키 차이 그대로(±3%쯤),
 const FACE_MATERIAL = 'Body_baked_0';
 const TURN_SPEED = 8;        // 집사 쪽으로 돌아보는 빠르기
 const WALK_URL = new URL('../assets/models/characters/npc_walk.json', import.meta.url).href;
-const WANDER = { rx: 2.6, rz: 1.3, pace: 0.65, rest: [2.5, 6] };   // 걸어다니는 범위(처음 자리 기준 타원), 걷는 빠르기 비율, 쉬는 시간(초)
+const WANDER = { rx: 2.6, rz: 1.3, pace: 0.95, rest: [2.5, 6] };   // 걸어다니는 범위(처음 자리 기준 타원), 걷는 빠르기 비율, 쉬는 시간(초)
 let walkData = null;
 
 let chosen = [];             // 이번 판에 쓸 NPC (manifest 항목 + gltf + smile 텍스처)
