@@ -1674,7 +1674,7 @@
    },
    "tris": 4232,
    "collider": "solid",
-   "bytes": 223984,
+   "bytes": 197700,
    "theme": "christmas"
   },
   {
@@ -1702,7 +1702,7 @@
    },
    "tris": 2860,
    "collider": "solid",
-   "bytes": 251892,
+   "bytes": 232936,
    "theme": "christmas"
   },
   {
@@ -1730,7 +1730,7 @@
    },
    "tris": 4822,
    "collider": "solid",
-   "bytes": 438420,
+   "bytes": 409124,
    "theme": "christmas"
   }
  ]
