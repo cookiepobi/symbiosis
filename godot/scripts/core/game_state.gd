@@ -332,7 +332,13 @@ func load_game() -> bool:
 	load_issue = null
 	var raw = storage.get_item(save_key())
 	# Preserve an existing public save when entering the exhibition release for the first time.
-	if raw == null and Params.exhibition: raw = storage.get_item(KEY)
+	if raw == null and Params.exhibition:
+		var legacy = storage.get_item(KEY)
+		if legacy is String:
+			var data = JSON.parse_string(legacy)
+			if data is Dictionary and SaveData.validate(data)=="":
+				data["exhibition"] = true
+				raw = JSON.stringify(data)
 	if raw == null:
 		return false
 	var err := import_save(raw)

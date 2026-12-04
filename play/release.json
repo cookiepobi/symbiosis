@@ -1,40 +1,44 @@
 {
-  "pack_sha256": "afb9b31a136f288725f203309ca3de7c66b856ebafe2fc3e99bacd95caf79797",
-  "pack_size": 273447848,
+  "pack_sha256": "ad9474bab2b7a16a60a573f8b6877f456c1f9a00766175e972060008bac0e757",
+  "pack_size": 284182192,
   "parts": [
     {
-      "url": "index.pck.0?v=afb9b31a136f",
+      "url": "index.pck.0?v=ad9474bab2b7",
       "size": 95000000
     },
     {
-      "url": "index.pck.1?v=afb9b31a136f",
+      "url": "index.pck.1?v=ad9474bab2b7",
       "size": 95000000
     },
     {
-      "url": "index.pck.2?v=afb9b31a136f",
-      "size": 83447848
+      "url": "index.pck.2?v=ad9474bab2b7",
+      "size": 94182192
     }
   ],
   "compressed_parts": [
     {
-      "url": "index.pck.0.gz?v=afb9b31a136f",
+      "url": "index.pck.0.gz?v=ad9474bab2b7",
       "size": 95000000,
-      "transfer_size": 88406129
+      "transfer_size": 88836450
     },
     {
-      "url": "index.pck.1.gz?v=afb9b31a136f",
+      "url": "index.pck.1.gz?v=ad9474bab2b7",
       "size": 95000000,
-      "transfer_size": 93820432
+      "transfer_size": 93101005
     },
     {
-      "url": "index.pck.2.gz?v=afb9b31a136f",
-      "size": 83447848,
-      "transfer_size": 82802661
+      "url": "index.pck.2.gz?v=ad9474bab2b7",
+      "size": 94182192,
+      "transfer_size": 93420279
     }
   ],
-  "compressed_size": 265029222,
+  "compressed_size": 275357734,
   "wasm_size": 39514754,
   "wasm_compressed_size": 10114291,
-  "source_commit": "abca5528ba4cc1d10e530fdc118ddf8b65e69f22",
-  "release": "2026-12-04-ui-insets"
+  "mode": "exhibition",
+  "breed_cooldown_ms": 60000,
+  "growth_ms": 30000,
+  "local_only": false,
+  "ui_scale": 0.8,
+  "starting_coins": 999
 }
