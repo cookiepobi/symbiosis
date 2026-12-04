@@ -25,6 +25,30 @@ function detachShared(root) {
 }
 
 const CAT_SCALE = 0.7;
+/* 둥근 바닥: 가장자리까지 거리(정점마다). 원판은 중심 정점 1개 + 둘레라서 거리는 선형으로 보간됨 */
+function edgeAttr(g, r) {
+  const P = g.attributes.position, a = new Float32Array(P.count);
+  for (let i = 0; i < P.count; i++) a[i] = r - Math.hypot(P.getX(i), P.getZ(i));
+  g.setAttribute('edgeDist', new THREE.BufferAttribute(a, 1));
+}
+/* 길 가장자리 들쭉날쭉하게: 가장자리에서 일정 거리 안쪽은 월드 좌표 노이즈로 잘라 냄 → 아래 눈 바닥이 드러남 */
+function softEdge(mat, amp = 0.55) {
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.edgeAmp = { value: amp };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float edgeDist; varying float vEdge; varying vec2 vWXZ;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEdge = edgeDist; vWXZ = (modelMatrix * vec4(position, 1.0)).xz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+uniform float edgeAmp; varying float vEdge; varying vec2 vWXZ;
+float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }`)
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+float nz = vn(vWXZ * 0.9) * 0.6 + vn(vWXZ * 2.6) * 0.3 + vn(vWXZ * 7.0) * 0.1;
+if (vEdge < edgeAmp * (0.15 + nz)) discard;`);
+  };
+  mat.customProgramCacheKey = () => 'softEdge' + amp;
+  mat.needsUpdate = true;
+}
 // 집사 이동 속도(게임 단위/초). 예전 6.2 → Blender 캐릭터 걷기 동작과 어울리게 줄임
 const PLAYER_SPEED = 3.8;
 const LAWN = 0;   // 둥근 마당 잔디 바닥 두께 (0 = 바닥 없음, 마을 잔디 그대로)
@@ -161,6 +185,7 @@ export class World {
     if (this.layout.ground?.path && !this.roadMats.road) {   // 흙길 텍스처: 띠 너비 1칸, 길이 방향으로 반복
       this.roadMats.road = this.roadMats.sand.clone(); this.roadMats.road.color.set(0xffffff);
       const rm = this.roadMats.road; this.groundTex(this.layout.ground.path, 1, 1, t => { rm.map = t; rm.needsUpdate = true; });   // 반복 크기는 UV(월드 좌표)에서 정함
+      if (THEME === 'christmas') softEdge(rm);   // 겨울: 길 가장자리를 눈이 불규칙하게 덮음 (모동숲 길 타일처럼)
     }
     // 바닥 무늬를 월드 좌표에 고정: 길·광장 조각이 겹치거나 만나는 곳에서도 무늬가 이어짐 (tile = 그림 한 장이 덮는 칸 수)
     const PATH_TILE = 3.2, PLAZA_TILE = 5, GRASS_TILE = 7;
@@ -169,7 +194,7 @@ export class World {
     for (const m of [this.roadMats.road, this.roadMats.sand]) if (m) m.depthWrite = false;
     const M2 = this.roadMats, add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.renderOrder = (mat === M2.road || mat === M2.sand) ? 1 : 2; this.scene.add(m); this.roadMeshes.push(m); return m; };
     const M = M2;
-    const disc = (r, mat, x, y, z, tile) => { const g = new THREE.CircleGeometry(r, 48); g.rotateX(-Math.PI / 2); if (tile) worldUV(g, x, z, tile); return add(g, mat, x, y + this.T(x, z), z); };
+    const disc = (r, mat, x, y, z, tile) => { const g = new THREE.CircleGeometry(r, 48, 0, Math.PI * 2); g.rotateX(-Math.PI / 2); if (tile) worldUV(g, x, z, tile); edgeAttr(g, r); return add(g, mat, x, y + this.T(x, z), z); };
     const G = this.layout.ground ?? {};
     // 텍스처를 쓰는 둥근 바닥은 크기마다 반복 횟수가 달라 재질을 따로 만듦
     const texMat = (base, name, r, tile) => {
@@ -193,17 +218,18 @@ export class World {
     for (const r of roads) {
       const curve = new THREE.CatmullRomCurve3(r.pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal');
       // 길 띠를 가로로도 촘촘히 나누고, 바닥 격자(0.5칸) 사이 높이 중 가장 높은 값에 맞춤 → 절벽 가장자리·계단 비탈에서 잔디가 길을 뚫고 올라오지 않음
-      const n = Math.max(8, Math.ceil(curve.getLength() / 0.3)), C = Math.max(2, Math.ceil(r.w / 0.35)), pos = [], idx = [], uvs = [];
+      const n = Math.max(8, Math.ceil(curve.getLength() / 0.3)), C = Math.max(4, Math.ceil(r.w / 0.25)), pos = [], idx = [], uvs = [], edge = [];
       const hAt = (x, z) => Math.max(this.T(x, z), this.groundMeshY(x, z), this.groundMeshY(x + 0.18, z), this.groundMeshY(x - 0.18, z), this.groundMeshY(x, z + 0.18), this.groundMeshY(x, z - 0.18));
       for (let i = 0; i <= n; i++) {
         const p = curve.getPointAt(i / n), t = curve.getTangentAt(i / n), nx = -t.z * r.w / 2, nz = t.x * r.w / 2;
         for (let j = 0; j <= C; j++) {
           const f = 1 - 2 * j / C, x = p.x + nx * f, z = p.z + nz * f;
           const y = hAt(x, z); pos.push(x, y, z); uvs.push(x / PATH_TILE, (-z + SLOPE_UV * y) / PATH_TILE);   // 비탈에서 흙길 무늬 늘어남 방지
+          edge.push((1 - Math.abs(f)) * r.w / 2);   // 가장자리까지 거리
         }
         if (i) for (let j = 0; j < C; j++) { const a = (i - 1) * (C + 1) + j, b = a + C + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
       }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); g.computeVertexNormals();
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setAttribute('edgeDist', new THREE.Float32BufferAttribute(edge, 1)); g.setIndex(idx); g.computeVertexNormals();
       add(g, M.road ?? M.sand, 0, 0.02, 0);
       for (const [x, z] of [r.pts[0], r.pts[r.pts.length - 1]]) disc(r.w / 2, M.road ?? M.sand, x, 0.02, z, PATH_TILE);   // 둥근 끝
     }
