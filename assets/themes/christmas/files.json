@@ -60,5 +60,8 @@
  "textures/grass_soft.png",
  "textures/dirt_path_soft.png",
  "textures/plaza_hex_beige.png",
- "textures/tex_paw_tile.png"
+ "textures/tex_paw_tile.png",
+ "models/props/snowcat_snuggles.glb",
+ "models/props/snowcat_kitten.glb",
+ "models/props/snowcat_muffler.glb"
 ]

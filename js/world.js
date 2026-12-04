@@ -223,6 +223,13 @@ export class World {
     for (const o of this.propObjects) this.scene.remove(o);
     this.colliders = this.colliders.filter(c => !this.propColliders.includes(c));
     this.propObjects = []; this.propColliders = []; this.spinners = [];
+    // 크리스마스 맵에만 더하는 소품 (assets/themes/christmas/props-extra.json: 고양이 눈사람 등). 맵 편집 데이터에는 안 들어감
+    const baseCount = props.length;
+    if (THEME) {
+      this.themeExtras ??= await fetch(new URL(`../assets/themes/${THEME}/props-extra.json`, import.meta.url), { cache: 'no-store' })
+        .then(r => (r.ok ? r.json() : {})).then(j => j.props ?? []).catch(() => []);
+      props = props.concat(this.themeExtras);
+    }
     if (!props.length) return;
     await loadCatalog();
     const token = this.propsToken = {};
@@ -230,7 +237,8 @@ export class World {
     if (token !== this.propsToken) return;   // 그 사이 다시 불러왔으면 버림
     props.forEach((item, i) => {
       const obj = objs[i]; if (!obj) return;
-      obj.userData.propIndex = i; obj.position.y = this.propY(item); this.scene.add(obj); this.propObjects.push(obj);
+      if (i < baseCount) obj.userData.propIndex = i; else obj.userData.themeExtra = true;
+      obj.position.y = this.propY(item); this.scene.add(obj); this.propObjects.push(obj);
       const blades = obj.getObjectByName('blades'); if (blades) this.spinners.push(blades);   // 풍차 날개: 매 프레임 회전
       const box = propCollider(item);
       if (box) { this.propColliders.push(box); this.colliders.push(box); }

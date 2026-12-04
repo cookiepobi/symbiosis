@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { toon } from './cat3d.js';
-import { lookUrl } from './look.js';
+import { lookUrl, THEME } from './look.js';
 
 const BASE = new URL('../assets/models/props/', import.meta.url).href;
 let catalog = null;
@@ -27,7 +27,8 @@ export async function loadCatalog() {
   if (catalog) return catalog;
   try {
     const res = await fetch(BASE + 'catalog.json', { cache: 'no-store' });
-    catalog = res.ok ? (await res.json()).assets ?? [] : [];
+    // theme 이 붙은 에셋(예: 크리스마스 고양이 눈사람)은 그 테마 맵에서만 씀
+    catalog = (res.ok ? (await res.json()).assets ?? [] : []).filter(a => !a.theme || a.theme === THEME);
   } catch { catalog = []; }
   return catalog;
 }

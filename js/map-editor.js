@@ -158,7 +158,7 @@ class MapEditor {
     this.groundAt(e);
     const owner = new Map();
     const targets = [];
-    for (const o of this.w.propObjects) { targets.push(o); owner.set(o, { kind: 'prop', i: o.userData.propIndex }); }
+    for (const o of this.w.propObjects) { if (o.userData.themeExtra) continue; targets.push(o); owner.set(o, { kind: 'prop', i: o.userData.propIndex }); }
     for (const id of PLACE_IDS) for (const o of this.w.placeObjects[id] ?? []) { targets.push(o); owner.set(o, { kind: 'place', id }); }
     // 흙길은 넓어서 빈 땅 드래그(화면 이동)를 방해하므로 '흙길 고치기'를 켰을 때만 선택
     if (this.pathEdit) this.w.pathMeshes.forEach((m, i) => { targets.push(m); owner.set(m, { kind: 'path', i }); });
