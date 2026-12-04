@@ -11,7 +11,6 @@ import { getMapLayout, PEN_MAX, GARDEN, isGarden, MAP_BOUNDS } from './map-layou
 import { makeTerrain } from './terrain.js';
 const SLOPE_UV = 0.7;   // 경사면 텍스처 펼침 비율 (0이면 예전처럼 위에서 수직 투영)
 import { lookUrl, THEME } from './look.js';
-import { Snow } from './snow.js';
 import { Ambient } from './ambient.js';
 import { loadCatalog, makeProp, propCollider, propNow, catalogEntry, assetScale } from './props.js';
 import { buildHuman } from './model-human.js';
@@ -77,11 +76,10 @@ export class World {
     this.canvas = canvas; this.hooks = hooks;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-    const xmas = THEME === 'christmas';   // 크리스마스 맵: 겨울 하늘색 + 눈 내림
+    const xmas = THEME === 'christmas';   // 크리스마스 맵: 겨울 하늘색 (내리는 눈은 12/4에 뺌)
     this.renderer.setClearColor(xmas ? 0xc9dceb : 0xbfe6f5);
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.Fog(xmas ? 0xe3ecf3 : 0xd8f0f0, 45, 95);
-    if (xmas) this.snow = new Snow(this.scene);
     addLights(this.scene);
     this.camera = new THREE.PerspectiveCamera(36, 1, 0.1, 200);
     this.clock = new THREE.Clock();
@@ -885,7 +883,6 @@ export class World {
     const dt = Math.min(0.1, this.clock.getDelta()), t = this.clock.elapsedTime;
     for (const s of this.spinners || []) s.rotation.z -= dt * 0.7;
     this.ambient?.update(dt, t, this.player?.position);
-    this.snow?.update(dt, t, this.camPos, this.camera, this.renderer);
     if (!this.editor) this.movePlayer(dt, t);
     const followed = this.catObjs.get(this.followCatId);
     const anchor = this.editor ? this.editor.focus : followed ? followed.holder.position : this.player.position;
@@ -898,7 +895,8 @@ export class World {
     this.hooks.onPenAnchor?.({x:rect.left+(marker.x+1)*rect.width/2,y:rect.top+(1-marker.y)*rect.height/2,visible:Math.abs(marker.x)<1&&Math.abs(marker.y)<1&&marker.z>-1&&marker.z<1});
     this.updateCats(dt, t);
     this.grandma?.userData.human.update(dt);
-    for (const av of this.npcAvatars) { if (av.userData.npcModel) { av.userData.human.update(dt); continue; } av.userData.inner.position.y = Math.sin(t * 2 + av.position.x) * (av.userData.human ? 0.01 : 0.03); av.userData.head.rotation.z = Math.sin(t * 1.3 + av.position.x) * 0.06; }
+    this.npcEnv ??= { T: (x, z) => this.T(x, z), free: (x, z) => !this.colliders.some(c => x > c[0] - 0.35 && x < c[1] + 0.35 && z > c[2] - 0.35 && z < c[3] + 0.35) };   // NPC 걸어다닐 때 쓰는 높이·막힘 검사
+    for (const av of this.npcAvatars) { if (av.userData.npcModel) { av.userData.human.update(dt, this.npcEnv); continue; } av.userData.inner.position.y = Math.sin(t * 2 + av.position.x) * (av.userData.human ? 0.01 : 0.03); av.userData.head.rotation.z = Math.sin(t * 1.3 + av.position.x) * 0.06; }
     for (const p of this.pulsers) { const s = 1 + Math.sin(t * 3) * 0.12; p.scale.set(s, s, 1); }
     if (!this.editor) this.checkZones(); else this.editor.frame?.(dt, t);
     this.renderer.render(this.scene, this.camera);

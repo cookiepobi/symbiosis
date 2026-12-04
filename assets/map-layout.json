@@ -2068,13 +2068,6 @@
   },
   {
    "asset": "chalkboard_sign",
-   "x": -2.0,
-   "z": -0.2,
-   "ry": 0.2,
-   "s": 1
-  },
-  {
-   "asset": "chalkboard_sign",
    "x": -14.27,
    "z": 21.67,
    "ry": 0.2,
