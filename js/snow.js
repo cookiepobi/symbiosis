@@ -38,12 +38,12 @@ export class Snow {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('size', new THREE.BufferAttribute(size, 1));
     g.setAttribute('rot', new THREE.BufferAttribute(rot, 1));
-    this.uniforms = { map: { value: crystalTex() }, scale: { value: 400 }, opacity: { value: 0.92 } };
+    this.uniforms = { map: { value: crystalTex() }, scale: { value: 400 }, maxSize: { value: 20 }, opacity: { value: 0.92 } };
     const mat = new THREE.ShaderMaterial({
       uniforms: this.uniforms, transparent: true, depthWrite: false,
-      vertexShader: `attribute float size; attribute float rot; uniform float scale; varying float vRot;
+      vertexShader: `attribute float size; attribute float rot; uniform float scale; uniform float maxSize; varying float vRot;
         void main() { vRot = rot; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
-          gl_PointSize = size * scale / -mv.z; }`,
+          gl_PointSize = min(size * scale / -mv.z, maxSize); }   // 카메라 바로 앞을 지나도 너무 커지지 않게`,
       fragmentShader: `uniform sampler2D map; uniform float opacity; varying float vRot;
         void main() { vec2 c = gl_PointCoord - 0.5; float s = sin(vRot), k = cos(vRot);
           vec2 uv = vec2(k * c.x - s * c.y, s * c.x + k * c.y) + 0.5;
@@ -59,7 +59,7 @@ export class Snow {
     if (center) this.points.position.set(center.x, 0, center.z);
     // 점 크기를 화면 높이에 맞춤 (PointsMaterial 의 sizeAttenuation 과 같은 계산)
     const h = renderer ? renderer.domElement.height : innerHeight * devicePixelRatio, proj = camera ? camera.projectionMatrix.elements[5] : 1.8;
-    this.uniforms.scale.value = h * 0.5 * proj;
+    this.uniforms.scale.value = h * 0.5 * proj; this.uniforms.maxSize.value = h * 0.022;
     const P = this.points.geometry.attributes.position, a = P.array, R = this.points.geometry.attributes.rot.array, s = this.seed;
     for (let i = 0; i < COUNT; i++) {
       const k = i * 3, q = i * 4;
