@@ -170,12 +170,13 @@ func _tile(cat: Dictionary, rect: Rect2, face: bool, names: bool, floating := fa
 		var kind := "tile-face" if face else "tile-notebook"
 		_sprite(kind+("-selected" if chosen else ""),rect,Color.WHITE,"tile_"+str(tiles.size()))
 
-	var image_rect := Rect2(rect.position+Vector2(14,10),rect.size-Vector2(28,42 if names else 20))
-	if face and not floating: image_rect = Rect2(rect.position+Vector2(7,-10),Vector2(rect.size.x-14,178))
-	if floating: image_rect = Rect2(rect.position+Vector2(-7,-20),Vector2(222,230))
+	var image_rect := Rect2(rect.position+Vector2(14,10),rect.size-Vector2(28,66 if names else 45))
+	if face and not floating: image_rect = Rect2(rect.position+Vector2(7,-10),Vector2(rect.size.x-14,146))
+	if floating: image_rect = Rect2(rect.position+Vector2(-7,-20),Vector2(210,196))
 	_portrait(cat,image_rect,face,"portrait_"+str(tiles.size()),floating)
 	if names:
-		_text(cat["name"],Rect2(rect.position+Vector2(5,rect.size.y-43),Vector2(rect.size.x-10,38)),30,Color("#fffbe9") if chosen and face and not floating else Color("#6c4e2a"),true)
+		_text(cat["name"],Rect2(rect.position+Vector2(5,rect.size.y-63),Vector2(rect.size.x-10,38)),30,Color("#fffbe9") if chosen and face and not floating else Color("#6c4e2a"),true)
+	_text("%s · %d냥" % [Params.GRADES[int(cat["grade"])],CatEngine.sell_price(cat)],Rect2(rect.position+Vector2(6,rect.size.y-28),Vector2(rect.size.x-12,25)),22,Color("#6c4e2a"),true,false)
 	if chosen:
 		_sprite("check-gold" if face or floating else "check-sage",Rect2(rect.position+Vector2(rect.size.x-45,-13),Vector2(51,51)))
 	tiles.append(_hit(rect,"select",cat["id"],cat["name"]))
@@ -218,8 +219,10 @@ func _notebook(cat: Dictionary) -> void:
 	_sprite("male" if cat["sex"]=="M" else "female",Rect2(1263,686,39,47),Color("#fff9e6"))
 	_text(_age(cat),Rect2(1147,747,280,39),26)
 	_sprite("leaf-right",Rect2(1455,679,86,79))
-	_button("관찰하기","search",Rect2(1115,800,211,68),"yellow","inspect","primary")
-	_button("가계도","family",Rect2(1340,800,211,68),"palegreen","family","family_button")
+	_button("관찰하기","search",Rect2(1115,790,211,58),"yellow","inspect","primary")
+	_button("가계도","family",Rect2(1340,790,211,58),"palegreen","family","family_button")
+
+	_send_button(cat,Rect2(1115,854,436,40))
 
 func _showcase(cat: Dictionary) -> void:
 	_sprite("leaf-left",Rect2(976,147,67,65))
@@ -253,6 +256,8 @@ func _showcase(cat: Dictionary) -> void:
 	_button("관찰하기","cat-head",Rect2(970,755,275,82),"sage","observe","primary")
 	_button("가계도","family-two",Rect2(1265,755,275,82),"cream","family","family_button")
 
+	_send_button(cat,Rect2(970,845,570,42))
+
 func _pocket(cat: Dictionary) -> void:
 	_sprite("gingham",Rect2(1350,143,230,140))
 	_text("내 고양이",Rect2(697,184,290,75),63,Color("#664322"),false,true,"title")
@@ -285,6 +290,16 @@ func _pocket(cat: Dictionary) -> void:
 	_sprite("male" if cat["sex"]=="M" else "female",Rect2(829,635,48,60),Color("#7b8c46"))
 	_button("관찰하기","search",Rect2(1020,627,260,82),"yellow","inspect","primary")
 	_button("가계도","family",Rect2(1290,627,260,82),"palegreen","family","family_button")
+
+	_send_button(cat,Rect2(1020,725,530,44))
+
+func _send_button(cat: Dictionary, rect: Rect2) -> void:
+	var capsule := CapsuleButtonArt.new()
+	capsule.texture = load(ART+"button-cream.svg")
+	add_child(capsule)
+	_place(capsule,rect)
+	_text("보내기 · %d냥" % CatEngine.sell_price(cat),rect,25,Color("#684b25"),true)
+	_hit(rect,"send",cat["id"])
 
 func _age(cat: Dictionary) -> String:
 	return ("아기" if cat.get("personality")==null else "성묘")+" · %d세대"%int(cat.get("generation",1))

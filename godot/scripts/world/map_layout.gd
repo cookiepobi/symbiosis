@@ -1,7 +1,7 @@
 class_name MapLayout
 extends RefCounted
 ## 웹 map-layout.js: 맵 배치 데이터. assets/web/map-layout.json이 있으면 그 배치로, 없으면 원래 마을 배치(DEFAULT)로.
-## 기능(교배·판매·돌봄·저장)은 여기 들어 있지 않음. 장소의 위치만 바뀌고 메뉴·도착 판정은 장소를 따라감.
+## 기능(교배·보내기·돌봄·저장)은 여기 들어 있지 않음. 장소의 위치만 바뀌고 메뉴·도착 판정은 장소를 따라감.
 
 const LAYOUT_PATH := "res://assets/web/map-layout.json"
 
