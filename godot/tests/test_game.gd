@@ -133,12 +133,13 @@ func test_new_game_resets_time() -> void:
 	check_eq(g.offset, 0.0)
 
 
-func test_sold_cat_cannot_breed() -> void:
+func test_sent_cat_becomes_external_partner() -> void:
 	_fresh()
 	var f = g.cats[g.mine[0]]
 	var m = g.cats[g.mine[1]]
 	g.sell(f["id"])
-	check(g.check_breed(f, m) != "", "판매한 고양이")
+	check_eq(g.source_of(f["id"]),"shop","sent cat is an external partner")
+	check_eq(g.check_breed(f,m),"","can request breeding from sarangbang")
 	check(g.check_breed(null, m) != "", "없는 고양이")
 
 
@@ -295,7 +296,7 @@ func test_full_pen_blocks_birth() -> void:
 	var before := _state_without_save_time()
 	check(str(g.do_breed(father, mother).get("error", "")).contains("정원"), "정원 오류")
 	check_eq(_state_without_save_time(), before)
-	check(g.sell(g.mine[-1]) > 0, "판매")
+	check(g.sell(g.mine[-1]) > 0, "보내기")
 	check(g.do_breed(father, mother).has("kitten"), "빈자리 후 교배")
 	g.skip_time(86400e3)
 	check_eq(g.upgrade_pen()["ok"], true)
@@ -550,7 +551,7 @@ func test_map_names() -> void:
 		var m := Locations.map_point(p)
 		check(m.x > 0 and m.x < 600 and m.y > 0 and m.y < 370, "지도 안")
 	check_eq(Locations.destination_name("npc:n2", [{"id": "n2", "name": "하늘이", "icon": "☁️"}]), "☁️ 하늘이의 집")
-	check(Locations.destination_name("shop", []).contains("동물샵"), "동물샵")
+	check(Locations.destination_name("shop", []).contains("사랑방"), "사랑방")
 	check_eq(Locations.destination_name("unknown", []), "마을")
 
 
@@ -682,3 +683,21 @@ func test_npc_breeding_no_longer_requires_harvested_items() -> void:
 		sim.advance(1.0/60,sim.bar+sim.bar_velocity*.25<sim.face+sim.face_velocity*.15)
 		if sim.state in [BreedChallengeSim.State.SUCCESS,BreedChallengeSim.State.FAILED]: break
 	check(g.do_breed(f["id"],m["id"]).has("kitten"),"NPC breeding works after challenge without resources")
+
+
+func test_send_to_sarangbang_persists_without_duplicate_reward() -> void:
+	_fresh()
+	var id: String = g.mine[0]
+	var original: Dictionary = g.cat(id).duplicate(true)
+	var expected := CatEngine.sell_price(original)
+	check_eq(g.send_to_sarangbang(id),expected)
+	check(not g.mine.has(id),"leaves home")
+	check(g.shop.has(id),"same cat moves to sarangbang")
+	check_eq(g.cat(id)["genome"],original["genome"])
+	var balance := g.coins
+	check_eq(g.send_to_sarangbang(id),null)
+	check_eq(g.coins,balance,"reward only once")
+	g.refresh_shop(g.shop_refresh_at+1)
+	check(g.shop.has(id),"guest survives refresh")
+	check(g.load_game(),"transfer save loads")
+	check(g.shop.has(id) and not g.mine.has(id),"transfer persists")

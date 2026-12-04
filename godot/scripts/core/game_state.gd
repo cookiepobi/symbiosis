@@ -1,6 +1,6 @@
 class_name GameState
 extends RefCounted
-## 웹 game.js: 보유 고양이, 동물샵, 이웃(NPC, 교배 신청), 도감, 재화, 저장.
+## 웹 game.js: 보유 고양이, 사랑방, 이웃(NPC, 교배 신청), 도감, 재화, 저장.
 ## 실행 중인 게임은 GameState.current 하나를 공유한다.
 
 const KEY := "catgene-save-v1"
@@ -157,7 +157,8 @@ func ensure_shop_variety() -> void:
 	var duplicates := []
 	for i in shop.size():
 		var key := shop_design_key(cat(shop[i]))
-		if seen.has(key): duplicates.append(i)
+		if seen.has(key):
+			if not cat(shop[i]).get("sarangbangGuest",false): duplicates.append(i)
 		else: seen[key] = true
 	while seen.size()<3 and not duplicates.is_empty():
 		var candidate: Dictionary = {}
@@ -184,7 +185,7 @@ func refresh_shop(t: float = -1) -> bool:
 		return false
 	if t < shop_refresh_at:
 		return false
-	shop = []
+	shop = shop.filter(func(id): return cats.has(id) and cat(id).get("sarangbangGuest",false))
 	refill_shop()
 	shop_refresh_at = t + Params.SHOP_REFRESH_MS
 	save()
@@ -450,6 +451,10 @@ func care_daily(id: String, action_id: String) -> Dictionary:
 
 
 func sell(id: String):
+	return send_to_sarangbang(id)
+
+
+func send_to_sarangbang(id: String):
 	var c = cat(id)
 	if c == null or not mine.has(id):
 		return null
@@ -457,6 +462,8 @@ func sell(id: String):
 	var price := CatEngine.sell_price(c)
 	coins += price
 	mine.erase(id)
+	c["sarangbangGuest"] = true
+	if not shop.has(id): shop.push_front(id)
 	save()
 	return price
 
@@ -521,7 +528,7 @@ func breed_cost(a: Dictionary, b: Dictionary) -> int:
 func check_breed(father, mother) -> String:
 	var pen := pen_status()
 	if pen["over"] > 0:
-		return "우리 정원보다 %d마리 많아요. 동물샵에서 판매하거나 우리를 확장해 주세요" % pen["over"]
+		return "우리 정원보다 %d마리 많아요. 사랑방에서 보내거나 우리를 확장해 주세요" % pen["over"]
 	if pen["count"] >= pen["capacity"]:
 		return "우리 정원이 가득 찼어요. 새끼가 지낼 빈자리를 마련한 뒤 교배해 주세요"
 	if father == null or mother == null or source_of(father["id"]) == "" or source_of(mother["id"]) == "":
@@ -534,7 +541,7 @@ func check_breed(father, mother) -> String:
 		return "내 고양이가 한 마리는 있어야 해요"
 	var shop_count := [father, mother].filter(func(c): return source_of(c["id"]) == "shop").size()
 	if shop_count == 2:
-		return "샵 고양이끼리는 교배할 수 없어요"
+		return "사랑방 고양이끼리는 교배할 수 없어요"
 	var cost := breed_cost(father, mother)
 	if cost > coins:
 		return "냥이 부족해요 (필요 %d냥)" % cost

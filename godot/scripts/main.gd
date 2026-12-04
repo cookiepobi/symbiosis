@@ -659,6 +659,14 @@ func _draft_state(key: String) -> void:
 			world.teleport(entrance.x,entrance.y)
 			ui._run_breed()
 			if is_instance_valid(ui.breed_challenge) and OS.get_environment("NYANG_CAPTURE") != "": ui.breed_challenge.set_process(false)
+		"sarangbang":
+			ui.U["breed"]["src"] = "shop"
+			var point: Vector2 = world.zone_pos("breed")
+			world.teleport(point.x,point.y)
+			ui._open_panel("breed")
+		"sendcat":
+			ui._open_panel("home")
+			ui._sell(g.mine[1])
 		"playername":
 			g.player_name = ""
 			ui.show_player_name_prompt()
@@ -1231,7 +1239,7 @@ func _audit_grandma_and_dex() -> void:
 	await _draft_state("breed")
 	var labels := []
 	for button in ui.panel_body.find_children("*","Button",true,false): labels.append(button.text)
-	assert(not labels.has("이웃") and labels.has("내 고양이") and labels.has("동물샵"))
+	assert(not labels.has("이웃") and labels.has("내 고양이") and labels.has("사랑방"))
 	assert(world.matchmaker_grandma.animation.has_animation("SitIdle"))
 	var npc: Dictionary = g.npcs[0]
 	var partner: Dictionary = g.cat(npc["cats"][0])

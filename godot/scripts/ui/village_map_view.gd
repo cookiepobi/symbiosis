@@ -37,7 +37,7 @@ func _label_text(id) -> String:
 		for i in npcs.size():
 			if "npc:" + npcs[i]["id"] == id:
 				return "이웃집 %s" % ["①", "②", "③", "④", "⑤", "⑥", "⑦"][mini(i, 6)]
-	return {"board":"게시판","shop": "동물샵", "breed": "교배소", "dex": "도서관", "home": GameState.display_player_name()+"의 집"}.get(str(id), Locations.destination_name(id, npcs))
+	return {"board":"게시판","shop": "사랑방", "breed": "사랑방", "dex": "도서관", "home": GameState.display_player_name()+"의 집"}.get(str(id), Locations.destination_name(id, npcs))
 
 
 func _draw() -> void:

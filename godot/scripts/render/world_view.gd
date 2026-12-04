@@ -1,7 +1,7 @@
 class_name WorldView
 extends Node3D
 ## 웹 world.js: 맵 배치 데이터(assets/web/map-layout.json)대로 계단식 지형·흙길·광장·배경 에셋을 놓고,
-## 우리집·이웃 마당 + 동물샵·교배집·도서관을 만든다. 플레이어가 걸어 다니며 다가가면 메뉴가 열림.
+## 우리집·이웃 마당 + 사랑방·사랑방·도서관을 만든다. 플레이어가 걸어 다니며 다가가면 메뉴가 열림.
 ## hooks: on_pen_anchor(dict), on_zone(id, clicked), on_location(zones), on_journey(id), on_cat(id), on_focus(id), on_clean(id)
 
 const CAT_SCALE := 0.7
@@ -574,7 +574,7 @@ func _build_buildings() -> void:
 	var P: Dictionary = layout["places"]
 	house(P["dex"]["x"], P["dex"]["z"], 5.8, 4, 0xf1ead5, 0x8daf9c, "📖 유전 도서관", "dex")
 	# The deployed village replaces the shop building with the animated prop windmill.
-	house(P["breed"]["x"], P["breed"]["z"], 5.4, 4, 0xffe0e6, 0xf08a9b, "💞 교배집", "breed")
+	house(P["breed"]["x"], P["breed"]["z"], 5.4, 4, 0xffe0e6, 0xf08a9b, "💞 사랑방", "breed")
 	var entrance: Vector2 = zone_pos("breed")
 	matchmaker_grandma = GrandmaModel.new()
 	var spot: Vector2 = entrance+Vector2(-2.4,.1)

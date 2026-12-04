@@ -2,7 +2,7 @@ class_name Locations
 extends RefCounted
 ## 웹 locations.js + village-map.js의 이름 규칙 + next-step.js 안내.
 
-const PLACE_NAMES := {"board":"📌 게시판","home": "🌱 우리집", "breed": "💞 교배집", "shop": "🛍️ 동물샵", "dex": "📖 유전 도서관", "npc": "🏘️ 이웃 마을"}
+const PLACE_NAMES := {"board":"📌 게시판","home": "🌱 우리집", "breed": "💞 사랑방", "shop": "🛍️ 사랑방", "dex": "📖 유전 도서관", "npc": "🏘️ 이웃 마을"}
 
 
 static func tab_of_zone(id) -> String:
@@ -63,7 +63,7 @@ static func next_step(pen: Dictionary, coins: int, pending: int, baby_id, ready_
 	if baby_id != null:
 		return {"title": "아기와 함께 성격을 만들어 보세요", "text": "태어난 뒤 1시간 동안의 놀이·먹이·쓰다듬기가 성격에 영향을 줘요.", "act": "selectcare", "id": baby_id, "label": "아기 돌보기"}
 	if ready_to_breed:
-		return {"title": "새 가족의 모습을 만나 볼까요?", "text": "교배집에 가서 부모를 고르면 유전 조합을 확인하고 아기를 만날 수 있어요.", "act": "navigate", "zone": "breed", "label": "교배집 가기"}
+		return {"title": "새 가족의 모습을 만나 볼까요?", "text": "사랑방에 가서 부모를 고르면 유전 조합을 확인하고 아기를 만날 수 있어요.", "act": "navigate", "zone": "breed", "label": "사랑방 가기"}
 	if pending > 0:
 		return {"title": "고양이들이 모아 준 수입이 있어요", "text": "%d냥를 받아 다음 우리 확장에 보태 보세요." % pending, "act": "income", "label": "수입 받기"}
 	return {"title": "이웃을 만나 새로운 짝을 찾아보세요", "text": "고양이들이 쉬는 동안 이웃 고양이를 구경하며 새로운 짝을 찾아보세요.", "act": "navigate", "zone": "npc:n1", "label": "이웃 만나기"}

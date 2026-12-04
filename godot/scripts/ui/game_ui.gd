@@ -2,7 +2,7 @@ class_name GameUI
 extends Control
 ## 게임 화면 UI (2026-12 개편 · MEOW VILLAGE 컨셉 시트).
 ## - 줄인 HUD: 왼쪽 위 로고, 오른쪽 위 냥(누르면 수입 받기)·설정, 왼쪽 아래 [내 고양이][지도] (+ 장소 근처면 장소 버튼)
-## - 장소 패널(내 고양이·교배·동물샵·이웃·도감)은 오른쪽(가로) / 아래 시트(세로·모바일)
+## - 장소 패널(내 고양이·교배·사랑방·이웃·도감)은 오른쪽(가로) / 아래 시트(세로·모바일)
 ## - 돌봄 카드, 우리 관리 팝업, 수입 팝업, 확인창, 지도, 설정, 토스트
 ## - 크기: 컨셉 시트 화면을 기준(가로 900 / 세로 470 논리 px)으로 맞춰 컨셉 대비 약 90% 크기
 ## 게임 규칙·데이터는 GameState 그대로, 화면만 바뀜
@@ -59,8 +59,8 @@ func _match_choose_owned(id: String) -> void:
 		tile.add_child(content)
 		tile.pressed.connect(func(): _match_show_pairs(goal))
 		cards.append(tile)
-	var items := [_modal_head("leaf","원하는 고양이"),UIKit.label("%s의 아기로 어떤 친구를 만나고 싶니?" % g.cat(id)["name"],14,UIKit.INK,true),UIKit.hint("현재 교배방과 이웃 고양이에게서 태어날 수 있는 친구들이란다. 확률은 아기 한 마리 기준이야.")]
-	if cards.is_empty(): items.append(UIKit.label("지금은 맞는 짝이 없구나. 교배방의 새 친구를 기다려 보렴.",13,UIKit.INK2))
+	var items := [_modal_head("leaf","원하는 고양이"),UIKit.label("%s의 아기로 어떤 친구를 만나고 싶니?" % g.cat(id)["name"],14,UIKit.INK,true),UIKit.hint("현재 사랑방과 이웃 고양이에게서 태어날 수 있는 친구들이란다. 확률은 아기 한 마리 기준이야.")]
+	if cards.is_empty(): items.append(UIKit.label("지금은 맞는 짝이 없구나. 사랑방의 새 친구를 기다려 보렴.",13,UIKit.INK2))
 	else: items.append(UIKit.grid_cols(cards,2 if narrow else 3,12))
 	items.append(UIKit.button("내 고양이 다시 고르기",_show_matchmaker,"pale",true))
 	modal_width = 520
@@ -986,7 +986,7 @@ func _card(c: Dictionary, opts := {}) -> Control:
 			v.add_child(price)
 		else:
 			v.add_child(UIKit.cat_caption(opts["meta"],11))
-	elif not compact:
+	if not compact or opts.get("show_grade",false):
 		var brow := CenterContainer.new()
 		brow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		brow.add_child(_badge(c))
@@ -1125,6 +1125,7 @@ func _reference_action(key: String, id: String) -> void:
 		"observe": world.focus_cat(id); _close_panel()
 		"details": _show_detail(id,false)
 		"care": _open_care(id)
+		"send": _sell(id)
 
 
 func _layout_showcase_ground() -> void:
@@ -1310,7 +1311,9 @@ func _collection_tile(c: Dictionary, face := false, small := false) -> Control:
 	name_label.clip_text = true
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	if face or small: v.add_child(name_label)
-	if not face and not small: tile.custom_minimum_size.y = 118
+	if not small:
+		v.add_child(UIKit.center_label("%s · %d냥" % [Params.GRADES[int(c["grade"])],CatEngine.sell_price(c)],11,UIKit.INK2,true))
+	if not face and not small: tile.custom_minimum_size.y = 138
 	tile.add_child(v)
 	if selected:
 		var stamp := UIKit.icon("check_badge", 24 if not small else 17)
@@ -1375,7 +1378,7 @@ func _home_view() -> void:
 		panel_body.add_child(UIKit.button("새 게임", _new_game_modal, "leaf"))
 		return
 	if pen["over"] > 0:
-		panel_head.add_child(UIKit.label("정원 %d마리 초과 · 판매 또는 확장이 필요해요" % pen["over"], 11, UIKit.RED))
+		panel_head.add_child(UIKit.label("정원 %d마리 초과 · 보내기 또는 확장이 필요해요" % pen["over"], 11, UIKit.RED))
 	if g.save_error != "": panel_head.add_child(UIKit.label(g.save_error, 11, UIKit.RED))
 	var cards := []
 	for cat in cats: cards.append(_collection_tile(cat))
@@ -1384,7 +1387,8 @@ func _home_view() -> void:
 	var name_ribbon := _name_ribbon(c["name"] + (" ♂" if c["sex"] == "M" else " ♀"))
 	var info := UIKit.vbox([name_ribbon, UIKit.label(("아기 고양이" if c.get("personality") == null else "성묘") + " · %d세대" % int(c.get("generation", 1)), 13, UIKit.INK, false, false)], 5)
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var actions := UIKit.pair(UIKit.button("🔍 관찰하기", func(): U["homeMode"] = "detail"; U["detailTab"] = "look"; render(), "yellow"), UIKit.button("🌳 가계도", func(): U["homeMode"] = "detail"; U["detailTab"] = "family"; render(), "gray"))
+	var actions: Control = UIKit.pair(UIKit.button("🔍 관찰하기", func(): U["homeMode"] = "detail"; U["detailTab"] = "look"; render(), "yellow"), UIKit.button("🌳 가계도", func(): U["homeMode"] = "detail"; U["detailTab"] = "family"; render(), "gray"))
+	actions = UIKit.vbox([actions,UIKit.button("보내기 · %d냥" % CatEngine.sell_price(c),func(): _sell(id),"pale")],8)
 	if narrow:
 		name_ribbon.custom_minimum_size.x = 0
 		name_ribbon.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1790,7 +1794,7 @@ func _src_label(c: Dictionary) -> String:
 	if s == "mine":
 		return "내 고양이"
 	if s == "shop":
-		return "동물샵 · %d냥" % CatEngine.shop_breed_price(c)
+		return "사랑방 · %d냥" % CatEngine.shop_breed_price(c)
 	if s.begins_with("npc"):
 		for n in g.npcs:
 			if "npc:" + n["id"] == s:
@@ -1835,14 +1839,14 @@ func _breed_view() -> void:
 	if msg != "":
 		panel_body.add_child(UIKit.label(msg, 11, UIKit.RED))
 	panel_body.add_child(UIKit.section("%s가 될 고양이" % ("아빠" if B["slot"] == "father" else "엄마")))
-	panel_body.add_child(UIKit.folder_tabs([["mine", "내 고양이"]] if neighbor != "" else [["mine", "내 고양이"], ["shop", "동물샵"]], B["src"], func(k): B["src"] = k; render(), 12))
+	panel_body.add_child(UIKit.folder_tabs([["mine", "내 고양이"]] if neighbor != "" else [["mine", "내 고양이"], ["shop", "사랑방"]], B["src"], func(k): B["src"] = k; render(), 12))
 	var list := _candidate_list(B["slot"], B["src"])
 	var cards := []
 	for e in list:
 		var c: Dictionary = e["c"]
 		var id: String = c["id"]
 		var meta: String = e["reason"] if e["reason"] != "" else ("🪙 %d냥" % CatEngine.shop_breed_price(c) if B["src"] == "shop" else c["name"])
-		cards.append(_card(c, {"compact": true, "display": int(clampf((_panel_width()-40)/2-24,64,84)) if narrow else 56, "padding": 14 if narrow else 8, "dis": e["reason"] != "", "sel": id == B[B["slot"]], "meta": meta, "meta_title": B["src"] == "shop", "on": func():
+		cards.append(_card(c, {"compact": true, "display": int(clampf((_panel_width()-40)/2-24,64,84)) if narrow else 56, "padding": 14 if narrow else 8, "dis": e["reason"] != "", "sel": id == B[B["slot"]], "meta": meta, "meta_title": B["src"] == "shop", "show_grade": true, "on": func():
 			B[B["slot"]] = id
 			if B["mother" if B["slot"] == "father" else "father"] == null:
 				B["slot"] = "mother" if B["slot"] == "father" else "father"
@@ -2061,7 +2065,7 @@ func _show_result(r: Dictionary) -> void:
 		rw.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		items.append(rw)
 	if pen["over"] > 0:
-		items.append(UIKit.center_label("정원을 %d마리 초과했어요. 판매하거나 확장해야 추가 교배할 수 있어요." % pen["over"], 11, UIKit.RED, true))
+		items.append(UIKit.center_label("정원을 %d마리 초과했어요. 보내거나 확장해야 추가 교배할 수 있어요." % pen["over"], 11, UIKit.RED, true))
 	var kid: String = k["id"]
 	var accept_name := func():
 		var error := g.rename_cat(kid, name_input.text)
@@ -2200,21 +2204,21 @@ func _dex_detail(c: Dictionary) -> void:
 	panel_body.add_child(UIKit.button("자세히 보기", func(): _show_detail(c["id"], true), "gray", true))
 
 
-# ───── 동물샵 (교배 상대 · 판매) ─────
+# ───── 사랑방 (교배 상대 · 보내기) ─────
 func _shop_view() -> void:
 	if U["shopMode"] == "buy" and U["shopSel"] != null and g.cat(U["shopSel"]) != null and g.source_of(U["shopSel"]) == "shop":
 		_shop_detail(g.cat(U["shopSel"]))
 		return
 	U["shopSel"] = null
-	_head("🏪", "동물샵")
-	panel_head.add_child(UIKit.segmented([["buy", "🐱 교배 상대"], ["sell", "🏷 판매"]], U["shopMode"], func(k): U["shopMode"] = k; render()))
+	_head("🏪", "사랑방")
+	panel_head.add_child(UIKit.segmented([["buy", "🐱 교배 상대"], ["sell", "🏷 보내기"]], U["shopMode"], func(k): U["shopMode"] = k; render()))
 	if U["shopMode"] == "buy":
 		var line := UIKit.hbox([UIKit.expand(), UIKit.label("🔄 목록 갱신", 10, UIKit.INK2, true, false), _countdown(g.shop_refresh_at, "", "", 10, UIKit.INK), UIKit.expand()], 5)
 		panel_body.add_child(line)
 		var cards := []
 		for c in g.shop_cats():
 			var id: String = c["id"]
-			cards.append(_card(c, {"meta": "🪙 %d냥" % CatEngine.shop_breed_price(c), "meta_title": true, "meta_color": UIKit.INK, "on": func(): U["shopSel"] = id; render()}))
+			cards.append(_card(c, {"meta": "🪙 %d냥" % CatEngine.shop_breed_price(c), "meta_title": true, "show_grade": true, "meta_color": UIKit.INK, "on": func(): U["shopSel"] = id; render()}))
 		panel_body.add_child(UIKit.grid_cols(cards, 2 if narrow else 3, 14))
 		panel_body.add_child(UIKit.hint("태어난 아기는 우리집으로 와요. 교배 상대는 6시간마다 새로 만나요."))
 	else:
@@ -2233,7 +2237,7 @@ func _shop_view() -> void:
 			var summary := UIKit.hbox([UIKit.thumb(s,96,50),identity],12)
 			var price := UIKit.vbox([UIKit.label("%d냥" % CatEngine.sell_price(s),15,UIKit.INK,true),UIKit.label("수입 %d냥/일" % int(CatEngine.income_per_hour(s)*24),10,UIKit.INK2)],4)
 			price.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			var action := UIKit.button("🏷 판매",func(): _sell(sid),"peach")
+			var action := UIKit.button("🏷 보내기",func(): _sell(sid),"peach")
 			action.custom_minimum_size.x = 110
 			var prev := UIKit.box([summary,UIKit.hbox([price,action],14)],"#ffffff",UIKit.LINE,14,1,16)
 			panel_footer.add_child(prev)
@@ -2260,7 +2264,7 @@ func _shop_detail(c: Dictionary) -> void:
 		B["slot"] = "mother" if c["sex"] == "M" else "father"
 		B["src"] = "mine"
 		U["shopSel"] = null
-		toast("%s을(를) 교배 상대로 골랐어요. 교배집에서 마저 골라 주세요" % c["name"])
+		toast("%s을(를) 교배 상대로 골랐어요. 사랑방에서 마저 골라 주세요" % c["name"])
 		_goto_tab("breed"), "leaf")
 	pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pick.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -2512,7 +2516,7 @@ func _show_pen_levels() -> void:
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	modal_width = 420
 	_open_modal([_modal_title_center("🏡", "집 확장 단계"), (UIKit.vbox([right,list],16) if narrow else UIKit.hbox([list,right],16)),
-		UIKit.hint("냥은 시간 수입·새 도감 보상·고양이 상세 판매로 모아요. 초과한 고양이를 자동으로 팔거나 삭제하지 않아요.")])
+		UIKit.hint("냥은 시간 수입·새 도감 보상·고양이 상세 보내기로 모아요. 초과한 고양이를 자동으로 보내거나 삭제하지 않아요.")])
 
 
 # ───── 설정 (소리 · 도움말 · 저장 관리 · 새 게임) ─────
@@ -2650,7 +2654,7 @@ func _show_detail(id: String, _view_only: bool) -> void:
 	modal_width = 420
 	var items := [_modal_head("🐱", "%s 상세" % c["name"]), top, UIKit.vbox(bars, 3), _gene_table(c, owned), UIKit.section("가계도"), _family_tree(c)]
 	if owned:
-		items.append(UIKit.pair(UIKit.button("💞 교배하기", func(): _close_modal(); _go_breed(id), "leaf", false, Personality.growth_remaining(c, g.now()) > 0), UIKit.button("판매 %d냥" % CatEngine.sell_price(c), func(): _close_modal(); _sell(id), "pale")))
+		items.append(UIKit.pair(UIKit.button("💞 교배하기", func(): _close_modal(); _go_breed(id), "leaf", false, Personality.growth_remaining(c, g.now()) > 0), UIKit.button("보내기 %d냥" % CatEngine.sell_price(c), func(): _close_modal(); _sell(id), "pale")))
 	_open_modal(items)
 
 
@@ -2781,24 +2785,22 @@ func _do_daily(id: String, a: String) -> void:
 
 
 func _sell(id: String) -> void:
-	if not world.can_open("shop"):
-		_place_notice("shop")
-		return
 	var c = g.cat(id)
+	if c == null or not g.mine.has(id): return
 	var price := CatEngine.sell_price(c)
 	var identity := UIKit.vbox([UIKit.label(c["name"],14,UIKit.INK,true),UIKit.ilabel("🪙 %d냥" % price,14,UIKit.INK)],6)
 	identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var card := UIKit.box([UIKit.hbox([UIKit.thumb(c,160,64),identity],14)],"#ffffff",UIKit.LINE,14,1,16)
 	modal_width = 380
-	var items := [_modal_title_center("", "고양이 판매 확인"), card, UIKit.center_label("⚠ 판매 후 되돌릴 수 없어요.", 11, UIKit.RED, true),
-		UIKit.pair(UIKit.button("취소", _close_modal, "gray"), UIKit.button("🏷  판매", func():
+	var items := [_modal_title_center("", "사랑방으로 보내기"), card, UIKit.center_label("사랑방으로 이동하고 %d냥을 받아요." % price, 11, UIKit.RED, true),
+		UIKit.pair(UIKit.button("취소", _close_modal, "gray"), UIKit.button("🏷  보내기", func():
 			_close_modal()
-			var p = g.sell(id)
+			var p = g.send_to_sarangbang(id)
 			if p == null:
-				toast("지금은 판매할 수 없는 고양이예요")
+				toast("지금은 보낼 수 없는 고양이예요")
 				return
 			audio.play("sell")
-			toast("🪙 %d냥에 판매했어요" % p, true)
+			toast("🪙 %d냥에 보냈어요" % p, true)
 			if U["sel"] == id:
 				U["sel"] = g.mine[0] if not g.mine.is_empty() else null
 			if U["care"] == id:
@@ -3067,7 +3069,7 @@ func _goto_tab(t: String) -> void:
 	_open_panel(t)
 
 
-const PLACE_BTN := {"board":"📌 게시판","breed": "💞 교배소", "shop": "🏪 동물샵", "dex": "📖 도감", "npc": "🏘 이웃"}
+const PLACE_BTN := {"board":"📌 게시판","breed": "💞 사랑방", "shop": "🏪 사랑방", "dex": "📖 도감", "npc": "🏘 이웃"}
 
 
 func _update_location_menus() -> void:

@@ -1,40 +1,40 @@
 {
-  "pack_sha256": "c6c7f3874946a2ad2ffc5787471e4c78c61419a6cc2302e58f13d7328a0e40e2",
-  "pack_size": 273445768,
+  "pack_sha256": "ed6e3bf831f331cf487e3eccb6e92234abc2e022f358befab898fa4438a0ca62",
+  "pack_size": 273446776,
   "parts": [
     {
-      "url": "index.pck.0?v=c6c7f3874946",
+      "url": "index.pck.0?v=ed6e3bf831f3",
       "size": 95000000
     },
     {
-      "url": "index.pck.1?v=c6c7f3874946",
+      "url": "index.pck.1?v=ed6e3bf831f3",
       "size": 95000000
     },
     {
-      "url": "index.pck.2?v=c6c7f3874946",
-      "size": 83445768
+      "url": "index.pck.2?v=ed6e3bf831f3",
+      "size": 83446776
     }
   ],
   "compressed_parts": [
     {
-      "url": "index.pck.0.gz?v=c6c7f3874946",
+      "url": "index.pck.0.gz?v=ed6e3bf831f3",
       "size": 95000000,
       "transfer_size": 88406129
     },
     {
-      "url": "index.pck.1.gz?v=c6c7f3874946",
+      "url": "index.pck.1.gz?v=ed6e3bf831f3",
       "size": 95000000,
       "transfer_size": 93820432
     },
     {
-      "url": "index.pck.2.gz?v=c6c7f3874946",
-      "size": 83445768,
-      "transfer_size": 82800707
+      "url": "index.pck.2.gz?v=ed6e3bf831f3",
+      "size": 83446776,
+      "transfer_size": 82801660
     }
   ],
-  "compressed_size": 265027268,
+  "compressed_size": 265028221,
   "wasm_size": 39514754,
   "wasm_compressed_size": 10114291,
-  "source_commit": "a9b267214730c79240dcc000633601f17cfc036f",
-  "release": "2026-12-04-breeding-minigame"
+  "source_commit": "f19149188c6fe366f9bdf54b943d294e81f6dc4f",
+  "release": "2026-12-04-sarangbang-send"
 }
