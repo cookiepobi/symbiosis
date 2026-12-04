@@ -82,393 +82,170 @@
    "asset": "snowcat_kitten",
    "x": 7.116,
    "z": 10.948,
-   "ry": -0.598,
-   "s": 0.24,
+   "ry": -0.287,
+   "s": 0.32,
    "on": {
     "asset": "stone_wall_straight",
     "x": 6.47,
     "z": 11.36
    },
-   "lift": 0.854,
-   "tint": "#cddbef"
+   "lift": 0.924
   },
   {
    "asset": "snowcat_kitten",
-   "x": 6.785,
-   "z": 11.159,
-   "ry": -0.598,
-   "s": 0.24,
+   "x": 6.675,
+   "z": 11.229,
+   "ry": -0.287,
+   "s": 0.32,
    "on": {
     "asset": "stone_wall_straight",
     "x": 6.47,
     "z": 11.36
    },
-   "lift": 0.921,
-   "tint": "#cddbef"
+   "lift": 0.926
   },
   {
    "asset": "snowcat_kitten",
-   "x": 6.454,
-   "z": 11.37,
-   "ry": -0.598,
-   "s": 0.24,
+   "x": 6.234,
+   "z": 11.511,
+   "ry": -0.287,
+   "s": 0.32,
    "on": {
     "asset": "stone_wall_straight",
     "x": 6.47,
     "z": 11.36
    },
-   "lift": 0.924,
-   "tint": "#cddbef"
-  },
-  {
-   "asset": "snowcat_kitten",
-   "x": 6.124,
-   "z": 11.581,
-   "ry": -0.598,
-   "s": 0.24,
-   "on": {
-    "asset": "stone_wall_straight",
-    "x": 6.47,
-    "z": 11.36
-   },
-   "lift": 0.851,
-   "tint": "#cddbef"
+   "lift": 0.929
   },
   {
    "asset": "snowcat_kitten",
    "x": 5.793,
    "z": 11.792,
-   "ry": -0.598,
-   "s": 0.24,
+   "ry": -0.287,
+   "s": 0.32,
    "on": {
     "asset": "stone_wall_straight",
     "x": 6.47,
     "z": 11.36
    },
-   "lift": 0.854,
-   "tint": "#cddbef"
+   "lift": 0.929
   },
   {
    "asset": "snowcat_kitten",
-   "x": 8.682,
-   "z": 9.513,
-   "ry": -0.46,
-   "s": 0.24,
-   "on": {
-    "asset": "stone_wall_straight",
-    "x": 8.42,
-    "z": 9.78
-   },
-   "lift": 0.921,
-   "tint": "#cddbef"
-  },
-  {
-   "asset": "snowcat_kitten",
-   "x": 8.407,
-   "z": 9.793,
-   "ry": -0.46,
-   "s": 0.24,
-   "on": {
-    "asset": "stone_wall_straight",
-    "x": 8.42,
-    "z": 9.78
-   },
-   "lift": 0.924,
-   "tint": "#cddbef"
-  },
-  {
-   "asset": "snowcat_kitten",
-   "x": 8.132,
-   "z": 10.073,
-   "ry": -0.46,
-   "s": 0.24,
-   "on": {
-    "asset": "stone_wall_straight",
-    "x": 8.42,
-    "z": 9.78
-   },
-   "lift": 0.851,
-   "tint": "#cddbef"
-  },
-  {
-   "asset": "snowcat_kitten",
-   "x": -7.233,
-   "z": 10.016,
-   "ry": 0.524,
-   "s": 0.24,
-   "on": {
-    "asset": "stone_wall_straight",
-    "x": -6.56,
-    "z": 10.57
-   },
-   "lift": 0.858,
-   "tint": "#cddbef"
-  },
-  {
-   "asset": "snowcat_kitten",
-   "x": -6.93,
-   "z": 10.265,
-   "ry": 0.524,
-   "s": 0.24,
-   "on": {
-    "asset": "stone_wall_straight",
-    "x": -6.56,
-    "z": 10.57
-   },
-   "lift": 0.854,
-   "tint": "#cddbef"
-  },
-  {
-   "asset": "snowcat_kitten",
-   "x": -1.858,
-   "z": 13.345,
-   "ry": 0.883,
-   "s": 0.24,
+   "x": -1.923,
+   "z": 13.339,
+   "ry": 0.335,
+   "s": 0.32,
    "on": {
     "asset": "stone_retaining_wall",
     "x": -1.4,
     "z": 13.4
    },
-   "lift": 1.37,
-   "tint": "#cddbef"
+   "lift": 1.379
   },
   {
    "asset": "snowcat_kitten",
-   "x": -1.468,
-   "z": 13.39,
-   "ry": 0.883,
-   "s": 0.24,
+   "x": -1.403,
+   "z": 13.4,
+   "ry": 0.335,
+   "s": 0.32,
    "on": {
     "asset": "stone_retaining_wall",
     "x": -1.4,
     "z": 13.4
    },
-   "lift": 1.39,
-   "tint": "#cddbef"
+   "lift": 1.391
   },
   {
    "asset": "snowcat_kitten",
-   "x": -1.078,
-   "z": 13.436,
-   "ry": 0.883,
-   "s": 0.24,
+   "x": -0.884,
+   "z": 13.46,
+   "ry": 0.335,
+   "s": 0.32,
    "on": {
     "asset": "stone_retaining_wall",
     "x": -1.4,
     "z": 13.4
    },
-   "lift": 1.39,
-   "tint": "#cddbef"
+   "lift": 1.384
   },
   {
    "asset": "snowcat_kitten",
-   "x": -0.689,
-   "z": 13.481,
-   "ry": 0.883,
-   "s": 0.24,
+   "x": -0.364,
+   "z": 13.521,
+   "ry": 0.335,
+   "s": 0.32,
    "on": {
     "asset": "stone_retaining_wall",
     "x": -1.4,
     "z": 13.4
    },
-   "lift": 1.255,
-   "tint": "#cddbef"
+   "lift": 1.377
   },
   {
    "asset": "snowcat_kitten",
-   "x": -0.299,
-   "z": 13.527,
-   "ry": 0.883,
-   "s": 0.24,
+   "x": 0.156,
+   "z": 13.582,
+   "ry": 0.335,
+   "s": 0.32,
    "on": {
     "asset": "stone_retaining_wall",
     "x": -1.4,
     "z": 13.4
    },
-   "lift": 1.393,
-   "tint": "#cddbef"
+   "lift": 1.372
   },
   {
    "asset": "snowcat_kitten",
-   "x": 0.091,
-   "z": 13.572,
-   "ry": 0.883,
-   "s": 0.24,
-   "on": {
-    "asset": "stone_retaining_wall",
-    "x": -1.4,
-    "z": 13.4
-   },
-   "lift": 1.393,
-   "tint": "#cddbef"
-  },
-  {
-   "asset": "snowcat_kitten",
-   "x": 16.969,
-   "z": 14.622,
-   "ry": 0.943,
-   "s": 0.24,
+   "x": 16.836,
+   "z": 14.621,
+   "ry": 0.337,
+   "s": 0.32,
    "on": {
     "asset": "stone_retaining_wall",
     "x": 18.4,
     "z": 14.66
    },
-   "lift": 1.393,
-   "tint": "#cddbef"
+   "lift": 1.374
   },
   {
    "asset": "snowcat_kitten",
-   "x": 17.361,
-   "z": 14.632,
-   "ry": 0.943,
-   "s": 0.24,
+   "x": 17.359,
+   "z": 14.634,
+   "ry": 0.337,
+   "s": 0.32,
    "on": {
     "asset": "stone_retaining_wall",
     "x": 18.4,
     "z": 14.66
    },
-   "lift": 1.244,
-   "tint": "#cddbef"
+   "lift": 1.376
   },
   {
    "asset": "snowcat_kitten",
-   "x": 17.753,
-   "z": 14.642,
-   "ry": 0.943,
-   "s": 0.24,
+   "x": 17.882,
+   "z": 14.647,
+   "ry": 0.337,
+   "s": 0.32,
    "on": {
     "asset": "stone_retaining_wall",
     "x": 18.4,
     "z": 14.66
    },
-   "lift": 1.37,
-   "tint": "#cddbef"
+   "lift": 1.379
   },
   {
    "asset": "snowcat_kitten",
-   "x": 8.213,
-   "z": 20.605,
-   "ry": -0.702,
-   "s": 0.24,
-   "on": {
-    "asset": "stone_wall_low",
-    "x": 7.84,
-    "z": 20.73
-   },
-   "lift": 0.571,
-   "tint": "#cddbef"
-  },
-  {
-   "asset": "snowcat_kitten",
-   "x": 7.852,
-   "z": 20.757,
-   "ry": -0.702,
-   "s": 0.24,
-   "on": {
-    "asset": "stone_wall_low",
-    "x": 7.84,
-    "z": 20.73
-   },
-   "lift": 0.55,
-   "tint": "#cddbef"
-  },
-  {
-   "asset": "snowcat_kitten",
-   "x": 7.49,
-   "z": 20.91,
-   "ry": -0.702,
-   "s": 0.24,
-   "on": {
-    "asset": "stone_wall_low",
-    "x": 7.84,
-    "z": 20.73
-   },
-   "lift": 0.564,
-   "tint": "#cddbef"
-  },
-  {
-   "asset": "snowcat_kitten",
-   "x": 6.591,
-   "z": -11.702,
-   "ry": 0.96,
-   "s": 0.24,
+   "x": 18.405,
+   "z": 14.66,
+   "ry": 0.337,
+   "s": 0.32,
    "on": {
     "asset": "stone_retaining_wall",
-    "x": 6.4,
-    "z": -11.7
+    "x": 18.4,
+    "z": 14.66
    },
-   "lift": 1.39,
-   "tint": "#cddbef"
-  },
-  {
-   "asset": "snowcat_kitten",
-   "x": 6.983,
-   "z": -11.702,
-   "ry": 0.96,
-   "s": 0.24,
-   "on": {
-    "asset": "stone_retaining_wall",
-    "x": 6.4,
-    "z": -11.7
-   },
-   "lift": 1.38,
-   "tint": "#cddbef"
-  },
-  {
-   "asset": "snowcat_kitten",
-   "x": 7.376,
-   "z": -11.702,
-   "ry": 0.96,
-   "s": 0.24,
-   "on": {
-    "asset": "stone_retaining_wall",
-    "x": 6.4,
-    "z": -11.7
-   },
-   "lift": 1.242,
-   "tint": "#cddbef"
-  },
-  {
-   "asset": "snowcat_kitten",
-   "x": 7.768,
-   "z": -11.702,
-   "ry": 0.96,
-   "s": 0.24,
-   "on": {
-    "asset": "stone_retaining_wall",
-    "x": 6.4,
-    "z": -11.7
-   },
-   "lift": 1.393,
-   "tint": "#cddbef"
-  },
-  {
-   "asset": "snowcat_kitten",
-   "x": -16.692,
-   "z": 11.26,
-   "ry": 0.831,
-   "s": 0.24,
-   "on": {
-    "asset": "stone_retaining_wall",
-    "x": -16.5,
-    "z": 11.3
-   },
-   "lift": 1.388,
-   "tint": "#cddbef"
-  },
-  {
-   "asset": "snowcat_kitten",
-   "x": -16.307,
-   "z": 11.337,
-   "ry": 0.831,
-   "s": 0.24,
-   "on": {
-    "asset": "stone_retaining_wall",
-    "x": -16.5,
-    "z": 11.3
-   },
-   "lift": 1.39,
-   "tint": "#cddbef"
+   "lift": 1.391
   }
  ]
 }
