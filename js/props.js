@@ -44,6 +44,7 @@ function toonify(root) {
       const t = toon(base.getHex(), { map: m.map ?? null, transparent: m.transparent, alphaTest: m.alphaTest, side: m.side });
       if (t.map) t.map.colorSpace = THREE.SRGBColorSpace;
       t.emissive = t.color.clone().multiplyScalar(COLOR_LIFT); if (t.map) t.emissiveMap = t.map;
+      if (m.name?.startsWith('glow_') && m.emissive) { t.emissive = m.emissive.clone(); t.emissiveIntensity = m.emissiveIntensity ?? 1; }   // 스스로 빛나는 재질 (트리 꼬마전구)
       // 텍스처(Meshy 등)도 단색 에셋처럼 파스텔 쪽으로: 텍스처 색을 흰색 쪽으로 조금 옮기고 채도를 살짝 낮춤
       if (t.map && (TEX_DESAT || TEX_PASTEL || TEX_LIFT)) {
         t.emissive.setScalar(TEX_LIFT);
