@@ -1,40 +1,40 @@
 {
-  "pack_sha256": "d116a151de487581a7511a89d736b51fbc281f676611700c8abd17736920a46a",
-  "pack_size": 273420376,
+  "pack_sha256": "c6c7f3874946a2ad2ffc5787471e4c78c61419a6cc2302e58f13d7328a0e40e2",
+  "pack_size": 273445768,
   "parts": [
     {
-      "url": "index.pck.0?v=d116a151de48",
+      "url": "index.pck.0?v=c6c7f3874946",
       "size": 95000000
     },
     {
-      "url": "index.pck.1?v=d116a151de48",
+      "url": "index.pck.1?v=c6c7f3874946",
       "size": 95000000
     },
     {
-      "url": "index.pck.2?v=d116a151de48",
-      "size": 83420376
+      "url": "index.pck.2?v=c6c7f3874946",
+      "size": 83445768
     }
   ],
   "compressed_parts": [
     {
-      "url": "index.pck.0.gz?v=d116a151de48",
+      "url": "index.pck.0.gz?v=c6c7f3874946",
       "size": 95000000,
       "transfer_size": 88406129
     },
     {
-      "url": "index.pck.1.gz?v=d116a151de48",
+      "url": "index.pck.1.gz?v=c6c7f3874946",
       "size": 95000000,
       "transfer_size": 93820432
     },
     {
-      "url": "index.pck.2.gz?v=d116a151de48",
-      "size": 83420376,
-      "transfer_size": 82776986
+      "url": "index.pck.2.gz?v=c6c7f3874946",
+      "size": 83445768,
+      "transfer_size": 82800707
     }
   ],
-  "compressed_size": 265003547,
+  "compressed_size": 265027268,
   "wasm_size": 39514754,
   "wasm_compressed_size": 10114291,
-  "source_commit": "2e8d6d95c69a051e8ff9c99cd159ce89d3e9bcb2",
-  "release": "2026-12-04-home-travel-variety"
+  "source_commit": "a9b267214730c79240dcc000633601f17cfc036f",
+  "release": "2026-12-04-breeding-minigame"
 }

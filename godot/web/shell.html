@@ -102,7 +102,7 @@ const GODOT_CONFIG = $GODOT_CONFIG;
 const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 if (window.NYANG_BASE) {
 	GODOT_CONFIG['executable'] = window.NYANG_BASE + GODOT_CONFIG['executable'];
-	GODOT_CONFIG['mainPack'] = window.NYANG_BASE + GODOT_CONFIG['mainPack'];
+	GODOT_CONFIG['mainPack'] = window.NYANG_BASE + (GODOT_CONFIG['mainPack'] || 'index.pck');
 }
 if (window.NYANG_RENDER_DPR) {
 	GODOT_CONFIG['canvasResizePolicy'] = 0;   // 휴대폰 틀 크기는 위 스크립트가 맞춤

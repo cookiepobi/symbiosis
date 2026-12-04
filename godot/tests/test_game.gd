@@ -676,4 +676,9 @@ func test_npc_breeding_no_longer_requires_harvested_items() -> void:
 	g.mine = [f["id"]]
 	g.npcs[2]["cats"].append(m["id"])
 	check_eq(g.check_breed(f,m),"")
-	check(g.do_breed(f["id"],m["id"]).has("kitten"),"NPC breeding works without resources")
+	var attempt := g.begin_breed_challenge(f["id"],m["id"])
+	var sim: BreedChallengeSim = attempt["sim"]
+	for tick in 1900:
+		sim.advance(1.0/60,sim.bar+sim.bar_velocity*.25<sim.face+sim.face_velocity*.15)
+		if sim.state in [BreedChallengeSim.State.SUCCESS,BreedChallengeSim.State.FAILED]: break
+	check(g.do_breed(f["id"],m["id"]).has("kitten"),"NPC breeding works after challenge without resources")

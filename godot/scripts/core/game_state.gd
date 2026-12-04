@@ -29,6 +29,7 @@ var event_log: Array = []
 var village_ballot: Dictionary = {}
 var save_error := ""
 var load_issue = null   # {raw, message}
+var _breed_attempt := {} # Transient, pair-bound authorization. Never serialized.
 
 
 ## localStorage 대신 쓰는 저장소. 기본은 user:// 파일
@@ -105,6 +106,7 @@ func make_founder(prefix: String, opts: Dictionary = {}) -> Dictionary:
 
 
 func new_game() -> void:
+	cancel_breed_challenge()
 	player_name = ""
 	offset = 0
 	coins = Params.START_COINS
@@ -257,6 +259,7 @@ func import_save(raw) -> String:
 	for id in data["cats"]:
 		new_cats[id] = _normalize_cat(data["cats"][id])
 	# 검사·재계산이 모두 끝난 뒤에만 교체한다
+	cancel_breed_challenge()
 	coins = float(data["coins"])
 	player_name = str(data.get("playerName",""))
 	income_remainder = float(data.get("incomeRemainder", 0) if data.get("incomeRemainder") != null else 0)
@@ -538,13 +541,45 @@ func check_breed(father, mother) -> String:
 	return ""
 
 
+func requires_breed_challenge(father_id: String,mother_id: String) -> bool:
+	return mine.has(father_id) != mine.has(mother_id)
+
+
+func begin_breed_challenge(father_id: String,mother_id: String) -> Dictionary:
+	cancel_breed_challenge()
+	var f = cat(father_id)
+	var m = cat(mother_id)
+	var error := check_breed(f,m)
+	if error != "": return {"error":error}
+	if not requires_breed_challenge(father_id,mother_id): return {"error":"내 고양이끼리는 바로 교배할 수 있어요"}
+	var own: Dictionary = f if mine.has(father_id) else m
+	var other: Dictionary = m if mine.has(father_id) else f
+	var attempt_id := _uid()
+	_breed_attempt = {"id":attempt_id,"father":father_id,"mother":mother_id,"own":own["id"],"target":other["id"],
+		"sim":BreedChallengeSim.new(own["grade"],other["grade"],attempt_id)}
+	return _breed_attempt.duplicate()
+
+
+func breed_challenge_passed(father_id: String,mother_id: String) -> bool:
+	return not _breed_attempt.is_empty() and _breed_attempt["father"]==father_id and _breed_attempt["mother"]==mother_id and _breed_attempt["sim"].state==BreedChallengeSim.State.SUCCESS
+
+
+func cancel_breed_challenge() -> void:
+	if not _breed_attempt.is_empty(): _breed_attempt["sim"].cancel()
+	_breed_attempt = {}
+
+
 ## 교배: 새끼 1마리는 항상 신청자(나)가 데려감. 샵 개체는 사라지고 새 개체 입고
 func do_breed(father_id: String, mother_id: String) -> Dictionary:
 	var f = cat(father_id)
 	var m = cat(mother_id)
 	var err := check_breed(f, m)
 	if err != "":
+		cancel_breed_challenge()
 		return {"error": err}
+	if requires_breed_challenge(father_id,mother_id) and not breed_challenge_passed(father_id,mother_id):
+		return {"error":"상대 고양이와의 미니게임을 먼저 성공해 주세요"}
+	cancel_breed_challenge()
 	var cost := breed_cost(f, m)
 	var kitten := CatEngine.breed(f, m, "k-" + _uid(), now())
 	add_cat(kitten)
