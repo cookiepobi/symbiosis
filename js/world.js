@@ -191,7 +191,7 @@ export class World {
     if (this.layout.ground?.path && !this.roadMats.road) {   // 흙길 텍스처: 띠 너비 1칸, 길이 방향으로 반복
       this.roadMats.road = this.roadMats.sand.clone(); this.roadMats.road.color.set(0xffffff);
       const rm = this.roadMats.road; this.groundTex(this.layout.ground.path, 1, 1, t => { rm.map = t; rm.needsUpdate = true; });   // 반복 크기는 UV(월드 좌표)에서 정함
-      if (THEME === 'christmas') softEdge(rm);   // 겨울: 길 가장자리를 눈이 불규칙하게 덮음 (모동숲 길 타일처럼)
+      if (THEME === 'christmas') softEdge(rm, 0.32, 0.22);   // 겨울: 길 가장자리를 눈이 불규칙하게 덮음 (모동숲 길 타일처럼)
     }
     // 바닥 무늬를 월드 좌표에 고정: 길·광장 조각이 겹치거나 만나는 곳에서도 무늬가 이어짐 (tile = 그림 한 장이 덮는 칸 수)
     const PATH_TILE = 3.2, PLAZA_TILE = 5, GRASS_TILE = 7;
