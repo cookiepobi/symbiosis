@@ -133,6 +133,7 @@ func _capture_steps(path: String, steps: String) -> void:
 			await _draft_state(step.trim_prefix("draft_"))
 			continue
 		match step:
+			"collectioninsetaudit": await _audit_collection_insets()
 			"stage1looks", "stage1special", "stage1skins":
 				for i in g.mine.size():
 					var c: Dictionary = g.cat(g.mine[i])
@@ -1428,3 +1429,25 @@ func _audit_retirement() -> void:
 	legacy["apples"] = 8; legacy["mushrooms"] = 3; legacy["orchard"] = {}
 	assert(g.import_save(JSON.stringify(legacy)) == "" and g.mine == owned)
 	print("RESOURCE_REMOVAL_PASS: original models retained, no resource interaction/inventory, legacy cats preserved")
+
+
+func _audit_collection_insets() -> void:
+	for key in ["notebook","sarangbang","npc","matchmaker"]:
+		await _draft_state(key)
+		for frame in 8: await get_tree().process_frame
+		var vp := Rect2(Vector2.ZERO,ui.get_viewport_rect().size)
+		assert(vp.grow(1).encloses(ui.panel.get_global_rect()),"Panel stays inside viewport: "+key)
+		var safe := ui.panel.get_global_rect().grow(-24)
+		assert(safe.encloses(ui.panel_scroll.get_global_rect()),"Scrolling list stays inside stitching: "+key)
+		assert(ui.panel_body.size.x <= ui.panel_scroll.size.x+1,"No horizontal list overflow: "+key)
+		if ui.panel_footer.visible:
+			assert(safe.encloses(ui.panel_footer.get_global_rect()),"Footer stays inside stitching: "+key)
+		if key == "notebook":
+			assert(not ui.reference_view.visible and not ui.home_summary.visible,"Shared notebook replaces independent overlays")
+		if key == "npc":
+			assert(absf(ui.panel.position.y-(vp.size.y-ui.panel.size.y)/2)<1,"Person panel is vertically centered")
+			assert(absf(ui.panel.position.x+ui.panel.size.x-(vp.size.x-18))<1,"Person panel is right aligned")
+		if key == "matchmaker":
+			assert(not ui.modal.get_meta("at_person",false),"Grandma remains centered")
+			assert(vp.grow(1).encloses(ui.modal_dialog.get_global_rect()))
+	print("COLLECTION_INSETS_PASS: shared notebook, safe lists/footer, right-centered person UI")

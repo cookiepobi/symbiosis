@@ -744,19 +744,19 @@ func _on_resize() -> void:
 			panel.size = Vector2(vp.x-36,h)
 	else:
 		var pocket: bool = U["tab"] == "dex" and U["dexSel"] == null
-		if U["tab"] == "home" and not g.mine.is_empty():
-			var detail: bool = U["homeMode"] == "detail"
-			panel.position = Vector2(907 if detail else 1000, 84 if detail else 70) * vp / Vector2(1672, 941)
-			panel.size = Vector2(688 if detail else 650, 815 if detail else 850) * vp / Vector2(1672, 941)
-		elif pocket:
+		if pocket:
 			panel.size = Vector2(1060*vp.x/1672.0,vp.y-112)
 			panel.position = (vp-panel.size)/2
 		else:
-			var preferred: float = {"shop":480.0,"breed":460.0,"npc":450.0}.get(U["tab"],430.0)
+			var preferred: float = {"home":500.0,"shop":480.0,"breed":460.0,"npc":450.0}.get(U["tab"],430.0)
 			var w := minf(vp.x - 100, preferred)
 			var h := minf(maxf(320, content_h), vp.y - 92)
 			panel.size = Vector2(w, h)
 			panel.position = (vp-panel.size)/2
+	if _person_panel():
+		panel.position = Vector2(vp.x-panel.size.x-18,(vp.y-panel.size.y)/2)
+	elif not narrow and cat_showcase.visible:
+		panel.position = Vector2(vp.x-panel.size.x-24,(vp.y-panel.size.y)/2)
 	if home_summary.visible:
 		home_summary.size = Vector2(panel.size.x,180) if narrow else Vector2(770, 275) * vp / Vector2(1672, 941)
 		home_summary.position = panel.position + Vector2(0,panel.size.y-180) if narrow else Vector2(830, 640) * vp / Vector2(1672, 941)
@@ -774,6 +774,10 @@ func _on_resize() -> void:
 	stick.position = Vector2(18, vp.y - STICK - 22)
 	_fit_modal()
 	_layout_reference_view()
+
+
+func _person_panel() -> bool:
+	return U["tab"] == "npc" or (U["tab"] == "breed" and str(U["breed"].get("neighbor","")) != "")
 
 
 func _layout_bars() -> void:
@@ -806,6 +810,7 @@ func _fit_modal() -> void:
 	var h := minf(content_h, vp.y - 24 - top_room)
 	modal_dialog.size = Vector2(dw, h)
 	modal_dialog.position = Vector2((vp.x - dw) / 2, (vp.y - h) / 2 + top_room / 2)
+	if modal.get_meta("at_person",false): modal_dialog.position = Vector2(vp.x-dw-12,(vp.y-h)/2)
 	modal_paper.visible = not showcase
 	modal_paper.position = modal_dialog.position
 	modal_paper.size = modal_dialog.size
@@ -1053,7 +1058,7 @@ func _layout_panel_deco() -> void:
 	var collection: bool = U["tab"] == "home" and U["homeMode"] == "list" and not g.mine.is_empty()
 	var home: bool = U["tab"] == "home"
 	var detail_look: bool = home and U["homeMode"] == "detail" and U["detailTab"] == "look"
-	var pad := Vector4(32 if narrow else 36,108 if narrow else (104 if U["tab"] == "npc" else 112),32 if narrow else 36,(200 if narrow else 144) if collection else 40)
+	var pad := Vector4(32 if narrow else 36,108 if narrow else (104 if U["tab"] == "npc" else 112),32 if narrow else 36,40)
 	panel.add_theme_stylebox_override("panel", UIKit.sb(Color.TRANSPARENT, 0, 0, "#ffffff", pad))
 	if not panel.visible: return
 	panel_paper.reserve_header_end = home
@@ -1099,7 +1104,7 @@ func _layout_reference_view() -> void:
 		if reference_view: reference_view.visible = false
 		return
 	if reference_view == null: return
-	var applicable: bool = not narrow and not U["busy"] and U["open"] and U["tab"] == "home" and not g.mine.is_empty() and (U["homeMode"] == "list" or U["detailTab"] == "look")
+	var applicable := false # All collection screens use the shared notebook outline and safe insets.
 	reference_view.visible = applicable
 	if not applicable:
 		if not cat_showcase.visible: preview_backdrop.visible = false
@@ -1388,18 +1393,20 @@ func _home_view() -> void:
 	var info := UIKit.vbox([name_ribbon, UIKit.label(("아기 고양이" if c.get("personality") == null else "성묘") + " · %d세대" % int(c.get("generation", 1)), 13, UIKit.INK, false, false)], 5)
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var actions: Control = UIKit.pair(UIKit.button("🔍 관찰하기", func(): U["homeMode"] = "detail"; U["detailTab"] = "look"; render(), "yellow"), UIKit.button("🌳 가계도", func(): U["homeMode"] = "detail"; U["detailTab"] = "family"; render(), "gray"))
+	if get_viewport_rect().size.x < 360:
+		var buttons := actions.get_children()
+		for button in buttons: actions.remove_child(button)
+		actions.free()
+		actions = UIKit.vbox(buttons,8)
 	actions = UIKit.vbox([actions,UIKit.button("보내기 · %d냥" % CatEngine.sell_price(c),func(): _sell(id),"pale")],8)
-	if narrow:
-		name_ribbon.custom_minimum_size.x = 0
-		name_ribbon.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var summary_top := UIKit.hbox([_portrait(c,64,true),info],12)
-		home_summary.add_child(UIKit.vbox([summary_top,actions],10))
-	else:
-		var right := UIKit.vbox([info,actions],10)
-		right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		home_summary.add_child(UIKit.hbox([_portrait(c,130,true),right],12))
-	home_summary.visible = true
-	summary_paper.visible = true
+	name_ribbon.custom_minimum_size.x = 0
+	name_ribbon.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var summary_top := UIKit.hbox([_portrait(c,56,true),info],10)
+	var summary := UIKit.box([summary_top,actions],UIKit.PANEL_2,UIKit.LINE,16,1,12)
+	summary.name = "OwnedCatSummary"
+	panel_footer.add_child(summary)
+	panel_footer.visible = true
+
 
 
 func _home_detail(c: Dictionary) -> void:
@@ -1854,7 +1861,7 @@ func _breed_view() -> void:
 	if list.is_empty():
 		panel_body.add_child(UIKit.center_label("함께할 수 있는 고양이가 없어요.", 11, UIKit.INK2))
 	else:
-		panel_body.add_child(UIKit.grid_cols(cards, 3 if _panel_width() > 360 else 2, 14))
+		panel_body.add_child(UIKit.grid_cols(cards, 2, 14))
 
 
 
@@ -2219,7 +2226,7 @@ func _shop_view() -> void:
 		for c in g.shop_cats():
 			var id: String = c["id"]
 			cards.append(_card(c, {"meta": "🪙 %d냥" % CatEngine.shop_breed_price(c), "meta_title": true, "show_grade": true, "meta_color": UIKit.INK, "on": func(): U["shopSel"] = id; render()}))
-		panel_body.add_child(UIKit.grid_cols(cards, 2 if narrow else 3, 14))
+		panel_body.add_child(UIKit.grid_cols(cards, 2, 14))
 		panel_body.add_child(UIKit.hint("태어난 아기는 우리집으로 와요. 교배 상대는 6시간마다 새로 만나요."))
 	else:
 		panel_body.add_child(UIKit.center_label("함께할 가족을 천천히 골라 주세요", 12, UIKit.INK2))
@@ -2228,7 +2235,7 @@ func _shop_view() -> void:
 			var id2: String = c["id"]
 			var meta := UIKit.vbox([UIKit.center_label("🪙 %d냥" % CatEngine.sell_price(c), 11, UIKit.INK, true), UIKit.center_label("📈 %d냥/일" % int(CatEngine.income_per_hour(c) * 24), 9, UIKit.INK2)], 0)
 			cards.append(_card(c, {"compact": true, "show_name": true, "sel": U["sellSel"] == id2, "meta_node": meta, "on": func(): U["sellSel"] = id2; render()}))
-		panel_body.add_child(UIKit.grid_cols(cards, 2 if narrow else 3, 14))
+		panel_body.add_child(UIKit.grid_cols(cards, 2, 14))
 		var s = g.cat(U["sellSel"]) if U["sellSel"] != null else null
 		if s != null and g.source_of(s["id"]) == "mine":
 			var sid: String = s["id"]
@@ -2355,7 +2362,8 @@ func show_player_name_prompt() -> void:
 	_open_modal([_modal_head("sprout","이름을 알려 주세요",false),UIKit.illustration("cottage-pen",116,84),input,error_label,UIKit.button("마을에 들어가기",confirm,"leaf")])
 
 
-func _open_modal(items: Array) -> void:
+func _open_modal(items: Array, at_person := false) -> void:
+	modal.set_meta("at_person",at_person)
 	pending_confirm = Callable()
 	stick_release()
 	world.keys = {}
