@@ -133,7 +133,7 @@ func new_game() -> void:
 	for n in NPC_DEF:
 		var entry: Dictionary = n.duplicate()
 		var ids := []
-		for i in 3:
+		for i in 4:
 			var sex = "M" if i == 0 else ("F" if i == 1 else null)
 			ids.append(make_founder("npc" + n["id"], {"sex": sex})["id"])
 		entry["cats"] = ids
@@ -158,12 +158,14 @@ func ensure_shop_variety() -> void:
 	for i in shop.size():
 		var key := shop_design_key(cat(shop[i]))
 		if seen.has(key):
-			if not cat(shop[i]).get("sarangbangGuest",false): duplicates.append(i)
+			if not cat(shop[i]).get("sarangbangGuest",false) and CatEngine.breed_cooldown_remaining(cat(shop[i]),now()) <= 0: duplicates.append(i)
 		else: seen[key] = true
 	while seen.size()<3 and not duplicates.is_empty():
 		var candidate: Dictionary = {}
+		var source: Dictionary = cat(shop[duplicates.back()])
 		for attempt in 24:
-			candidate = CatEngine.create_founder("shop-"+_uid(),{"birthTime":now()-2*Params.growth_ms()})
+			candidate = CatEngine.create_founder("shop-variety-"+source["seed"]+str(attempt),{"birthTime":source["birthTime"]})
+			candidate["id"] = "variety-"+str(source["id"]).sha256_text().left(20)
 			if not seen.has(shop_design_key(candidate)): break
 		if seen.has(shop_design_key(candidate)):
 			# Ordinary black/white/bicolor founders are a bounded fallback, never rare rewards.
@@ -185,7 +187,7 @@ func refresh_shop(t: float = -1) -> bool:
 		return false
 	if t < shop_refresh_at:
 		return false
-	shop = shop.filter(func(id): return cats.has(id) and cat(id).get("sarangbangGuest",false))
+	shop = shop.filter(func(id): return cats.has(id) and (cat(id).get("sarangbangGuest",false) or CatEngine.breed_cooldown_remaining(cat(id),t)>0))
 	refill_shop()
 	shop_refresh_at = t + Params.SHOP_REFRESH_MS
 	save()
@@ -259,6 +261,7 @@ func import_save(raw) -> String:
 	var new_cats := {}
 	for id in data["cats"]:
 		new_cats[id] = _normalize_cat(data["cats"][id])
+	rebuild_generations(new_cats)
 	# 검사·재계산이 모두 끝난 뒤에만 교체한다
 	cancel_breed_challenge()
 	coins = float(data["coins"])
@@ -293,10 +296,36 @@ func import_save(raw) -> String:
 	for entry in village_ballot.get("entries",[]):
 		entry["votes"] = int(entry["votes"])
 		for who in entry.get("supporters",{}): entry["supporters"][who] = int(entry["supporters"][who])
+	for neighbor in npcs:
+		while neighbor["cats"].size()<4:
+			neighbor["cats"].append(make_founder("npc"+neighbor["id"],{})["id"])
 	load_issue = null
 	ensure_shop_variety()
 	save()
 	return ""
+
+
+static func rebuild_generations(lineage: Dictionary) -> void:
+	# Resolve ancestors before descendants without recursion or dictionary-order dependence.
+	var pending := {}; var children := {}; var ready := []
+	for id in lineage:
+		lineage[id]["generation"] = 1
+		var parents := []
+		for key in ["fatherId","motherId"]:
+			var parent = lineage[id].get(key)
+			if parent != null and lineage.has(parent) and not parents.has(parent): parents.append(parent)
+		pending[id] = parents.size()
+		if parents.is_empty(): ready.append(id)
+		for parent in parents:
+			if not children.has(parent): children[parent] = []
+			children[parent].append(id)
+	var at := 0
+	while at < ready.size():
+		var parent = ready[at]; at += 1
+		for child in children.get(parent,[]):
+			lineage[child]["generation"] = maxi(lineage[child]["generation"],lineage[parent]["generation"]+1)
+			pending[child] -= 1
+			if pending[child] == 0: ready.append(child)
 
 
 func load_game() -> bool:
@@ -414,6 +443,7 @@ func collect_income() -> int:
 
 # ───── 시간 / 성격 확정 ─────
 func tick() -> Array:
+	if pending_income()>0: collect_income()
 	var t := now()
 	var done := []
 	refresh_shop(t)
@@ -525,7 +555,7 @@ func breed_cost(a: Dictionary, b: Dictionary) -> int:
 	return cost
 
 
-func check_breed(father, mother) -> String:
+func check_breed(father, mother, cost_override := -1) -> String:
 	var pen := pen_status()
 	if pen["over"] > 0:
 		return "우리 정원보다 %d마리 많아요. 사랑방에서 보내거나 우리를 확장해 주세요" % pen["over"]
@@ -542,7 +572,7 @@ func check_breed(father, mother) -> String:
 	var shop_count := [father, mother].filter(func(c): return source_of(c["id"]) == "shop").size()
 	if shop_count == 2:
 		return "사랑방 고양이끼리는 교배할 수 없어요"
-	var cost := breed_cost(father, mother)
+	var cost := breed_cost(father,mother) if cost_override<0 else cost_override
 	if cost > coins:
 		return "냥이 부족해요 (필요 %d냥)" % cost
 	return ""
@@ -552,18 +582,24 @@ func requires_breed_challenge(father_id: String,mother_id: String) -> bool:
 	return mine.has(father_id) != mine.has(mother_id)
 
 
-func begin_breed_challenge(father_id: String,mother_id: String) -> Dictionary:
-	cancel_breed_challenge()
+func begin_breed_challenge(father_id: String,mother_id: String,retry := false) -> Dictionary:
 	var f = cat(father_id)
 	var m = cat(mother_id)
-	var error := check_breed(f,m)
+	var fee := breed_cost(f,m) if f != null and m != null else 0
+	if retry:
+		if _breed_attempt.is_empty() or _breed_attempt["father"]!=father_id or _breed_attempt["mother"]!=mother_id or _breed_attempt["sim"].state!=BreedChallengeSim.State.FAILED: return {"error":"재시도할 교배가 없어요"}
+		fee = ceili(fee/2.0)
+	var error := check_breed(f,m,fee)
 	if error != "": return {"error":error}
+	cancel_breed_challenge()
 	if not requires_breed_challenge(father_id,mother_id): return {"error":"내 고양이끼리는 바로 교배할 수 있어요"}
 	var own: Dictionary = f if mine.has(father_id) else m
 	var other: Dictionary = m if mine.has(father_id) else f
 	var attempt_id := _uid()
 	_breed_attempt = {"id":attempt_id,"father":father_id,"mother":mother_id,"own":own["id"],"target":other["id"],
-		"sim":BreedChallengeSim.new(own["grade"],other["grade"],attempt_id)}
+		"sim":BreedChallengeSim.new(own["grade"],other["grade"],attempt_id),"paid":true,"fee":fee}
+	coins -= fee
+	if fee>0: save()
 	return _breed_attempt.duplicate()
 
 
@@ -576,27 +612,25 @@ func cancel_breed_challenge() -> void:
 	_breed_attempt = {}
 
 
-## 교배: 새끼 1마리는 항상 신청자(나)가 데려감. 샵 개체는 사라지고 새 개체 입고
+## 교배: 새끼는 신청자가 데려가며, 소속에 관계없이 두 부모에게 같은 대기시간 적용.
 func do_breed(father_id: String, mother_id: String) -> Dictionary:
 	var f = cat(father_id)
 	var m = cat(mother_id)
-	var err := check_breed(f, m)
+	var prepaid: bool = breed_challenge_passed(father_id,mother_id) and _breed_attempt.get("paid",false)
+	var err := check_breed(f,m,0 if prepaid else -1)
 	if err != "":
 		cancel_breed_challenge()
 		return {"error": err}
 	if requires_breed_challenge(father_id,mother_id) and not breed_challenge_passed(father_id,mother_id):
 		return {"error":"상대 고양이와의 미니게임을 먼저 성공해 주세요"}
 	cancel_breed_challenge()
-	var cost := breed_cost(f, m)
+	var cost := 0 if prepaid else breed_cost(f,m)
 	var kitten := CatEngine.breed(f, m, "k-" + _uid(), now())
 	add_cat(kitten)
 	coins -= cost
 	var t := now()
 	for p in [f, m]:
-		if source_of(p["id"]) == "shop":
-			shop.erase(p["id"])
-		else:
-			p["lastBreedAt"] = t
+		p["lastBreedAt"] = t
 	mine.append(kitten["id"])
 	var reward := register_dex(kitten)
 	refill_shop()
@@ -606,3 +640,4 @@ func do_breed(father_id: String, mother_id: String) -> Dictionary:
 
 func save_key() -> String:
 	return KEY+"-exhibition" if Params.exhibition else KEY
+

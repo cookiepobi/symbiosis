@@ -162,7 +162,7 @@ func tick(t: float, activity := "idle", moving := false, dt := 1.0 / 60.0, anima
 	_set_face("smile" if elapsed < maxf(_happy_len,1.0) else ("closed" if activity in ["nap","shelter","hide"] else "open"))
 	if elapsed >= _happy_len:
 		if moving:
-			_play("walk", 0.6 + behavior["speed"] * 0.25)
+			_play("walk", (0.6 + behavior["speed"] * 0.25)*walk_speed_scale)
 		else:
 			_play(ACTIVITY_CLIP.get(activity, "idle"))
 	# 월드가 걸을 때 몸을 흔드는데, 모델 동작에 이미 들어 있으므로 되돌림

@@ -45,7 +45,7 @@ var inside := {}
 var stick := Vector2.ZERO
 var player: Node3D
 var cam_pos := Vector3.ZERO
-var view_distance := 15.5
+var view_distance := 13.5
 var orbit := 0.0
 var follow_cat_id = null
 var location_key := ""
@@ -357,7 +357,9 @@ func _build_roads(roads: Array, plazas: Array) -> void:
 				disc.call(r, M["sand"], x, 0.022, z, 0.0)
 	var h_at := func(x: float, z: float) -> float:
 		return maxf(T(x, z), maxf(maxf(ground_mesh_y(x, z), ground_mesh_y(x + 0.18, z)), maxf(maxf(ground_mesh_y(x - 0.18, z), ground_mesh_y(x, z + 0.18)), ground_mesh_y(x, z - 0.18))))
-	for road in roads:
+	for road_index in roads.size():
+		var road: Dictionary = roads[road_index]
+		var road_lift := .02+road_index*.0005
 		var pts := []
 		for p in road["pts"]:
 			pts.append(Vector3(p[0], 0, p[1]))
@@ -386,9 +388,9 @@ func _build_roads(roads: Array, plazas: Array) -> void:
 					var b := a + C + 1
 					g.indices.append_array([a, a + 1, b, a + 1, b + 1, b])
 		_compute_normals(g)
-		add_child(ToonMat.mesh_node(g, road_mat, Vector3(0, 0.02, 0)))
+		add_child(ToonMat.mesh_node(g, road_mat, Vector3(0, road_lift, 0)))
 		for e in [road["pts"][0], road["pts"][road["pts"].size() - 1]]:   # 둥근 끝
-			disc.call(w / 2, road_mat, e[0], 0.02, e[1], PATH_TILE)
+			disc.call(w / 2, road_mat, e[0], road_lift, e[1], PATH_TILE)
 
 
 ## 흙길: 배치 데이터의 사각형들
@@ -577,14 +579,18 @@ func _build_buildings() -> void:
 	house(P["breed"]["x"], P["breed"]["z"], 5.4, 4, 0xffe0e6, 0xf08a9b, "💞 사랑방", "breed")
 	var entrance: Vector2 = zone_pos("breed")
 	matchmaker_grandma = GrandmaModel.new()
-	var spot: Vector2 = entrance+Vector2(-2.4,.1)
+	var tea: Dictionary = {}
+	for prop in layout["props"]:
+		if prop["asset"] == "grandma_tea_set": tea = prop; break
+	var tea_rotation: float = tea.get("ry",.25)
+	var spot: Vector2 = entrance+Vector2(-2.4,.1) if tea.is_empty() else Vector2(tea["x"],tea["z"])+Vector2(sin(tea_rotation),cos(tea_rotation))*(-.874)
 	matchmaker_grandma.position = Vector3(spot.x,T(spot.x,spot.y),spot.y)
 	matchmaker_grandma.set_meta("zoneId","matchmaker")
-	matchmaker_grandma.rotation.y = .25
+	matchmaker_grandma.rotation.y = tea_rotation
 	add_child(matchmaker_grandma)
 	clickables.append(matchmaker_grandma)
 	zones.append({"id":"matchmaker","x":spot.x,"z":spot.y+1.7,"r":1.7})
-	colliders.append([spot.x-.95,spot.x+.95,spot.y-.65,spot.y+1.25])
+	colliders.append([spot.x-.40,spot.x+.40,spot.y-.35,spot.y+.35])
 
 
 # ───── 우리(울타리) ─────
@@ -745,13 +751,13 @@ func _build_garden_pen(id: String, cx: float, cz: float, title: String, key: Str
 		hd2 = b1 - b0
 		hcx = (a0 + a1) / 2
 		hcz = (b0 + b1) / 2
-	var hz := z0 + 0.9 + hd2 / 2 - hcz
+	var hz := z0 + 0.57 + hd2 / 2 - hcz
 	var house_obj := Props.make({"asset": house_id, "x": cx - hcx, "z": hz, "s": hsc, "ry": hry}) if not he.is_empty() else null
 	if house_obj:
 		house_obj.position.y = LAWN
 		g.add_child(house_obj)
 		ambient.register_house(house_obj)
-	var house_back := z0 + 0.9
+	var house_back := z0 + 0.57
 	# 고양이가 서는 높이(집 바닥·계단)와 집 벽·기둥: 집 메시에 광선을 쏘아 한 번만 재 둠
 	var tri = _house_triangles(house_obj)
 	var surface := _sample_surface(tri, cx, cz, w, d, by)
@@ -860,7 +866,11 @@ func _route_cat(o: Dictionary, pen: Dictionary) -> bool:
 	var a := Vector2(o["holder"].position.x, o["holder"].position.z)
 	var b := Vector2(o["tx"], o["tz"])
 	if not Navigation.segment_clear(a, a, obs, 0.3):
-		return true          # 이미 벽에 걸쳐 있으면 빠져나오도록 그대로
+		var free = Navigation.free_point(a,obs,pen)
+		if free == null: return false
+		a = free
+		o["holder"].position.x = a.x
+		o["holder"].position.z = a.y
 	if not Navigation.segment_clear(b, b, obs, 0.42):
 		return false         # 목적지가 벽 속
 	if Navigation.segment_clear(a, b, obs, 0.42):
@@ -1193,6 +1203,7 @@ func release_pointer() -> void:
 func pick(screen: Vector2) -> void:
 	var origin := camera.project_ray_origin(screen)
 	var dir := camera.project_ray_normal(screen)
+	if activities and activities.pick_tea_chair(origin,dir): return
 	var roots: Array = []
 	for o in cat_objs.values():
 		roots.append(o["holder"])
@@ -1396,9 +1407,21 @@ func _shop_display_slots() -> Array:
 		{"position":xf*Vector3(.15,.44,-.30),"rotation":rotation-.3}]
 	for prop in prop_objects:
 		if prop.get_meta("prop",{}).get("asset","") == "cat_scratch_post" and Vector2(prop.position.x-look["x"],prop.position.z-look["z"]).length()<9:
-			slots.append({"position":prop.to_global(Vector3(0,.78,0)),"rotation":prop.rotation.y+.35})
+			slots.append({"position":_tower_cushion_center(prop),"rotation":prop.rotation.y+.35})
 			break
 	return slots
+
+
+func _tower_cushion_center(prop: Node3D) -> Vector3:
+	if prop.has_meta("cushion_center"): return prop.get_meta("cushion_center")
+	var point := prop.to_global(Vector3(0,.65,0))
+	var triangles = _house_triangles(prop)
+	if triangles != null:
+		var box: AABB = triangles["box"]
+		var hit: Dictionary = triangles["mesh"].intersect_segment(Vector3(point.x,box.end.y+.1,point.z),Vector3(point.x,box.position.y-.1,point.z))
+		if not hit.is_empty(): point.y = hit["position"].y-.015
+	prop.set_meta("cushion_center",point)
+	return point
 
 
 func _update_shop_cats(dt: float, t: float) -> void:
@@ -1412,9 +1435,18 @@ func key_of(c: Dictionary) -> String:
 	return "%s|%s|%s" % [c["id"], "baby" if c.get("personality") == null else str(c["personality"]), ModelCat.model_path(c) + "|" + ModelCat.coat_name(c)]
 
 
+func cat_body_clear(point: Vector2, except_id := "") -> bool:
+	# Body spacing permits ears/tails to overlap without stacking torsos.
+	for other in cat_objs.values():
+		if other["id"] == except_id: continue
+		var h: Node3D = other["holder"]
+		if point.distance_squared_to(Vector2(h.position.x,h.position.z)) < .68*.68: return false
+	return true
+
+
 func _cat_spot_ok(pen: Dictionary, p: Vector2) -> bool:
 	var obs: Array = pen.get("catObstacles", [])
-	return obs.is_empty() or Navigation.segment_clear(p, p, obs, 0.42)
+	return (obs.is_empty() or Navigation.segment_clear(p, p, obs, 0.42)) and cat_body_clear(p)
 
 
 ## desired: [{cat, pen}]
@@ -1529,7 +1561,7 @@ func _process(delta: float) -> void:
 	var followed = cat_objs.get(follow_cat_id) if follow_cat_id != null else null
 	var anchor: Vector3 = followed["holder"].position if followed != null else player.position
 	cam_pos = cam_pos.lerp(anchor, 1 - exp(-dt * 4))
-	view_distance = lerpf(view_distance, 7.5 if followed != null else 15.5, 1 - exp(-dt * 4))
+	view_distance = lerpf(view_distance, 7.5 if followed != null else 13.5, 1 - exp(-dt * 4))
 	# 세로 화면(모바일)은 가로 시야를 고정해 마을이 너무 확대되지 않게
 	var vps := get_viewport().get_visible_rect().size
 	var portrait := vps.y > vps.x
@@ -1679,7 +1711,6 @@ func _try_move(dx: float, dz: float) -> void:
 	if activities and activities.seated: return
 	var nx := clampf(player.position.x + dx, BOUNDS["minX"], BOUNDS["maxX"])
 	var nz := clampf(player.position.z + dz, BOUNDS["minZ"], BOUNDS["maxZ"])
-	if activities and (not route_active or not activities.pending_seat.is_empty()) and activities.try_sit(Vector2(nx,nz)): return
 	var r := 0.4
 	var px := player.position.x
 	var pz := player.position.z
@@ -1692,8 +1723,8 @@ func _try_move(dx: float, dz: float) -> void:
 			next_point = (next_point-c[4]).rotated(c[5])
 			current = (current-c[4]).rotated(c[5])
 			rect = c[6]
-		if not Navigation.segment_clear(next_point,next_point,[rect],r):
-			if Navigation.segment_clear(current,current,[rect],r): return
+		if not Navigation.segment_clear(Vector2(nx,nz),Vector2(nx,nz),[c],r):
+			if Navigation.segment_clear(Vector2(px,pz),Vector2(px,pz),[c],r): return
 			var now_depth := minf(minf(current.x-(rect[0]-r),(rect[1]+r)-current.x),minf(current.y-(rect[2]-r),(rect[3]+r)-current.y))
 			var next_depth := minf(minf(next_point.x-(rect[0]-r),(rect[1]+r)-next_point.x),minf(next_point.y-(rect[2]-r),(rect[3]+r)-next_point.y))
 			if next_depth > now_depth+1e-4: return
@@ -1803,8 +1834,14 @@ func _update_cats(dt: float, t: float) -> void:
 				da = atan2(sin(da), cos(da))
 				h.rotation.y += da * minf(1, dt * 6)
 				var step := minf(sd, o["speed"] * dt)
-				h.position.x += sx / sd * step
-				h.position.z += sz / sd * step
+				var next := hp+Vector2(sx,sz)/sd*step
+				if Navigation.segment_clear(hp,next,pen.get("catObstacles",[]),.34) and cat_body_clear(next,o["id"]):
+					h.position.x = next.x
+					h.position.z = next.y
+				else:
+					o["moving"] = false
+					o["wait"] = .4+randf()*.4
+					o["activity"] = "idle"
 				root.position.y = absf(sin(t * 9 + o["speed"] * 10)) * behavior["bounce"]
 				root.rotation.z = sin(t * 9 + o["speed"] * 10) * behavior["sway"]
 		root.tick(t, o["activity"], o["moving"], dt, animate)

@@ -5,6 +5,8 @@ extends RefCounted
 var model: ModelCat
 var parts: Array = []
 var last_bounds := AABB()
+var ground_locked := false
+var ground_local_y := 0.0
 
 func _init(cat: ModelCat) -> void:
 	model = cat
@@ -50,12 +52,42 @@ func bounds() -> AABB:
 			first = false
 	return result
 
+func prepare_stationary(center: Vector3,floor_y: float,detail := false) -> void:
+	# Fit all resting poses once. Per-frame animated bounds must not move or
+	# resize the cat whenever a grooming paw changes the conservative box.
+	if not detail:
+		var reach := 0.0
+		for activity in ["idle","groom","hide"]:
+			for frame in 80:
+				model.tick(frame*.1,activity,false,.1)
+				for yaw in [-.18,.18]:
+					model.rotation.y = yaw
+					var box := bounds()
+					reach = maxf(reach,maxf(maxf(absf(box.position.x-center.x),absf(box.end.x-center.x)),maxf(absf(box.position.z-center.z),absf(box.end.z-center.z))))
+		if reach>.90: model.scale *= .90/reach
+	model.rotation.y = 0
+	model.current = ""
+	if model.anim: model.anim.stop()
+	model.tick(0,"idle",false,0)
+	if model.anim: model.anim.seek(0,true)
+	model.global_position.y += floor_y+.025-bounds().position.y
+	ground_local_y = model.position.y
+	ground_locked = true
+	last_bounds = bounds()
+
+
+func hold_floor() -> void:
+	model.position.y = ground_local_y
+	last_bounds = bounds()
+
+
 func confine(center: Vector3,floor_y: float,centered := false) -> void:
 	var box := bounds()
 	var factor := minf(1.0,1.82/maxf(box.size.x,box.size.z))
 	if centered:
 		var reach := maxf(maxf(absf(box.position.x-center.x),absf(box.end.x-center.x)),maxf(absf(box.position.z-center.z),absf(box.end.z-center.z)))
 		factor = minf(factor,.92/maxf(reach,.001))
+	if ground_locked: factor = 1.0
 	if factor<1:
 		model.scale *= factor
 		box = bounds()
@@ -66,6 +98,6 @@ func confine(center: Vector3,floor_y: float,centered := false) -> void:
 		var high: float = center[axis]+.94
 		if box.position[axis]<low: delta[axis] = low-box.position[axis]
 		elif box.end[axis]>high: delta[axis] = high-box.end[axis]
-	delta.y = floor_y+.025-box.position.y
+	delta.y = model.get_parent().to_global(Vector3(model.position.x,ground_local_y,model.position.z)).y-model.global_position.y if ground_locked else floor_y+.025-box.position.y
 	model.global_position += delta
 	last_bounds = AABB(box.position+delta,box.size)

@@ -7,7 +7,7 @@ var pointer := -2
 var drag_start := Vector2.ZERO
 var original := Vector2.ZERO
 var moved := 0.0
-const POPULAR := Rect2(646,550,276,310)
+const POPULAR := Rect2(907,625,300,345)
 
 func setup(content: Control,k: float) -> void:
 	clip_contents = true

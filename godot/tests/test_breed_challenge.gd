@@ -91,3 +91,83 @@ func test_recheck_capacity_and_female_applicant_role() -> void:
 	check(g.do_breed(target["id"],own["id"]).has("error"),"capacity is checked again after success")
 	check_eq(g.mine.size(),count)
 	check(not g.breed_challenge_passed(target["id"],own["id"]),"invalidated result is discarded")
+
+
+func test_every_external_parent_keeps_full_cooldown_and_shop_presence() -> void:
+	var previous := Params.exhibition
+	Params.exhibition = false
+	for source in ["shop","npc"]:
+		var time := 2000000000000.0
+		var g := GameState.new(GameState.MemoryStorage.new())
+		g.clock = func(): return time
+		g.new_game()
+		g.coins = 100000
+		var own: Dictionary = g.cat(g.mine[0])
+		var target := g.make_founder("rest-test-"+source,{"sex":"F"})
+		if source == "shop": g.shop.append(target["id"])
+		else: g.npcs[0]["cats"].append(target["id"])
+		var attempt := g.begin_breed_challenge(own["id"],target["id"])
+		check(attempt.has("sim"),"eligible pair starts")
+		check(_play(attempt["sim"]),"simulation succeeds")
+		var result := g.do_breed(own["id"],target["id"])
+		check(result.has("kitten"),"kitten is created")
+		for cat in [own,target]:
+			check_eq(CatEngine.breed_cooldown_remaining(cat,time),24.0*3600e3)
+			check_eq(CatEngine.breed_cooldown_remaining(cat,time+24.0*3600e3),0.0)
+		check(g.load_game(),"cooldown save loads")
+		check_eq(CatEngine.breed_cooldown_remaining(g.cat(target["id"]),time),Params.BREED_COOLDOWN_MS)
+		if source == "shop":
+			g.refresh_shop(time+Params.SHOP_REFRESH_MS+1)
+			check(g.shop.has(target["id"]),"resting shop parent remains visible after refresh")
+	Params.exhibition = previous
+
+
+func test_exhibition_both_parents_one_minute_and_kitten_thirty_seconds() -> void:
+	var previous := Params.exhibition
+	Params.exhibition = true
+	var time := 2000000000000.0
+	var mem := GameState.MemoryStorage.new()
+	var g := GameState.new(mem)
+	g.clock = func(): return time
+	g.new_game()
+	check_eq(Params.cooldown_ms(),60000.0)
+	check_eq(Params.growth_ms(),30000.0)
+	var grades := []
+	for cat in g.my_cats(): grades.append(cat["grade"])
+	check_eq(grades,[0,0,1,1])
+	check(g.save_key().ends_with("-exhibition"),"separate save")
+	var a: Dictionary = g.cat(g.mine[0])
+	var b: Dictionary = g.cat(g.mine[1])
+	var result := g.do_breed(a["id"],b["id"])
+	check(result.has("kitten"),"exhibition founders breed")
+	for cat in [a,b]:
+		check_eq(CatEngine.breed_cooldown_remaining(cat,time),60000.0)
+		check_eq(CatEngine.breed_cooldown_remaining(cat,time+59999),1.0)
+		check_eq(CatEngine.breed_cooldown_remaining(cat,time+60000),0.0)
+	check(Personality.growth_remaining(result["kitten"],time+29999)>0,"baby stays immature until thirty seconds")
+	check_eq(Personality.growth_remaining(result["kitten"],time+30000),0.0)
+	check(g.load_game(),"exhibition rest is saved")
+	check_eq(CatEngine.breed_cooldown_remaining(g.cat(a["id"]),time),60000.0)
+	Params.exhibition = previous
+
+func test_shop_attempt_fee_failure_half_retry_and_no_double_charge() -> void:
+	var g := GameState.new(GameState.MemoryStorage.new())
+	g.new_game()
+	g.coins = 10000
+	var own: Dictionary = g.cat(g.mine[0])
+	var target := g.make_founder("paid-partner",{"sex":"F"})
+	g.shop.append(target["id"])
+	var fee := g.breed_cost(own,target)
+	var initial := g.coins
+	var attempt := g.begin_breed_challenge(own["id"],target["id"])
+	check(attempt.has("sim"),"shop uses minigame")
+	check_eq(g.coins,initial-fee,"fee paid on entry")
+	attempt["sim"].state = BreedChallengeSim.State.FAILED
+	var retry := g.begin_breed_challenge(own["id"],target["id"],true)
+	check(retry.has("sim"),"failed paid attempt can retry")
+	check_eq(g.coins,initial-fee-ceili(fee/2.0),"retry is half rounded up")
+	retry["sim"].state = BreedChallengeSim.State.SUCCESS
+	var balance := g.coins
+	var result := g.do_breed(own["id"],target["id"])
+	check(result.has("kitten"),"paid success breeds")
+	check_eq(g.coins,balance+result.get("reward",0),"success does not charge again")

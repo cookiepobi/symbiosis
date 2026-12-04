@@ -1,5 +1,6 @@
 class_name UIKit
 extends RefCounted
+const UI_SCALE := 0.8
 ## 공통 UI 모양 (2026-12 · 레퍼런스: 모여봐요 동물의 숲 UI + MEOW VILLAGE 컨셉 시트 + Piece by Piece의 물결 창·바느질).
 ## 하나의 규칙으로 통일:
 ## - 표면은 모두 따뜻한 크림 + 갈색 글자 + 부드러운 그림자 (창·알약·알림·버튼 모두 같은 재질, 어두운 반투명 없음)

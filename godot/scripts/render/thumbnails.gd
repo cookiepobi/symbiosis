@@ -46,8 +46,8 @@ static func get_portrait(cat: Dictionary, size := 256) -> Texture2D:
 	return instance._request(cat, size, true)
 
 
-static func get_crowned_portrait(cat: Dictionary,size := 384) -> Texture2D:
-	return instance._request(cat,size,true,"crowned")
+static func get_crowned_portrait(cat: Dictionary,size := 384,solid := false) -> Texture2D:
+	return instance._request(CrownModel.winner_look(cat),size,true,"poster" if solid else "crowned")
 
 
 static func get_bust_texture(cat: Dictionary, size := 384) -> Texture2D:
@@ -126,21 +126,28 @@ func _pump() -> void:
 			_cam.size = (1.15 if baby else 1.5) if face else (1.75 if baby else 2.12)
 			_cam.look_at_from_position(target + Vector3(0, 0.18 if face else 0.65, 6), target)
 		_vp.add_child(model)
-		if job.get("view","") == "crowned":
+		if job.get("view","") in ["crowned","poster"]:
 			var existing_crown := model.find_child("Royal_Crown",true,false)
 			if existing_crown is MeshInstance3D: existing_crown.visible = false
 			var crown := CrownModel.build()
-			Props.toonify(crown,"basic")
 			model.add_child(crown)
 			var skeleton := model.find_child("Skeleton3D",true,false) as Skeleton3D
 			var bone := skeleton.find_bone("head") if skeleton else -1
 			crown.position = Vector3(0,1.3,.1)
 			if bone>=0: crown.position = model.to_local(skeleton.to_global(skeleton.get_bone_global_pose(bone).origin))+Vector3(0,.24,.08)
+		if job.get("portrait",false) and job.has("cat"):
+			var head := _portrait_frame(model,job["cat"])
+			if head.size.length()>0:
+				var target := head.get_center()
+				var span := maxf(head.size.x,head.size.y)*1.4
+				if job.get("view","") in ["crowned","poster"]: target.y += head.size.y*(.08 if job.get("view","")=="poster" else .15)
+				_cam.size = span
+				_cam.look_at_from_position(target+Vector3(0,.08,6),target)
 		_vp.size = Vector2i(job["size"], job["size"])
 		_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 		await RenderingServer.frame_post_draw
 		var img := _vp.get_texture().get_image()
-		if job.has("cat"):
+		if job.has("cat") and not job.get("portrait",false):
 			for attempt in 3:
 				if not _needs_margin(img, job.get("portrait", false)): break
 				_cam.size *= 1.14
@@ -152,14 +159,78 @@ func _pump() -> void:
 			img.convert(Image.FORMAT_RGBA8)
 			if job.has("cat"):
 				if job.get("portrait", false):
-					_soft_portrait_edge(img,job.get("view","") == "bust")
-					img = _trim_portrait(img)
+					if job.get("view","") != "poster": _soft_portrait_edge(img,job.get("view","") == "bust")
 				else:
 					if job.get("view", "body") == "body": img = _trim_portrait(img)
 					var bounds := img.get_used_rect()
 					_body_bounds[key_of(job["cat"], job["size"])+"|"+job.get("view","body")] = Rect2(Vector2(bounds.position) / Vector2(img.get_size()), Vector2(bounds.size) / Vector2(img.get_size()))
-			job["tex"].set_image(img)
+			var texture: ImageTexture = job["tex"]
+			# Reuse the existing GPU allocation whenever the rendered size is unchanged.
+			if texture.get_width()==img.get_width() and texture.get_height()==img.get_height() and texture.get_format()==img.get_format():
+				texture.update(img)
+			else:
+				texture.set_image(img)
 	_busy = false
+
+
+static var _head_frames := {}
+
+
+func _portrait_frame(model: Node3D,cat: Dictionary) -> AABB:
+	var plain := cat.duplicate(true)
+	plain["costume"] = null
+	plain["special"] = null
+	var key := ModelCat.model_path(plain)
+	if _head_frames.has(key): return _head_frames[key]
+	if ModelCat.model_path(cat)==key:
+		_head_frames[key] = _head_bounds(model)
+	else:
+		var reference := CatModel.build(plain)
+		_vp.add_child(reference)
+		if reference is ModelCat and reference.anim:
+			reference.anim.stop()
+			reference.anim.play(reference._clip("idle"))
+			reference.anim.advance(.15)
+		_head_frames[key] = _head_bounds(reference)
+		reference.visible = false
+		reference.queue_free()
+	return _head_frames[key]
+
+
+static func _head_bounds(model: Node3D) -> AABB:
+	var result := AABB(); var first := true
+	for mesh in model.find_children("*","MeshInstance3D",true,false):
+		if not str(mesh.name).to_lower().contains("rigged"): continue
+		var skeleton := mesh.get_node_or_null(mesh.skeleton) as Skeleton3D
+		if skeleton == null or mesh.skin == null: continue
+		var head := skeleton.find_bone("head")
+		if head<0: continue
+		var transforms := []; var belongs := []
+		for bind in mesh.skin.get_bind_count():
+			var bone: int = mesh.skin.get_bind_bone(bind)
+			if bone<0: bone = skeleton.find_bone(mesh.skin.get_bind_name(bind))
+			transforms.append(skeleton.global_transform*skeleton.get_bone_global_pose(bone)*mesh.skin.get_bind_pose(bind))
+			var ancestor := bone
+			while ancestor>=0 and ancestor!=head: ancestor = skeleton.get_bone_parent(ancestor)
+			belongs.append(ancestor==head)
+		for surface in mesh.mesh.get_surface_count():
+			var arrays: Array = mesh.mesh.surface_get_arrays(surface)
+			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var bones = arrays[Mesh.ARRAY_BONES]; var weights = arrays[Mesh.ARRAY_WEIGHTS]
+			if bones == null or bones.is_empty(): continue
+			var influence: int = bones.size()/vertices.size()
+			for index in vertices.size():
+				var head_weight := 0.0; var point := Vector3.ZERO
+				for k in influence:
+					var offset := index*influence+k
+					var bind: int = bones[offset]; var weight: float = weights[offset]
+					if weight<=0: continue
+					point += (transforms[bind]*vertices[index])*weight
+					if belongs[bind]: head_weight += weight
+				if head_weight<.5: continue
+				result = AABB(point,Vector3.ZERO) if first else result.expand(point)
+				first = false
+	return result
 
 
 func _needs_margin(img: Image, portrait: bool) -> bool:
@@ -189,8 +260,8 @@ func _trim_portrait(img: Image) -> Image:
 func _soft_portrait_edge(img: Image, bust := false) -> void:
 	var w := img.get_width()
 	var bounds := img.get_used_rect()
-	var start := bounds.position.y+bounds.size.y*(.87 if bust else .72)
-	var end := bounds.position.y+bounds.size.y*(.98 if bust else .86)
+	var start := img.get_height()*.84
+	var end := img.get_height()*.97
 	for y in range(int(start),img.get_height()):
 		var alpha := 1.0-smoothstep(start,end,float(y))
 		for x in w:

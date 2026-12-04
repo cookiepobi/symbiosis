@@ -1,6 +1,6 @@
 class_name GrandmaModel
 extends Node3D
-const PATH := "res://assets/models/grandma/npc_03_ash_beige.glb"
+const PATH := "res://assets/models/grandma/npc_03_ash_beige_261203.glb"
 var animation: AnimationPlayer
 var face_materials: Array = []
 var neutral: Array = []
@@ -26,7 +26,6 @@ func _ready() -> void:
 			if clip == "Greet":
 				for i in face_materials.size(): face_materials[i].set_shader_parameter("map",neutral[i])
 				animation.play("SitIdle",.2))
-	_build_furniture()
 
 func greet() -> void:
 	if not animation: return

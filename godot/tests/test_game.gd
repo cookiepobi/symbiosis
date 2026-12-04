@@ -235,6 +235,8 @@ func test_corrupt_save_preserved() -> void:
 # ───── pen.test.js ─────
 func test_pen_start() -> void:
 	_fresh()
+	check_eq(g.coins,999.0,"public starting balance")
+	g.coins = 200
 	check_eq(g.pen_status()["capacity"], 6)
 	check_eq(g.pen_status()["count"], 4)
 	for i in range(1, Params.PEN_LEVELS.size()):
@@ -701,3 +703,67 @@ func test_send_to_sarangbang_persists_without_duplicate_reward() -> void:
 	check(g.shop.has(id),"guest survives refresh")
 	check(g.load_game(),"transfer save loads")
 	check(g.shop.has(id) and not g.mine.has(id),"transfer persists")
+
+
+func test_generations_follow_older_parent_and_repair_existing_saves() -> void:
+	_fresh()
+	var father: Dictionary = g.cat(g.mine[0])
+	var mother: Dictionary = g.cat(g.mine[1])
+	check_eq(father["generation"],1)
+	var kitten := {}
+	for seed_number in 32:
+		kitten = CatEngine.breed(father,mother,"gen-two-"+str(seed_number),time)
+		if kitten["sex"] == "M": break
+	check_eq(kitten["generation"],2)
+	g.add_cat(kitten)
+	var third := {}
+	for seed_number in 32:
+		third = CatEngine.breed(kitten,mother,"gen-three-"+str(seed_number),time)
+		if third["sex"] == "F": break
+	check_eq(third["generation"],3)
+	g.add_cat(third)
+	var fourth := CatEngine.breed(father,third,"gen-four",time)
+	check_eq(fourth["generation"],4)
+	g.add_cat(fourth)
+	var saved := g.snapshot().duplicate(true)
+	for cat in saved["cats"].values(): cat["generation"] = 1
+	var reversed := {}; var ids: Array = saved["cats"].keys(); ids.reverse()
+	for id in ids: reversed[id] = saved["cats"][id]
+	saved["cats"] = reversed
+	check_eq(g.import_save(JSON.stringify(saved)),"")
+	check_eq(g.cat(kitten["id"])["generation"],2)
+	check_eq(g.cat(third["id"])["generation"],3)
+	check_eq(g.cat(fourth["id"])["generation"],4)
+	check(g.load_game(),"repaired lineage persists")
+	check_eq(g.cat(fourth["id"])["generation"],4)
+
+
+func test_special_outfits_earn_more_than_the_same_grade() -> void:
+	for grade in 5:
+		var base := CatEngine.create_founder("income-tier-"+str(grade))
+		base["grade"] = grade; base["special"] = null; base["costume"] = null
+		var dressed := base.duplicate(true); dressed["costume"] = "chef"
+		check(CatEngine.income_per_hour(dressed)>CatEngine.income_per_hour(base),"special outfit earns more at every grade")
+		check_eq(dressed["grade"],base["grade"])
+
+func test_income_automatically_credits_without_double_collection() -> void:
+	_fresh()
+	var before := g.coins
+	time += 3600e3
+	var due := g.pending_income()
+	g.tick()
+	check(due>0,"income accrued")
+	check_eq(g.coins,before+due)
+	g.tick()
+	check_eq(g.coins,before+due)
+	check_eq(g.pending_income(),0)
+
+func test_legacy_neighbors_expand_to_four_without_losing_cats() -> void:
+	_fresh()
+	var data: Dictionary = JSON.parse_string(g.export_save())
+	for neighbor in data["npcs"]: neighbor["cats"].pop_back()
+	var original: Array = data["npcs"][0]["cats"].duplicate()
+	check_eq(g.import_save(JSON.stringify(data)),"")
+	check_eq(g.npcs[0]["cats"].size(),4)
+	for id in original: check(g.npcs[0]["cats"].has(id),"original neighbor cat preserved")
+

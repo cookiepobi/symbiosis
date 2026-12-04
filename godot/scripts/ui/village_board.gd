@@ -8,6 +8,10 @@ var retained_podium: RankingPodium
 var selected_cat := ""
 var pending_champion := ""
 var message := ""
+var scroll_memory := {}
+var scroll_context := ""
+var scroll_restoring := false
+var scroll_revision := 0
 var board_rect := Rect2()
 var _render_pending := false
 
@@ -38,13 +42,35 @@ var board_pan: NoticeboardPan
 var last_leader_id := ""
 var celebrate_leader := false
 var leader_face: Texture2D
+var poster_name := ""
+var poster_font_size := 25
+var poster_name_rect := Rect2()
+var poster_name_style := UIKit.sb("#f6e6bd",99,1,"#ad8457")
+const POSTER_POSITIONS := [Vector2(760,875),Vector2(640,535),Vector2(640,820),Vector2(1225,735),Vector2(1188,565)]
+const POSTER_ANGLES := [-2.6,-.8,12.0,1.2,-3.5]
+const POSTER_HEIGHTS := [180.0,235.0,245.0,310.0,235.0]
+const POSTER_ORDER := [1,2,3,4,0]
+const POSTER_PINS := ["#bd6846","#cfa64e","#8ca647","#bd6846","#8ca647"]
 const BOARD_IMAGE: Texture2D = preload("res://assets/ui/board/model-front-bare.png")
 var poster_image: Texture2D = preload("res://assets/ui/board/christmas-date-clean.png")
+const FIGMA_POSTERS: Array[Texture2D] = [preload("res://assets/ui/board/figma-poster-1.png"),preload("res://assets/ui/board/figma-poster-2.png"),preload("res://assets/ui/board/figma-poster-3.png"),preload("res://assets/ui/board/figma-poster-4.png"),preload("res://assets/ui/board/figma-poster-5.png")]
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color(.16,.19,.12,.55))
 
+func _restore_board_scroll(key: String,revision: int) -> void:
+	for frame in 4: await get_tree().process_frame
+	if revision != scroll_revision: return
+	for scroll in find_children("*","ScrollContainer",true,false): scroll.scroll_vertical = scroll_memory.get(key,0)
+	scroll_restoring = false
+
+
 func _render() -> void:
+	if not scroll_restoring and scroll_context!="":
+		for scroll in find_children("*","ScrollContainer",true,false): scroll_memory[scroll_context] = scroll.scroll_vertical
+	scroll_context = "detail:"+selected_cat if selected_cat!="" else "picking" if picking else "ranking" if ballot_open else "board"
+	scroll_revision += 1
+	scroll_restoring = true
 	_render_pending = false
 	if not is_inside_tree(): return
 	if ballot_open and selected_cat == "" and not picking:
@@ -58,6 +84,7 @@ func _render() -> void:
 		remove_child(child)
 		child.queue_free()
 	var vp := get_viewport_rect().size
+	var space := vp*UIKit.UI_SCALE if ballot_open else vp
 	var mobile := vp.x < 600 or vp.y > vp.x*1.05
 	var top := HBoxContainer.new()
 	top.position = Vector2(16,12)
@@ -79,15 +106,18 @@ func _render() -> void:
 		celebrate_leader = last_leader_id != "" and last_leader_id != next_id
 		if celebrate_leader: pending_champion = next_id
 		last_leader_id = next_id
-	if not current_leader.is_empty(): leader_face = Thumbnails.get_crowned_portrait(game.cat(current_leader["catId"]),384)
+	if not current_leader.is_empty():
+		leader_face = Thumbnails.get_crowned_portrait(game.cat(current_leader["catId"]),512,true)
+		_prepare_poster_name(game.cat(current_leader["catId"])["name"])
 	board_pan = null
 	if ballot_open and selected_cat != "":
 		_render_cat_detail(mobile)
 	elif ballot_open:
 		var scroll := ScrollContainer.new()
-		var sheet_width := minf(760,vp.x-24)*.85
-		scroll.position = Vector2((vp.x-sheet_width)/2,70)
-		scroll.size = Vector2(sheet_width,vp.y-84)
+		var sheet_width := minf(760,space.x-24)*.85
+		scroll.position = Vector2((vp.x-sheet_width)/2,60)
+		scroll.size = Vector2(sheet_width,vp.y-72)
+		scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if picking or VillageBallot.ranked(game.village_ballot).size()>5 else ScrollContainer.SCROLL_MODE_DISABLED
 		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		add_child(scroll)
 		var paper := _voting_poster(mobile)
@@ -99,16 +129,17 @@ func _render() -> void:
 		center.add_child(paper)
 	else:
 		var surface := Control.new()
-		var k := (vp.y-90)/1536.0 if mobile else minf((vp.x-24)/2048.0,(vp.y-90)/1536.0)
+		var k := ((space.y-90)/1536.0 if mobile else minf((space.x-24)/2048.0,(space.y-90)/1536.0))*1.2
 		surface.draw.connect(func(): _draw_model_front(surface,k))
 		board_pan = NoticeboardPan.new()
-		board_pan.position = Vector2(0,64)
-		board_pan.size = Vector2(vp.x,vp.y-82)
+		board_pan.position = Vector2(0,32)
+		board_pan.size = Vector2(vp.x,vp.y-32)
 		add_child(board_pan)
 		board_pan.setup(surface,k)
 		board_pan._initial_position()
 		board_pan.popular_pressed.connect(func(): ballot_open = true; _render())
 	queue_redraw()
+	_restore_board_scroll(scroll_context,scroll_revision)
 
 var _board_redraw := 0.0
 func _process(dt: float) -> void:
@@ -128,31 +159,71 @@ func _draw_glint(surface: Control,at: Vector2,radius: float,alpha: float) -> voi
 	for i in 8:
 		var angle := i*PI/4
 		points.append(at+Vector2(cos(angle),sin(angle))*radius*(1 if i%2 == 0 else .28))
-	surface.draw_colored_polygon(points,Color(1,.79,.28,alpha))
+	surface.draw_colored_polygon(points,Color(1,.82,.28,alpha))
+	var outline := points.duplicate(); outline.append(points[0])
+	surface.draw_polyline(outline,Color(.72,.45,.12,alpha),1.5,true)
+	var inner := PackedVector2Array()
+	for point in points: inner.append(at+(point-at)*.52)
+	surface.draw_colored_polygon(inner,Color(1,1,.91,alpha))
+
+func _prepare_poster_name(value: String) -> void:
+	poster_name = value
+	poster_font_size = 25
+	var font := Fonts.title()
+	while poster_font_size>14 and font.get_string_size(poster_name,HORIZONTAL_ALIGNMENT_LEFT,-1,poster_font_size).x>230: poster_font_size -= 1
+	while poster_name.length()>1 and font.get_string_size(poster_name,HORIZONTAL_ALIGNMENT_LEFT,-1,poster_font_size).x>230: poster_name = poster_name.left(poster_name.length()-2)+"…"
+	var width := clampf(font.get_string_size(poster_name,HORIZONTAL_ALIGNMENT_LEFT,-1,poster_font_size).x+36,84,266)
+	poster_name_rect = Rect2(1057-width/2,925,width,34)
+
 
 func _draw_model_front(surface: Control,k: float) -> void:
 	surface.draw_set_transform(Vector2.ZERO,0,Vector2.ONE*k)
 	surface.draw_texture_rect(BOARD_IMAGE,Rect2(0,0,2048,1536),false)
-	var leader := VillageBallot.leader(game.village_ballot)
+	# Reuse bare timber from this same model to remove its baked decorative sheets.
+	surface.draw_texture_rect_region(BOARD_IMAGE,Rect2(582,492,948,614),Rect2(480,400,100,170))
 	# Full replacement sheets on bare wood: no old paper behind either poster.
-	var popular := Rect2(640,545,265,305)
+	var popular := Rect2(907,625,300,345)
 	_draw_sheet(surface,popular)
-	if not leader.is_empty():
-		var cat = game.cat(leader["catId"])
-		_draw_fitted(surface,leader_face,Rect2(663,573,221,221))
-		var name_text: String = cat["name"]
-		var font_size := 28
-		while font_size>18 and Fonts.title().get_string_size(name_text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x>235: font_size -= 1
-		while name_text.length()>1 and Fonts.title().get_string_size(name_text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x>235: name_text = name_text.left(name_text.length()-2)+"…"
-		surface.draw_string(Fonts.title(),Vector2(655,828),name_text,HORIZONTAL_ALIGNMENT_CENTER,235,font_size,Color(UIKit.INK))
+	if leader_face != null:
+		surface.draw_texture_rect(leader_face,Rect2(907,670,300,300),false)
+		surface.draw_style_box(poster_name_style,poster_name_rect)
+		surface.draw_string(Fonts.title(),Vector2(poster_name_rect.position.x,950),poster_name,HORIZONTAL_ALIGNMENT_CENTER,poster_name_rect.size.x,poster_font_size,Color("#573c29"))
 		var pulse := .72+.28*sin(Time.get_ticks_msec()*.003)
-		_draw_glint(surface,Vector2(660,625),14,pulse)
-		_draw_glint(surface,Vector2(883,695),11,1.5-pulse)
-	var winter := Rect2(1207,545,232,305)
-	_draw_sheet(surface,winter,poster_image)
-	_draw_pin(surface,Vector2(782,556),Color("#bd6846"))
-	_draw_pin(surface,Vector2(1320,557),Color("#8ca647"))
+		_draw_glint(surface,Vector2(929,709),23,pulse)
+		_draw_glint(surface,Vector2(1182,784),20,1.5-pulse)
+		_draw_glint(surface,Vector2(1175,677),18,.9)
+	for i in POSTER_ORDER:
+		var texture := FIGMA_POSTERS[i]
+		var height: float = POSTER_HEIGHTS[i]
+		var rect := Rect2(POSTER_POSITIONS[i],Vector2(height*texture.get_width()/texture.get_height(),height))
+		var angle := deg_to_rad(POSTER_ANGLES[i])
+		surface.draw_set_transform(rect.get_center()*k,angle,Vector2.ONE*k)
+		var local := Rect2(-rect.size/2,rect.size)
+		_draw_sheet(surface,local,texture)
+		_draw_pin(surface,Vector2(0,-rect.size.y/2+6),Color(POSTER_PINS[i]))
+		surface.draw_set_transform(Vector2.ZERO,0,Vector2.ONE*k)
+	_draw_pin(surface,Vector2(1057,636),Color("#bd6846"))
+	_draw_sticky(surface,Rect2(848,580,78,82),Color("#e9c960"),deg_to_rad(-4),k)
+	_draw_sticky(surface,Rect2(1407,530,80,76),Color("#b8ce7b"),deg_to_rad(5),k)
 	surface.draw_set_transform(Vector2.ZERO)
+
+func _draw_sticky(surface: Control,rect: Rect2,color: Color,angle: float,k: float) -> void:
+	surface.draw_set_transform(rect.get_center()*k,angle,Vector2.ONE*k)
+	var r := Rect2(-rect.size/2,rect.size)
+	var fold := 17.0
+	var outline := PackedVector2Array([r.position,Vector2(r.end.x,r.position.y),Vector2(r.end.x,r.end.y-fold),Vector2(r.end.x-fold,r.end.y),Vector2(r.position.x,r.end.y)])
+	var shadow := PackedVector2Array()
+	for point in outline: shadow.append(point+Vector2(3,4))
+	surface.draw_colored_polygon(shadow,Color(.25,.15,.07,.18))
+	surface.draw_colored_polygon(outline,color)
+	surface.draw_line(r.position+Vector2(5,3),Vector2(r.end.x-5,r.position.y+3),color.lightened(.15),2,true)
+	var corner := PackedVector2Array([Vector2(r.end.x-fold,r.end.y),Vector2(r.end.x-fold,r.end.y-fold),Vector2(r.end.x,r.end.y-fold)])
+	surface.draw_colored_polygon(corner,color.lightened(.25))
+	surface.draw_polyline(PackedVector2Array([corner[0],corner[1],corner[2]]),color.darkened(.18),1,true)
+	var art := UIKit.icon_tex("paw")
+	surface.draw_texture_rect(art,Rect2(r.position+Vector2(19,17),Vector2(36,36)),false,Color("#68763d",.92))
+	surface.draw_set_transform(Vector2.ZERO,0,Vector2.ONE*k)
+
 
 func _draw_sheet(surface: Control,rect: Rect2,texture: Texture2D = null) -> void:
 	var points := PackedVector2Array([rect.position+Vector2(0,2),Vector2(rect.end.x,rect.position.y),rect.end-Vector2(3,0),Vector2(rect.position.x+3,rect.end.y+2)])
@@ -212,6 +283,9 @@ func _voting_poster(mobile: bool) -> PanelContainer:
 				podium = RankingPodium.new()
 				podium.setup(game,top_three,pending_champion == entries[0]["catId"])
 				podium.cat_selected.connect(_open_entry)
+			var podium_height := clampf(get_viewport_rect().size.y-72-306,160,370)
+			podium.set_meta("ranking_height",podium_height)
+			podium.custom_minimum_size.y = podium_height
 			retained_podium = null
 			pending_champion = ""
 			var inset := MarginContainer.new()
@@ -223,7 +297,7 @@ func _voting_poster(mobile: bool) -> PanelContainer:
 			children.append(inset)
 		if entries.size()>3:
 			children.append(UIKit.divider())
-			for i in range(3,mini(6,entries.size())): children.append(_leader_row(entries[i],i+1))
+			for i in range(3,entries.size()): children.append(_leader_row(entries[i],i+1))
 	var action := UIKit.button("후보 목록으로" if picking else "내 고양이 올리기",func(): picking = not picking; message = ""; _render(),"pale" if picking else "leaf")
 	action.custom_minimum_size.y = 44
 	children.append(action)
@@ -281,6 +355,8 @@ func _owner_of(id: String,entry: Dictionary) -> String:
 	return game.player_display_name() if entry.get("owner","") == "나" else entry.get("owner","마을 주민")
 
 func _render_cat_detail(mobile: bool) -> void:
+	var space := size*UIKit.UI_SCALE
+	var origin := (size-space)/2
 	var entries: Array = VillageBallot.ranked(game.village_ballot)
 	var index := entries.find_custom(func(entry): return entry["catId"] == selected_cat)
 	if index<0:
@@ -323,19 +399,19 @@ func _render_cat_detail(mobile: bool) -> void:
 		info.add_theme_stylebox_override("panel",UIKit.sb(Color.TRANSPARENT,0,0,Color.TRANSPARENT,Vector4(22,24,22,20)))
 		for child in info.get_children():
 			if child is VBoxContainer: child.add_theme_constant_override("separation",6)
-		hero.position = Vector2(12,68)
-		hero.size = Vector2(size.x-24,maxf(240,size.y*.40))
+		hero.position = origin+Vector2(12,68)
+		hero.size = Vector2(space.x-24,maxf(240,space.y*.40))
 		add_child(hero)
-		var h := minf(320,size.y*.43)
-		info.size = Vector2(size.x-40,h)
-		info.position = Vector2(20,size.y-h-18)
+		var h := minf(320,space.y*.43)
+		info.size = Vector2(space.x-40,h)
+		info.position = origin+Vector2(20,space.y-h-18)
 		add_child(info)
 	else:
-		hero.position = Vector2(size.x*.10,76)
-		hero.size = Vector2(size.x*.48,size.y-100)
+		hero.position = origin+Vector2(space.x*.10,76)
+		hero.size = Vector2(space.x*.48,space.y-100)
 		add_child(hero)
-		info.size = Vector2(minf(340,size.x*.32),minf(420,size.y-150))
-		info.position = Vector2(size.x*.61,(size.y-info.size.y)/2)
+		info.size = Vector2(minf(340,space.x*.32),minf(420,space.y-150))
+		info.position = origin+Vector2(space.x*.61,(space.y-info.size.y)/2)
 		add_child(info)
 
 func _support_row(who: String,count: int) -> Control:

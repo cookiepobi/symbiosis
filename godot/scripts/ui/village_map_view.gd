@@ -36,7 +36,7 @@ func _label_text(id) -> String:
 	if str(id).begins_with("npc:"):
 		for i in npcs.size():
 			if "npc:" + npcs[i]["id"] == id:
-				return "이웃집 %s" % ["①", "②", "③", "④", "⑤", "⑥", "⑦"][mini(i, 6)]
+				return "%s의 집" % npcs[i]["name"]
 	return {"board":"게시판","shop": "사랑방", "breed": "사랑방", "dex": "도서관", "home": GameState.display_player_name()+"의 집"}.get(str(id), Locations.destination_name(id, npcs))
 
 
@@ -53,7 +53,7 @@ func _draw() -> void:
 		_draw_terrain(k,off)
 	var font := Fonts.title()
 	var fs := int(clampf(14*k,10,15))
-	var all := zones.duplicate()
+	var all := zones.filter(func(zone): return zone["id"] != "matchmaker")
 	if not all.any(func(zone): return zone["id"] == "home"):
 		all.append({"id":"home","x":pens["mine"]["cx"],"z":pens["mine"]["cz"]})
 	for zone in all:

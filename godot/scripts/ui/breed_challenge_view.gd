@@ -2,6 +2,8 @@ class_name BreedChallengeView
 extends Control
 signal succeeded
 signal cancelled
+var retry_cost := 0
+var retry_base_cost := 0
 signal retry_requested
 var sim: BreedChallengeSim
 var father: Dictionary
@@ -14,6 +16,7 @@ var paw: Paw
 var close: Button
 var result: VBoxContainer
 var status: Label
+var instructions: Label
 var father_card: Control
 var mother_card: Control
 var bond_decor: BondDecor
@@ -214,6 +217,7 @@ func _ready() -> void:
 	panel.add_child(paper)
 	bond_decor = BondDecor.new()
 	panel.add_child(bond_decor)
+	bond_decor.visible = false
 	gauge = Gauge.new()
 	gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gauge.sim = sim
@@ -230,6 +234,9 @@ func _ready() -> void:
 	panel.add_child(close)
 	status = UIKit.center_label("",16,UIKit.INK,true)
 	panel.add_child(status)
+	instructions = UIKit.center_label("",10,UIKit.INK2,false)
+	instructions.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(instructions)
 	result = VBoxContainer.new()
 	result.add_theme_constant_override("separation",10)
 	result.visible = false
@@ -247,7 +254,7 @@ func _cat_card(cat: Dictionary) -> Control:
 
 func _layout() -> void:
 	var portrait := mobile or size.y>size.x*1.05
-	panel.size = Vector2(minf(370,size.x-32),minf(580,size.y-32)) if portrait else Vector2(minf(740,size.x-40),minf(400,size.y-32))
+	panel.size = Vector2(minf(370,size.x*UIKit.UI_SCALE-32),minf(580,size.y*UIKit.UI_SCALE-32)) if portrait else Vector2(minf(740,size.x*UIKit.UI_SCALE-40),minf(400,size.y*UIKit.UI_SCALE-32))
 	panel.position = (size-panel.size)/2
 	var w := panel.size.x
 	var h := panel.size.y
@@ -278,8 +285,12 @@ func _layout() -> void:
 	bond_decor.queue_redraw()
 	status.position = Vector2(28,24)
 	status.size = Vector2(w-94,26)
-	result.position = Vector2(34,h/2-40)
-	result.size = Vector2(w-68,100)
+	instructions.text = "발바닥을 누르면 초록 바가 ↑, 떼면 ↓\n얼굴을 바 안에 두면 성공 게이지가 차요!" if portrait else "발바닥을 누르면 초록 바가 →, 떼면 ← 움직여요.\n고양이 얼굴을 초록 바 안에 유지하면 성공 게이지가 차요!"
+	instructions.add_theme_font_size_override("font_size",11 if portrait else 12)
+	instructions.position = Vector2(24,h-180 if portrait else 187)
+	instructions.size = Vector2(w-48,36)
+	result.position = Vector2(24,h*.40)
+	result.size = Vector2(w-48,100)
 	gauge.queue_redraw()
 	paw.queue_redraw()
 
@@ -356,8 +367,29 @@ func _result_buttons(resume_game := false) -> void:
 			_release()
 			_needs_release = true,"leaf"))
 	else:
-		result.add_child(UIKit.button("다시 시도",func(): retry_requested.emit(),"leaf"))
-		result.add_child(UIKit.button("돌아가기",cancel,"pale"))
+		instructions.visible = false
+		result.add_child(UIKit.center_label("다시 만나 볼까요?",16,UIKit.INK,true))
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation",12)
+		var retry := UIKit.button("",func(): retry_requested.emit(),"leaf",true)
+		var center := CenterContainer.new()
+		center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		retry.add_child(center)
+		center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var price := UIKit.rich_inline("[b]다시 시도[/b]  [s]%d[/s]  [b]%d냥[/b]" % [retry_base_cost,retry_cost] if retry_cost>0 else "[b]다시 시도[/b]",12)
+		price.add_theme_font_override("normal_font",Fonts.title())
+		price.add_theme_font_override("bold_font",Fonts.title())
+		price.add_theme_color_override("default_color",Color("#fff8e8"))
+		price.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		center.add_child(price)
+		var back := UIKit.button("돌아가기",cancel,"pale",true)
+		var width := minf(192,(panel.size.x-64)/2)
+		for button in [retry,back]:
+			button.custom_minimum_size = Vector2(width,46)
+			button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			row.add_child(button)
+		result.add_child(row)
 
 func _process(delta: float) -> void:
 	# Inherit no held input from the confirmation that opened this overlay.
@@ -374,7 +406,7 @@ func _process(delta: float) -> void:
 	elif sim.state == BreedChallengeSim.State.PLAYING: status.text = ""
 	elif sim.state == BreedChallengeSim.State.FAILED and not _announced:
 		_announced = true
-		status.text = "다시 만나 볼까요?"
+		status.text = ""
 		_release()
 		_result_buttons()
 	elif sim.state == BreedChallengeSim.State.SUCCESS:

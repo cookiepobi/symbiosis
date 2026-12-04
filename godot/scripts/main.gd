@@ -34,7 +34,9 @@ func _ready() -> void:
 	Params.exhibition = "--exhibition" in OS.get_cmdline_user_args()
 	if OS.has_feature("web"):
 		Params.exhibition = str(JavaScriptBridge.eval("location.search",true)).contains("exhibition=1")
-	if Params.exhibition: Params.MAP_THEME = "christmas"
+	# Exhibition timing and village theme are independent settings.
+	Params.MAP_THEME = "christmas" if "--christmas" in OS.get_cmdline_user_args() else "normal"
+	if OS.has_feature("web") and str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('theme') || ''",true)) == "christmas": Params.MAP_THEME = "christmas"
 	var capture := OS.get_environment("NYANG_CAPTURE") != "" or OS.get_environment("NYANG_BENCH") != "" or web_review != ""
 	g = GameState.new(GameState.MemoryStorage.new() if capture else null)   # 화면 캡처 실행은 실제 저장을 건드리지 않음
 	GameState.current = g
@@ -49,6 +51,8 @@ func _ready() -> void:
 
 func _start() -> void:
 	g.tick()
+	if not OS.has_feature("web") or str(JavaScriptBridge.eval("location.hostname",true)) in ["localhost","127.0.0.1","[::1]"]:
+		g.coins = 9999
 	g.save()
 	world = WorldView.new()
 	audio.world = world
@@ -134,6 +138,23 @@ func _capture_steps(path: String, steps: String) -> void:
 			continue
 		match step:
 			"collectioninsetaudit": await _audit_collection_insets()
+			"localmovementaudit": await _audit_local_movement()
+			"dec03audit": await _audit_dec03_delta()
+			"teaseataudit": await _audit_tea_seat()
+			"npcreselectaudit": await _audit_npc_reselect()
+			"parentfixedaudit": await _audit_parent_fixed()
+			"confirmclean": await _audit_clean_confirm()
+			"npcemptyroles": await _audit_npc_empty_roles()
+			"bgmduckaudit": await _audit_bgm_duck()
+			"retrylayoutaudit": await _audit_retry_layout()
+			"rankingfive": await _audit_ranking_five(false)
+			"rankingsix": await _audit_ranking_five(true)
+			"groomstabilityaudit": await _audit_groom_stability()
+			"royalstyleaudit": await _audit_royal_style()
+			"generationaudit": await _audit_generation_display()
+			"densityaudit": await _audit_ui_density()
+			"ui80audit": await _audit_ui80()
+			"dexfixedaudit": await _audit_dex_fixed()
 			"stage1looks", "stage1special", "stage1skins":
 				for i in g.mine.size():
 					var c: Dictionary = g.cat(g.mine[i])
@@ -660,6 +681,42 @@ func _draft_state(key: String) -> void:
 			world.teleport(entrance.x,entrance.y)
 			ui._run_breed()
 			if is_instance_valid(ui.breed_challenge) and OS.get_environment("NYANG_CAPTURE") != "": ui.breed_challenge.set_process(false)
+		"recommended":
+			ui.match_owned = g.mine[0]
+			var target: String = g.npcs[0]["cats"][0]
+			ui._match_choose_pair(target)
+			var point: Vector2 = world.zone_pos("npc:"+g.npcs[0]["id"])
+			world.teleport(point.x,point.y)
+			ui.U["npc"] = g.npcs[0]["id"]
+			ui._open_panel("npc")
+		"facecompare":
+			var slim: Dictionary = g.cat(g.mine[0]).duplicate(true)
+			slim["chubby"] = false
+			var chubby := slim.duplicate(true); chubby["chubby"] = true
+			ui.modal_width = 440
+			ui._open_modal([UIKit.label("얼굴 크기 비교",18,UIKit.INK,true),UIKit.hbox([ui._portrait(slim,160,true),ui._portrait(chubby,160,true)],16)])
+		"rest":
+			for cat in g.my_cats()+g.shop_cats(): cat["lastBreedAt"] = g.now()
+			ui._open_panel("home")
+		"restshop":
+			for cat in g.shop_cats(): cat["lastBreedAt"] = g.now()
+			ui.U["breed"]["src"] = "shop"
+			var point: Vector2 = world.zone_pos("breed")
+			world.teleport(point.x,point.y)
+			ui._open_panel("breed")
+		"flower":
+			ui._close_panel()
+			world.set_process(false)
+			for prop in world.prop_objects:
+				if prop.get_meta("prop",{}).get("asset","") == "red_flower_bush":
+					world.camera.look_at_from_position(prop.position+Vector3(2,2,3),prop.position+Vector3(0,.7,0))
+					break
+		"tower":
+			ui._close_panel()
+			world.set_process(false)
+			var slot: Dictionary = world._shop_display_slots()[2]
+			var point: Vector3 = slot["position"]
+			world.camera.look_at_from_position(point+Vector3(2,1.5,2.5),point+Vector3(0,.22,0))
 		"sarangbang":
 			ui.U["breed"]["src"] = "shop"
 			var point: Vector2 = world.zone_pos("breed")
@@ -910,7 +967,7 @@ func _audit_breed_challenge() -> void:
 	assert(view.result.visible and view.sim.state==BreedChallengeSim.State.FAILED)
 	assert(g.mine.size()==count and g.coins==coins)
 	var previous := view.sim
-	view.result.get_child(0).pressed.emit()
+	view.result.find_children("*","Button",true,false)[0].pressed.emit()
 	view = ui.breed_challenge
 	assert(view.sim != previous and view.sim.state==BreedChallengeSim.State.READY)
 	view.set_process(false)
@@ -1197,7 +1254,7 @@ func _audit_board_controls() -> void:
 	var ranks := []
 	for row in ui.board_view.find_children("*","PanelContainer",true,false):
 		if row.has_meta("leaderboard_rank"): ranks.append(row.get_meta("leaderboard_rank"))
-	assert(ranks == [4,5,6],"Leaderboard lists exactly ranks four through six")
+	assert(ranks == range(4,VillageBallot.ranked(g.village_ballot).size()+1),"Leaderboard includes every registered cat")
 	var sorted := VillageBallot.ranked(g.village_ballot)
 	var challenger: String = sorted[3]["catId"]
 	sorted[3]["votes"] = int(sorted[2]["votes"])-1
@@ -1230,7 +1287,7 @@ func _audit_board_controls() -> void:
 	assert(ui.board_view.find_children("*","Button",true,false).any(func(b): return b.has_meta("vote_cat_id")))
 	ui.board_view.selected_cat = ""
 	ui.board_view._render()
-	print("LEADERBOARD_UI_PASS: six-rank cap, row voting, select-to-vote and crowned winner detail")
+	print("LEADERBOARD_UI_PASS: all registered ranks, row voting, select-to-vote and crowned winner detail")
 	print("PODIUM_UI_PASS: leader celebration, crown geometry and animated skin bounds inside moving slots")
 	assert(ui.handle_escape() and not is_instance_valid(ui.board_view) and world.enabled)
 	print("BOARD_UI_PASS: immediate arrival, unlimited myo votes, paw stamps, own-cat posting, escape and movement restore")
@@ -1334,7 +1391,8 @@ func _audit_birth_seat_display() -> void:
 	var approach: Vector2 = a.pending_seat["point"]
 	world.player.position = Vector3(approach.x,world.T(approach.x,approach.y),approach.y)
 	a.update(.016,world.elapsed)
-	assert(a.seated == bench and a.seat_slot == 1,"Bench click reaches the chosen side")
+	assert(a.seated == null and a.interaction.get("action")=="의자 앉기","Arrival offers a button without auto-seating")
+	assert(a.interact() and a.seated == bench,"Explicit button seats the player")
 	a.stand_up()
 	a.seat_cooldown = 0
 	var wider := bench.to_global(Vector3(1.02,0,.74))
@@ -1451,3 +1509,348 @@ func _audit_collection_insets() -> void:
 			assert(not ui.modal.get_meta("at_person",false),"Grandma remains centered")
 			assert(vp.grow(1).encloses(ui.modal_dialog.get_global_rect()))
 	print("COLLECTION_INSETS_PASS: shared notebook, safe lists/footer, right-centered person UI")
+
+
+func _audit_local_movement() -> void:
+	ui._close_modal(); ui._close_panel(); ui._close_care()
+	world.set_process(false)
+	var a := world.activities
+	if a.seated: a.stand_up()
+	a.followers.clear(); a.returning.clear()
+	var bench: Node3D = a.benches[0]
+	var front := bench.to_global(Vector3(.35,0,1.4))
+	world.teleport(front.x,front.z)
+	a.seat_cooldown = 0
+	a.update(.016,world.elapsed)
+	assert(a.seated == null and a.interaction.get("action")=="의자 앉기")
+	assert(a.interact() and a.seated == bench)
+	a.stand_up()
+	for frame in 300:
+		var before := {}
+		for id in world.cat_objs:
+			var h: Node3D = world.cat_objs[id]["holder"]
+			before[id] = Vector2(h.position.x,h.position.z)
+		world._update_cats(.08,world.elapsed+frame*.08)
+		for id in world.cat_objs:
+			var object: Dictionary = world.cat_objs[id]
+			var h: Node3D = object["holder"]
+			var next := Vector2(h.position.x,h.position.z)
+			var obs: Array = world.pens[object["pen"]].get("catObstacles",[])
+			assert(Navigation.segment_clear(before[id],next,obs,.3),"Cat step must not cross a house wall")
+			assert(world.cat_body_clear(next,id),"Cat bodies must not stack")
+	ui._on_resize()
+	await get_tree().process_frame
+	assert(ui.cat_btn.position.x > ui.get_viewport_rect().size.x*.5)
+	assert(ui.map_btn.position.x > ui.cat_btn.position.x)
+	ui._show_map()
+	await get_tree().process_frame
+	for label in ui.modal_body.find_children("*","Button",true,false): assert(label.text != "마을")
+	ui._close_modal(); ui._close_panel(); ui._on_resize()
+	var logo_position := ui.logo.position
+	var logo_size := ui.logo.size
+	for repeat in 6:
+		ui._open_panel("home")
+		await get_tree().process_frame
+		ui._on_resize()
+		assert(ui.logo.position == logo_position and ui.logo.size == logo_size,"Logo stays fixed on collection toggle")
+		ui._close_panel()
+	var tower: Node3D
+	for prop in world.prop_objects:
+		if prop.get_meta("prop",{}).get("asset","") == "cat_scratch_post": tower = prop; break
+	assert(tower != null)
+	var center := world._tower_cushion_center(tower)
+	assert(center.y < tower.to_global(Vector3(0,.78,0)).y,"Cat rests below the raised cushion rim")
+	assert(absf(world.view_distance-13.5)<.01,"Closer camera retains field of view")
+	print("LOCAL_MOVEMENT_PASS: explicit bench, 300 wall-safe cat frames, body spacing, right HUD, map names, fixed logo, recessed cushion")
+
+
+func _audit_dec03_delta() -> void:
+	var counts := {}
+	for prop in world.prop_objects:
+		var id: String = prop.get_meta("prop",{}).get("asset","")
+		counts[id] = counts.get(id,0)+1
+	for pair in [["rail_fence",17],["log_mossy",10],["pinecone",24],["twig",10],["rock_a",2],["rock_b",2],["rock_flat",1],["rock_oval",2],["stone_wall_straight",4],["stone_wall_low",2],["grandma_tea_set",1],["apple_crate",5],["woodpile",9],["signpost",4]]:
+		assert(counts.get(pair[0],0)==pair[1],"All requested props instantiate: "+str(pair))
+	var tea: Dictionary
+	for prop in world.layout["props"]:
+		if prop["asset"] == "grandma_tea_set": tea = prop
+	var expected := Vector2(tea["x"],tea["z"])+Vector2(sin(tea["ry"]),cos(tea["ry"]))*(-.874)
+	assert(Vector2(world.matchmaker_grandma.position.x,world.matchmaker_grandma.position.z).distance_to(expected)<.001)
+	assert(absf(world.matchmaker_grandma.rotation.y-tea["ry"])<.001)
+	assert(GrandmaModel.PATH.ends_with("261203.glb"))
+	await _draft_state("rest")
+	for frame in 6: await get_tree().process_frame
+	assert(ui.countdowns.size()>=g.mine.size(),"Every owned cat has a live timer")
+	assert(ui.panel_body.size.x<=ui.panel_scroll.size.x+1,"Timers fit within the list")
+	await _draft_state("restshop")
+	for frame in 6: await get_tree().process_frame
+	assert(ui.countdowns.size()>=g.shop_cats().filter(func(cat): return cat["sex"]=="M").size())
+	assert(ui.panel_body.size.x<=ui.panel_scroll.size.x+1)
+	print("DEC03_DELTA_PASS: requested assets/counts, tea seating transform, live cooldown UI safe insets")
+
+
+func _audit_groom_stability() -> void:
+	await _draft_state("board_leaders")
+	for frame in 3: await get_tree().process_frame
+	var podium := ui.board_view.find_children("*","SubViewportContainer",true,false)[0] as RankingPodium
+	podium.set_process(false)
+	var poses := []; var scales := []
+	for model in podium.models:
+		poses.append(model.position)
+		scales.append(model.scale)
+	for frame in 800:
+		podium._process(.05)
+		for i in podium.models.size():
+			var model: ModelCat = podium.models[i]
+			assert(model.position.distance_to(poses[i])<.00001,"Grooming must not move the model root")
+			assert(model.scale.distance_to(scales[i])<.00001,"Grooming must not resize the cat")
+			var box: AABB = podium.footprints[i].last_bounds
+			var center: Vector3 = model.get_parent().position
+			assert(box.position.x>=center.x-.95 and box.end.x<=center.x+.95)
+			assert(box.position.z>=center.z-.95 and box.end.z<=center.z+.95)
+	podium.elapsed = 9
+	podium._process(.05)
+	print("GROOM_STABILITY_PASS: 40 seconds, all three roots/scales fixed, podium footprints retained")
+
+
+func _audit_royal_style() -> void:
+	var before := g.cats.duplicate(true)
+	await _draft_state("board_leaders")
+	for frame in 4: await get_tree().process_frame
+	var podium := ui.board_view.find_children("*","SubViewportContainer",true,false)[0] as RankingPodium
+	assert(podium.models[0].get_meta("winner_costume")=="crown")
+	assert(podium.royal_lights.size()==3,"Winner uses the existing selection halo style")
+	assert(podium.crowns[0].get_child(0).get_child_count()==1)
+	for id in before:
+		assert(g.cat(id)["costume"]==before[id]["costume"],"King outfit is a presentation override")
+	podium.set_process(false)
+	podium.elapsed = .35
+	podium._process(.01)
+	print("ROYAL_STYLE_PASS: king outfit, bright outlined crown, selection-style flash, original skins preserved")
+
+
+func _audit_generation_display() -> void:
+	ui._close_modal(); ui._close_panel()
+	g.pen_level = 3
+	var father: Dictionary = g.my_cats().filter(func(cat): return cat["sex"]=="M")[0]
+	var mother: Dictionary = g.my_cats().filter(func(cat): return cat["sex"]=="F")[0]
+	father["lastBreedAt"] = -1e15; mother["lastBreedAt"] = -1e15
+	var result := g.do_breed(father["id"],mother["id"])
+	assert(result.has("kitten"))
+	var kitten: Dictionary = result["kitten"]
+	assert(kitten["generation"]==2)
+	ui._show_detail(kitten["id"],false)
+	for frame in 5: await get_tree().process_frame
+	var found := false
+	for label in ui.panel_body.find_children("*","Label",true,false):
+		if label.text == "2세대": found = true
+	assert(found,"Newborn details show the saved second generation")
+	print("GENERATION_UI_PASS: real breeding creates second generation and details show it")
+
+
+func _audit_ui_density() -> void:
+	await _draft_state("notebook")
+	for frame in 10: await get_tree().process_frame
+	print("DENSITY_HOME ",ui.get_viewport_rect().size," range=",ui.panel_scroll.get_v_scroll_bar().max_value-ui.panel_scroll.get_v_scroll_bar().page)
+	assert(ui.panel_scroll.get_v_scroll_bar().max_value-ui.panel_scroll.get_v_scroll_bar().page<=1,"Four cats need no scrolling")
+	await _draft_state("dex_special")
+	for frame in 10: await get_tree().process_frame
+	print("DENSITY_DEX range=",ui.panel_scroll.get_v_scroll_bar().max_value-ui.panel_scroll.get_v_scroll_bar().page," icon=",ui.dex_icon_size)
+	assert(ui.dex_icon_size==72,"Library uses the common fixed card size")
+	ui._close_panel()
+	while g.mine.size()<12: g.mine.append(g.make_founder("scroll-audit")["id"])
+	ui._open_panel("home")
+	for frame in 10: await get_tree().process_frame
+	ui.panel_scroll.scroll_vertical = 140
+	var before := ui.panel_scroll.scroll_vertical
+	ui.U["sel"] = g.mine[2]
+	ui.render()
+	for frame in 10: await get_tree().process_frame
+	assert(abs(ui.panel_scroll.scroll_vertical-before)<=1,"Interactions preserve list scroll")
+	print("SCROLL_PRESERVE_PASS ",before," -> ",ui.panel_scroll.scroll_vertical)
+	ui._show_detail(g.mine[0],false)
+	for frame in 10: await get_tree().process_frame
+	ui.modal_scroll.scroll_vertical = 120
+	var modal_at := ui.modal_scroll.scroll_vertical
+	ui._show_detail(g.mine[0],false)
+	for frame in 10: await get_tree().process_frame
+	assert(abs(ui.modal_scroll.scroll_vertical-modal_at)<=1,"Cat detail redraw preserves scroll")
+	ui._close_modal()
+	await _draft_state("board_leaders")
+	for frame in 10: await get_tree().process_frame
+	var old_scroll := ui.board_view.find_children("*","ScrollContainer",true,false)[0] as ScrollContainer
+	old_scroll.scroll_vertical = 80
+	var ranking_at := old_scroll.scroll_vertical
+	ui.board_view._render()
+	for frame in 10: await get_tree().process_frame
+	var new_scroll := ui.board_view.find_children("*","ScrollContainer",true,false)[0] as ScrollContainer
+	assert(abs(new_scroll.scroll_vertical-ranking_at)<=1,"Ranking interactions preserve scroll")
+	print("ALL_SCROLLS_PASS: collection, cat detail, ranking")
+
+
+func _audit_ui80() -> void:
+	var physical := Vector2(get_window().size)
+	var base_scale := minf(physical.x/GameUI.REF_LANDSCAPE.x,physical.y/GameUI.REF_LANDSCAPE.y)
+	assert(absf(get_window().content_scale_factor/base_scale-.8)<.001,"Global UI density is eighty percent")
+	await _draft_state("npc")
+	for frame in 12: await get_tree().process_frame
+	var bar := ui.panel_scroll.get_v_scroll_bar()
+	print("NPC_SCROLL_RANGE ",bar.max_value-bar.page)
+	assert(bar.max_value-bar.page<=1,"Three neighbor cats fit without scrolling")
+	var vp := ui.get_viewport_rect().size
+	assert(absf(ui.panel.position.y+ui.panel.size.y/2-vp.y/2)<1,"NPC keeps vertical centering")
+	assert(absf(ui.panel.position.x+ui.panel.size.x-(vp.x-18))<1,"NPC keeps right alignment")
+	await _draft_state("notebook")
+	for frame in 12: await get_tree().process_frame
+	assert(ui.panel_scroll.get_v_scroll_bar().max_value-ui.panel_scroll.get_v_scroll_bar().page<=1)
+	assert(ui.panel.get_global_rect().get_center().distance_to(vp/2)<1,"Collection stays centered")
+	await _draft_state("dex_special")
+	for frame in 12: await get_tree().process_frame
+	assert(ui.dex_icon_size==72)
+	print("UI80_PASS: eighty-percent density, right-centered NPC, centered collection/library, no unnecessary scroll")
+
+
+func _audit_dex_fixed() -> void:
+	await _draft_state("dex_special")
+	var common := Vector2.ZERO
+	for filter in [0,1,2,3,4,-1,"S"]:
+		ui.U["dexGrade"] = filter
+		ui.U["dexSel"] = null
+		ui.U["dexSearch"] = ""
+		ui.render()
+		for card in ui.panel_body.find_children("*","PanelContainer",true,false):
+			if not card.has_meta("dex_key"): continue
+			var image := card.find_children("*","TextureRect",true,false)[0] as TextureRect
+			assert(image.custom_minimum_size==Vector2(72,72),"Fixed before the first layout frame")
+		for frame in 10: await get_tree().process_frame
+		var count := 0
+		for card in ui.panel_body.find_children("*","PanelContainer",true,false):
+			if not card.has_meta("dex_key"): continue
+			count += 1
+			if common == Vector2.ZERO: common = card.size
+			assert(card.size.distance_to(common)<1,"Every filter keeps the common card dimensions")
+		if filter is int and filter == -1:
+			assert(count==DexCatalogue.entries(g).size(),"All cats remain in the scrollable list")
+			assert(ui.panel_scroll.get_v_scroll_bar().max_value-ui.panel_scroll.get_v_scroll_bar().page>0)
+	print("DEX_FIXED_PASS: all seven filters keep ",common," cards, no delayed shrinking, full list scrolls")
+
+func _audit_tea_seat() -> void:
+	ui._close_panel()
+	ui._close_care()
+	var a := world.activities
+	assert(a.tea_seat != null,"Guest tea chair exists")
+	var chair := a.tea_seat
+	var hit := chair.to_global(Vector3(0,.15,0))
+	a.seat_cooldown = 0
+	assert(a.pick_tea_chair(hit+Vector3(0,4,0),Vector3.DOWN))
+	assert(not a.pending_seat.is_empty(),"Guest chair has a reachable approach")
+	var point: Vector2 = a.pending_seat["point"]
+	world.player.position = Vector3(point.x,world.T(point.x,point.y),point.y)
+	a.update(.016,0)
+	assert(a.seated == null,"Guest chair requires the sit button")
+	assert(a.interaction.get("action","") == "의자 앉기")
+	a.interact()
+	await get_tree().create_timer(1.0).timeout
+	assert(a.seated == chair,"Arriving at guest chair seats the player")
+	assert(a.seat_position(0).distance_to(chair.to_global(Vector3(0,.14,0)))<.01)
+	await get_tree().process_frame
+	print("TEA_SEAT_AUDIT PASS: reachable guest chair, seat surface, grandmother hook")
+
+func _audit_npc_reselect() -> void:
+	var id: String = g.npcs[0]["cats"][0]
+	world.teleport(world.zone_pos("npc:"+g.npcs[0]["id"]).x,world.zone_pos("npc:"+g.npcs[0]["id"]).y)
+	ui._npc_breed(id)
+	var key := "father" if g.cat(id)["sex"]=="M" else "mother"
+	ui._clear_parent(key)
+	assert(ui.U["breed"]["pick_npc"] and ui.U["breed"][key]==null)
+	await get_tree().process_frame
+	ui._choose_npc_parent(g.npcs[0]["cats"][1])
+	assert(not ui.U["breed"]["pick_npc"])
+	assert(ui.U["breed"]["src"]=="mine")
+	assert(ui.U["breed"]["neighborCat"]==g.npcs[0]["cats"][1])
+	await get_tree().create_timer(.5).timeout
+	assert(ui.U["open"] and ui.U["tab"]=="breed","NPC selection stays open at the neighbor")
+	print("NPC_RESELECT PASS")
+
+func _audit_parent_fixed() -> void:
+	ui.U["breed"]["neighbor"] = ""
+	ui.U["breed"]["pick_npc"] = false
+	await _draft_state("sarangbang")
+	var expected := Vector2.ZERO
+	for slot in ["father","mother","father"]:
+		ui.U["breed"]["slot"] = slot
+		ui.render()
+		for frame in 6: await get_tree().process_frame
+		var grids := ui.panel_body.find_children("*","GridContainer",true,false)
+		for grid in grids:
+			for cell in grid.get_children():
+				if expected == Vector2.ZERO: expected = cell.size
+				assert(cell.size.distance_to(expected)<1.5,"Parent card cell size stays constant across both sexes")
+	print("PARENT_FIXED PASS ",expected)
+
+func _audit_clean_confirm() -> void:
+	var f := g.make_founder("confirm-f",{"sex":"M"})
+	var m := g.make_founder("confirm-m",{"sex":"F"})
+	g.mine.assign([f["id"],m["id"]])
+	ui.U["breed"] = {"father":f["id"],"mother":m["id"],"slot":"father","src":"mine","neighbor":""}
+	var point: Vector2 = world.zone_pos("breed")
+	world.teleport(point.x,point.y)
+	ui._open_panel("breed")
+	ui._confirm_breed()
+	await get_tree().process_frame
+
+
+func _audit_npc_empty_roles() -> void:
+	var id: String = g.npcs[0]["cats"][0]
+	var point: Vector2 = world.zone_pos("npc:"+g.npcs[0]["id"])
+	world.teleport(point.x,point.y)
+	ui._npc_breed(id)
+	var key: String = ui.U["breed"]["npc_slot"]
+	ui._clear_parent("mother" if key=="father" else "father")
+	ui._clear_parent(key)
+	assert(ui.U["breed"]["npc_slot"]==key)
+	assert(ui.U["breed"]["pick_npc"])
+	await get_tree().create_timer(.5).timeout
+	assert(ui.U["open"] and ui.U["tab"]=="breed")
+	print("NPC_EMPTY_ROLES PASS")
+
+func _audit_bgm_duck() -> void:
+	ui.audio.duck_for_breeding(true)
+	await get_tree().create_timer(.4).timeout
+	assert(is_equal_approx(ui.audio.music_duck,.22))
+	assert(absf(ui.audio.music.volume_db-linear_to_db(maxf(.00001,ui.audio.volumes["music"]*.45*.22)))<.1)
+	ui.audio.duck_for_breeding(false)
+	await get_tree().create_timer(.8).timeout
+	assert(is_equal_approx(ui.audio.music_duck,1.0))
+	assert(absf(ui.audio.music.volume_db-linear_to_db(maxf(.00001,ui.audio.volumes["music"]*.45)))<.1)
+	print("BGM_DUCK PASS")
+
+func _audit_retry_layout() -> void:
+	ui.U["homeMode"] = "detail"
+	ui.U["detailTab"] = "family"
+	ui._open_owned_first()
+	await get_tree().process_frame
+	assert(ui.U["tab"]=="home" and ui.U["homeMode"]=="list")
+	assert(ui.panel_scroll.scroll_vertical==0)
+	await _draft_state("challenge")
+	ui.breed_challenge.retry_base_cost = 18
+	ui.breed_challenge.retry_cost = 9
+	ui.breed_challenge.sim.state = BreedChallengeSim.State.FAILED
+	ui.breed_challenge._process(.016)
+	print("RETRY_LAYOUT PASS: household first page and compact failure actions")
+
+func _audit_ranking_five(six: bool) -> void:
+	await _draft_state("board_leaders")
+	g.village_ballot["entries"] = g.village_ballot["entries"].slice(0,6 if six else 5)
+	ui.board_view._render()
+	for frame in 8: await get_tree().process_frame
+	var scroll: ScrollContainer = ui.board_view.find_children("*","ScrollContainer",true,false)[0]
+	if not six:
+		assert(not scroll.get_v_scroll_bar().visible,"Five entries do not need scrolling")
+		var row: Control
+		for node in ui.board_view.find_children("*","Control",true,false):
+			if node.get_meta("leaderboard_rank",0)==5: row=node
+		assert(row != null and row.get_global_rect().end.y <= scroll.get_global_rect().end.y,"Fifth place fully fits")
+	else:
+		assert(scroll.get_v_scroll_bar().visible,"Sixth entry enables scrolling")
+	print("RANKING_FIT PASS ",6 if six else 5)

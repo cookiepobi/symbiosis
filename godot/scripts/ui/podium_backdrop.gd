@@ -14,8 +14,8 @@ func _draw() -> void:
 	_garland()
 
 func _garland() -> void:
-	_garland_strand(Vector2(.01,.18),Vector2(.49,.045),0)
-	_garland_strand(Vector2(.51,.045),Vector2(.99,.31),2)
+	_garland_strand(Vector2(.01,.13),Vector2(.49,.02),0)
+	_garland_strand(Vector2(.51,.02),Vector2(.99,.26),2)
 
 func _garland_strand(start: Vector2, end: Vector2, color_offset: int) -> void:
 	var cord := PackedVector2Array()
@@ -23,7 +23,7 @@ func _garland_strand(start: Vector2, end: Vector2, color_offset: int) -> void:
 		var x := float(i)/64
 		cord.append((start.lerp(end,x)+Vector2(0,.105*sin(x*PI)))*size)
 	draw_polyline(cord,Color("#a68a58"),2.3,true)
-	var colors := ["#d99582","#a7b875","#e6c56f","#eee1b9","#9cbbc1"]
+	var colors := ["#f2a996","#bddb88","#ffe28c","#fff4d1","#a8d9e3"]
 	for i in 4:
 		var x := float(i+1)/5
 		var center := (start.lerp(end,x)+Vector2(0,.105*sin(x*PI)))*size

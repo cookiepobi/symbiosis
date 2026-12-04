@@ -59,12 +59,39 @@ static func _template(id: String) -> Node3D:
 			if scene is PackedScene:
 				# Keep named pivots (blades/swing/vane/pinwheel) for ambient motion.
 				t = scene.instantiate()
+				if id in ["red_flower_bush","white_flower_bush"]: _dedupe_flower_faces(t)
 				toonify(t)
 
 		if t == null:
 			push_warning("에셋을 불러오지 못했어요: " + id)
 	_templates[id] = t
 	return t
+
+
+static func _dedupe_flower_faces(root: Node3D) -> void:
+	for node in root.find_children("*","MeshInstance3D",true,false):
+		if not str(node.name).to_lower().contains("flower"): continue
+		var cleaned := ArrayMesh.new()
+		for surface in node.mesh.get_surface_count():
+			var arrays: Array = node.mesh.surface_get_arrays(surface)
+			var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			if indices.is_empty():
+				for i in positions.size(): indices.append(i)
+			var seen := {}
+			var unique := PackedInt32Array()
+			for i in range(0,indices.size(),3):
+				var triangle := []
+				for k in 3: triangle.append(str(positions[indices[i+k]].snapped(Vector3.ONE*.00001)))
+				triangle.sort()
+				var key := "|".join(triangle)
+				if seen.has(key): continue
+				seen[key] = true
+				unique.append_array(indices.slice(i,i+3))
+			arrays[Mesh.ARRAY_INDEX] = unique
+			cleaned.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+			cleaned.surface_set_material(surface,node.mesh.surface_get_material(surface))
+		node.mesh = cleaned
 
 
 static func _relative(node: Node3D, root: Node3D) -> Transform3D:
@@ -142,4 +169,10 @@ static func collider(item: Dictionary, force_solid := false):
 		x1 = cx + (x1 - cx) * k
 		z0 = cz + (z0 - cz) * k
 		z1 = cz + (z1 - cz) * k
+	if item["asset"] in ["small_rock","large_boulder"] and not force_solid:
+		# Rounded footprint avoids the large empty corners of rotated AABBs.
+		var center := Vector2((mn[0]+mx[0])*.5,(mn[2]+mx[2])*.5)*s
+		var radius := Vector2(mx[0]-mn[0],mx[2]-mn[2])*s*.43
+		var local := [center.x-radius.x,center.x+radius.x,center.y-radius.y,center.y+radius.y]
+		return [x+x0,x+x1,z+z0,z+z1,Vector2(x,z),ry,local,"ellipse"]
 	return [x + x0, x + x1, z + z0, z + z1]

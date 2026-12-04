@@ -273,3 +273,69 @@ func test_noticeboard_drag_does_not_vote_and_passive_posters_do_nothing() -> voi
 	pan._end(0,passive)
 	check_eq(clicks.size(),1,"크리스마스 포스터는 안내 이미지로만 사용")
 	pan.free()
+
+
+func test_rock_rounded_footprint_preserves_walkable_corners() -> void:
+	var rock = Props.collider({"asset":"large_boulder","x":0.0,"z":0.0,"ry":PI/4})
+	check_eq(rock[7],"ellipse")
+	check(not Navigation.segment_clear(Vector2.ZERO,Vector2.ZERO,[rock],.1),"rock center stays solid")
+	var corner := Vector2(rock[1]-.03,rock[3]-.03)
+	check(Navigation.segment_clear(corner,corner,[rock],.1),"empty rotated corner is walkable")
+	check(not Navigation.segment_clear(Vector2(-3,0),Vector2(3,0),[rock],.1),"cannot cross the rock")
+
+func test_cat_body_spacing_allows_small_parts_but_not_body_stacking() -> void:
+	var world := WorldView.new()
+	var holder := Node3D.new()
+	world.cat_objs["one"] = {"id":"one","holder":holder}
+	check(not world.cat_body_clear(Vector2(.3,0),"two"),"body overlap rejected")
+	check(world.cat_body_clear(Vector2(.7,0),"two"),"nearby cats and tails remain free")
+	check(world.cat_body_clear(Vector2.ZERO,"one"),"self ignored")
+	holder.free(); world.free()
+
+func test_map_house_names_and_explicit_bench_prompt() -> void:
+	var map := VillageMapView.new()
+	map.npcs = [{"id":"n1","name":"지우"}]
+	check_eq(map._label_text("npc:n1"),"지우의 집")
+	map.free()
+	var world := WorldView.new()
+	world.player = Node3D.new()
+	world.player.position = Vector3(0,0,1.2)
+	var a := WorldActivities.new()
+	a.world = world
+	var bench := Node3D.new()
+	a.benches.append(bench)
+	a._scan_action()
+	check_eq(a.interaction.get("action"),"의자 앉기")
+	check(a.seated == null,"proximity shows prompt without seating")
+	world.player.free(); bench.free(); a.free(); world.free()
+
+
+func test_flower_duplicate_faces_are_removed_without_losing_geometry() -> void:
+	var root := Node3D.new()
+	var flower := MeshInstance3D.new()
+	flower.name = "Flowers"
+	var mesh := ArrayMesh.new()
+	var arrays := []; arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3.ZERO,Vector3.RIGHT,Vector3.UP])
+	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0,1,2,2,1,0])
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	flower.mesh = mesh; root.add_child(flower)
+	Props._dedupe_flower_faces(root)
+	check_eq(flower.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX].size(),3,"only the coincident duplicate is removed")
+	check_eq(flower.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size(),3,"petal vertices are preserved")
+	root.free()
+
+
+func test_winner_royal_presentation_preserves_owned_cat_data() -> void:
+	var cat := CatEngine.create_founder("royal-look",{"birthTime":0.0})
+	var original := cat.duplicate(true)
+	var dressed := CrownModel.winner_look(cat)
+	check_eq(dressed["costume"],"crown")
+	check(ModelCat.model_path(dressed).contains("crown"),"winner uses the existing king skin")
+	check_eq(dressed["genome"],original["genome"])
+	check_eq(cat,original,"presentation cannot overwrite owned cat data")
+	var crown := CrownModel.build()
+	var metal := crown.get_child(0) as MeshInstance3D
+	check_eq(metal.material_override.shading_mode,BaseMaterial3D.SHADING_MODE_UNSHADED)
+	check_eq(metal.get_child_count(),1,"crown has an outline")
+	crown.free()

@@ -17,6 +17,7 @@ var elapsed := 0.0
 var camera: Camera3D
 var viewport: SubViewport
 var sparks: Array[MeshInstance3D] = []
+var royal_lights: Array[MeshInstance3D] = []
 const HEIGHTS := [1.8,.78,.58]
 const X := [0.0,-2.0,2.0]
 
@@ -64,7 +65,8 @@ func _ready() -> void:
 	resized.connect(_fit_camera)
 	clip_contents = true
 	stretch = true
-	custom_minimum_size.y = (340 if get_viewport_rect().size.x < 600 else 440) if detail_mode else (220 if get_viewport_rect().size.x < 600 else 370)
+	custom_minimum_size.y = (340 if get_viewport_rect().size.x*UIKit.UI_SCALE < 600 else 440) if detail_mode else (220 if get_viewport_rect().size.x*UIKit.UI_SCALE < 600 else 370)
+	if not detail_mode and has_meta("ranking_height"): custom_minimum_size.y = float(get_meta("ranking_height"))
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	viewport = SubViewport.new()
 	viewport.own_world_3d = true
@@ -117,7 +119,10 @@ func _ready() -> void:
 			block.position = lane+Vector3(0,height/2-5,0)
 			viewport.add_child(block)
 			_grass_cap(lane,height)
-		var model := ModelCat.build_model(game.cat(entries[rank]["catId"]))
+		var display_cat: Dictionary = game.cat(entries[rank]["catId"])
+		if rank == 0 and crowned: display_cat = CrownModel.winner_look(display_cat)
+		var model := ModelCat.build_model(display_cat)
+		model.set_meta("winner_costume",display_cat.get("costume",""))
 		Thumbnails.studio_materials(model)
 		var slot := Node3D.new()
 		slot.position = lane+Vector3(0,.32 if detail_mode else height+.32,0)
@@ -125,7 +130,9 @@ func _ready() -> void:
 		slot.add_child(model)
 		model.scale = Vector3.ONE*(1.0 if detail_mode else .72)
 		models.append(model)
-		footprints.append(PodiumBounds.new(model))
+		var footprint := PodiumBounds.new(model)
+		footprint.prepare_stationary(slot.position,0 if detail_mode else height,detail_mode)
+		footprints.append(footprint)
 		var skeleton := model.find_child("Skeleton3D",true,false) as Skeleton3D
 		if skeleton:
 			model.set_meta("podium_skeleton",skeleton)
@@ -136,6 +143,11 @@ func _ready() -> void:
 			var crown := _crown()
 			model.add_child(crown)
 			crowns.append(crown)
+			for light_index in 3:
+				var light := WorldFx.halo_mesh(.82,.85)
+				light.position = lane+Vector3(0,(0 if detail_mode else height)+.05+light_index*.01,0)
+				viewport.add_child(light)
+				royal_lights.append(light)
 			if celebrate: model.react("happy")
 	if celebrate:
 		for i in 14:
@@ -236,7 +248,7 @@ func _process(dt: float) -> void:
 		model.position.z = 0
 		model.rotation.y = sin(elapsed*.32+i)*.18
 		if not detail_mode: footprints[i].confine(model.get_parent().position,HEIGHTS[i],true)
-		else: model.global_position.y += .025-footprints[i].bounds().position.y
+		else: footprints[i].hold_floor()
 		if i == 0 and not crowns.is_empty():
 			crowns[0].position = Vector3(0,1.3 if not model.baby else .92,.1)
 			var skeleton: Skeleton3D = model.get_meta("podium_skeleton",null)
@@ -247,6 +259,14 @@ func _process(dt: float) -> void:
 				var t := clampf((elapsed-.2)/1.3,0,1)
 				crowns[0].position.y += 2.0*pow(1-t,3)
 				crowns[0].rotation.y = (1-t)*TAU
+	for i in royal_lights.size():
+		var age := elapsed-i*.12
+		var progress := clampf(age/1.1,0,1)
+		var light := royal_lights[i]
+		WorldFx.animate_halo(light,elapsed+i*.4)
+		light.scale = Vector3.ONE*(.7+progress*.75)
+		light.material_override.set_shader_parameter("opacity",sin(progress*PI)*.82)
+		light.visible = age>0 and age<1.1
 	for i in sparks.size():
 		var t := clampf((elapsed-1.1)/1.2,0,1)
 		var angle := i*TAU/sparks.size()

@@ -23,6 +23,7 @@ var hK := 0.0
 var dK := 0.0
 var walk_blend := 0.0
 var walk_phase := 0.0
+var walk_speed_scale := 1.0
 var reaction = null        # {action, start(ms)}
 var t0 := 0.0
 
@@ -166,7 +167,7 @@ func tick(t: float, activity := "idle", moving := false, dt := 1.0 / 60.0, _anim
 	var blend := 1.0 - exp(-minf(.05, dt) * 9.0)
 	walk_blend = _lerp(walk_blend, 1.0 if moving else 0.0, blend)
 	if moving:
-		walk_phase += minf(.05, dt) * (6.0 + behavior["speed"] * 3.0)
+		walk_phase += minf(.05, dt) * (6.0 + behavior["speed"] * 3.0) * walk_speed_scale
 	for layer in body_layers:
 		layer.position.y = .62 + walk_blend * .12
 		layer.scale.y = hK * (1 - walk_blend * .28) * (1 + sin(s * 1.8) * .014)

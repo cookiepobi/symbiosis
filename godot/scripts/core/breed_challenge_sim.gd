@@ -3,6 +3,9 @@ extends RefCounted
 ## One normalized axis: right on desktop, up on mobile. Fixed 60 Hz simulation.
 enum State { READY, PLAYING, PAUSED, SUCCESS, FAILED, CANCELLED }
 const STEP := 1.0/60.0
+const HOLD_ACCEL := 2.1
+const RELEASE_ACCEL := 1.65
+const MAX_BAR_SPEED := .68
 const BAR_LENGTHS := [.24,.28,.32,.36,.40]
 const PROFILES := [
 	[.15,.60,1.6,2.2,.08,.18,.25,0.0],
@@ -67,7 +70,7 @@ func _tick(held: bool) -> void:
 		if ready_left <= 0: state = State.PLAYING
 		return
 	elapsed += STEP
-	bar_velocity = clampf(bar_velocity+(2.4 if held else -1.8)*STEP,-.75,.75)
+	bar_velocity = clampf(bar_velocity+(HOLD_ACCEL if held else -RELEASE_ACCEL)*STEP,-MAX_BAR_SPEED,MAX_BAR_SPEED)
 	bar += bar_velocity*STEP
 	if bar < bar_length/2 or bar > 1-bar_length/2:
 		bar = clampf(bar,bar_length/2,1-bar_length/2)

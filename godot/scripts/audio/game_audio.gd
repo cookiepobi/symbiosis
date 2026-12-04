@@ -16,6 +16,8 @@ var steps: AudioStreamPlayer
 var players: Array[AudioStreamPlayer] = []
 var cache := {}
 var music_index := 0
+var music_duck := 1.0
+var duck_tween: Tween
 var last_position := Vector3.ZERO
 var has_position := false
 var last_effect := {}
@@ -49,13 +51,13 @@ func _start_music() -> void:
 	music_running = enabled and not hidden and volumes["music"]>0
 	if not music_running: return
 	music.stream = _stream(MUSIC[music_index])
-	music.volume_db = linear_to_db(volumes["music"]*.45)
+	music.volume_db = linear_to_db(volumes["music"]*.45*music_duck)
 	music.play()
 
 func set_volumes(value) -> void:
 	volumes = Preferences.audio_preferences(value)
 	if not music: return
-	music.volume_db = linear_to_db(maxf(.00001,volumes["music"]*.45))
+	music.volume_db = linear_to_db(maxf(.00001,volumes["music"]*.45*music_duck))
 	music.stream_paused = hidden or not enabled or volumes["music"]<=0
 	steps.volume_db = linear_to_db(maxf(.00001,volumes["effects"]*.24))
 	if volumes["effects"]<=0:
@@ -120,3 +122,10 @@ func _process(_dt: float) -> void:
 	if not steps.playing:
 		steps.volume_db = linear_to_db(volumes["effects"]*.24)
 		steps.play()
+
+func duck_for_breeding(active: bool) -> void:
+	music_duck = .22 if active else 1.0
+	if not music: return
+	if duck_tween and duck_tween.is_valid(): duck_tween.kill()
+	duck_tween = create_tween()
+	duck_tween.tween_property(music,"volume_db",linear_to_db(maxf(.00001,volumes["music"]*.45*music_duck)),.25 if active else .7)

@@ -102,7 +102,7 @@ static func create_founder(seed_value: String, opts: Dictionary = {}) -> Diction
 	var personality = opts["personality"] if opts.has("personality") else rng.int_below(8)
 	var cat := {
 		"id": new_id(), "name": random_name(rng), "sex": sex, "genome": genome, "body": body,
-		"special": special, "fantasy": null, "costume": null, "fatherId": null, "motherId": null,
+		"special": special, "fantasy": null, "costume": null, "fatherId": null, "motherId": null, "generation": 1,
 		"seed": seed_value, "birthTime": opts.get("birthTime", 0.0), "personality": personality,
 		"lastBreedAt": -1e15, "calicoPattern": rng.int_below(3), "chubby": rng.chance(0.2),
 	}
@@ -120,6 +120,10 @@ static func is_forbidden_pair(a: Dictionary, b: Dictionary) -> String:
 	return ""
 
 
+static func breed_cooldown_remaining(cat: Dictionary, now_ms: float) -> float:
+	return maxf(0,float(cat.get("lastBreedAt",-1e15))+Params.cooldown_ms()-now_ms)
+
+
 static func can_breed(father, mother, now_ms: float) -> String:
 	if father == null or mother == null:
 		return "부모를 선택하세요"
@@ -131,7 +135,7 @@ static func can_breed(father, mother, now_ms: float) -> String:
 	for c in [father, mother]:
 		if c.get("personality") == null:
 			return "%s은(는) 아직 아기라서 성장이 끝나야 해요 (%s)" % [c["name"], "30초" if Params.exhibition else "1시간"]
-		if now_ms - float(c["lastBreedAt"]) < Params.cooldown_ms():
+		if breed_cooldown_remaining(c,now_ms) > 0:
 			return "%s은(는) 쿨다운 중이에요" % c["name"]
 	return ""
 
@@ -153,7 +157,7 @@ static func breed(father: Dictionary, mother: Dictionary, seed_value: String, no
 	var special = bonus["special"]
 	var cat := finalize_cat({
 		"id": new_id(), "name": random_name(rng), "sex": sex, "genome": genome, "body": body,
-		"special": special, "fantasy": null, "costume": bonus["costume"], "calicoPattern": rng.int_below(3), "chubby": rng.chance(0.2), "fatherId": father["id"], "motherId": mother["id"],
+		"special": special, "fantasy": null, "costume": bonus["costume"], "calicoPattern": rng.int_below(3), "chubby": rng.chance(0.2), "fatherId": father["id"], "motherId": mother["id"], "generation": 1+maxi(int(father.get("generation",1)),int(mother.get("generation",1))),
 		"seed": seed_value, "birthTime": now_ms, "personality": null, "lastBreedAt": -1e15,
 		"care": {"scores": [0, 0, 0, 0, 0, 0, 0, 0], "last": {}, "log": []},
 	})
@@ -173,9 +177,12 @@ static func shop_breed_price(cat: Dictionary) -> int:
 
 
 static func income_per_hour(cat: Dictionary) -> float:
-	if is_special(cat):
-		return Params.INCOME_SPECIAL_PER_HOUR
-	return Params.INCOME_PER_HOUR_BY_GRADE[cat["grade"]] * (2 if cat.get("fantasy") != null else 1)
+	var base: float = Params.INCOME_PER_HOUR_BY_GRADE[cat["grade"]]
+	if is_special(cat): base = maxf(base,Params.INCOME_SPECIAL_PER_HOUR)
+	if cat.get("special") != null or cat.get("costume") != null: base *= 2
+	if cat.get("fantasy") != null: base *= 2
+	return base
+
 
 
 static func roll_bonus(a: int,b: int,seed_value: String,theme := "",mode := "") -> Dictionary:
