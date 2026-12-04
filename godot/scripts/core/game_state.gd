@@ -331,6 +331,8 @@ static func rebuild_generations(lineage: Dictionary) -> void:
 func load_game() -> bool:
 	load_issue = null
 	var raw = storage.get_item(save_key())
+	# Preserve an existing public save when entering the exhibition release for the first time.
+	if raw == null and Params.exhibition: raw = storage.get_item(KEY)
 	if raw == null:
 		return false
 	var err := import_save(raw)
@@ -640,4 +642,3 @@ func do_breed(father_id: String, mother_id: String) -> Dictionary:
 
 func save_key() -> String:
 	return KEY+"-exhibition" if Params.exhibition else KEY
-

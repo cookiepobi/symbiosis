@@ -767,3 +767,18 @@ func test_legacy_neighbors_expand_to_four_without_losing_cats() -> void:
 	check_eq(g.npcs[0]["cats"].size(),4)
 	for id in original: check(g.npcs[0]["cats"].has(id),"original neighbor cat preserved")
 
+func test_exhibition_first_load_preserves_existing_public_save() -> void:
+	var previous := Params.exhibition
+	Params.exhibition = false
+	_fresh()
+	g.coins = 1234
+	g.save()
+	var owned := g.mine.duplicate()
+	Params.exhibition = true
+	var imported := GameState.new(mem)
+	check(imported.load_game(),"existing public save imports into exhibition")
+	check_eq(imported.coins,1234.0)
+	check_eq(imported.mine,owned)
+	check(mem.get_item(GameState.KEY)!=null,"old source save is retained")
+	check(mem.get_item(imported.save_key())!=null,"exhibition save is written separately")
+	Params.exhibition = previous

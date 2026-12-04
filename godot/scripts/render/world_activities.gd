@@ -248,4 +248,3 @@ func _walk_to_tea_seat(chair: Node3D) -> void:
 	_sit_on(chair,0)
 	tea_approaching = false
 	_open_seated_menu(chair)
-
