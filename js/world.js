@@ -227,13 +227,15 @@ export class World {
     const baseCount = props.length;
     if (THEME) {
       this.themeExtras ??= await fetch(new URL(`../assets/themes/${THEME}/props-extra.json`, import.meta.url), { cache: 'no-store' })
-        .then(r => (r.ok ? r.json() : {})).then(j => j.props ?? []).catch(() => []);
-      props = props.concat(this.themeExtras);
+        .then(r => (r.ok ? r.json() : {})).catch(() => ({}));
+      props = props.concat(this.themeExtras.props ?? []);
     }
+    // 테마 맵에서 빼는 기본 소품 (겨울: 땅에 떨어진 사과, 키 큰 풀 대부분, 붐비는 나무 몇 그루). "에셋@x,z" 로 지정
+    const hidden = new Set(this.themeExtras?.hide ?? []);
     if (!props.length) return;
     await loadCatalog();
     const token = this.propsToken = {};
-    const objs = await Promise.all(props.map(item => makeProp(item).catch(error => { console.warn(error); return null; })));
+    const objs = await Promise.all(props.map(item => (hidden.has(`${item.asset}@${item.x},${item.z}`) ? null : makeProp(item).catch(error => { console.warn(error); return null; }))));
     if (token !== this.propsToken) return;   // 그 사이 다시 불러왔으면 버림
     props.forEach((item, i) => {
       const obj = objs[i]; if (!obj) return;
