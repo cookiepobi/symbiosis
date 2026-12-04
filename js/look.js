@@ -30,7 +30,12 @@ export async function loadLook() {
   try { list = new Set(await (await fetch(new URL('../assets/' + current.dir + (current.files ?? 'files.json'), import.meta.url), { cache: 'no-store' })).json()); }
   catch { list = new Set(); }
 }
-export const lookUrl = rel => new URL('../assets/' + (current.dir && list.has(rel) ? current.dir : themeList.has(rel) ? THEMES[THEME] : '') + rel, import.meta.url).href;
+// 눈길 시안 비교용 (2026-12-04): 크리스마스 맵 ?path=a|b|c → textures/path_<x>.png
+const pathAlt = THEME && /^[a-z]$/.test(q.get('path') || '') ? 'textures/path_' + q.get('path') + '.png' : '';
+export const lookUrl = rel => {
+  if (pathAlt && rel === 'textures/dirt_path_soft.png') return new URL('../assets/' + THEMES[THEME] + pathAlt, import.meta.url).href;
+  return new URL('../assets/' + (current.dir && list.has(rel) ? current.dir : themeList.has(rel) ? THEMES[THEME] : '') + rel, import.meta.url).href;
+};
 export function addLookToggle() {
   const bar = document.createElement('div');
   Object.assign(bar.style, { position: 'fixed', left: '12px', bottom: '12px', zIndex: 9999, display: 'flex', gap: '4px', padding: '4px',
