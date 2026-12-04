@@ -208,6 +208,19 @@ func _capture_steps(path: String, steps: String) -> void:
 				await _audit_home_finder()
 			"travelsafeaudit":
 				_audit_travel_interactions()
+			"challengeuiaudit":
+				await _audit_breed_challenge()
+			"heartwarm":
+				ui.breed_challenge.sim.progress = .93
+				ui.breed_challenge.bond_decor.progress = .93
+				ui.breed_challenge.bond_decor.queue_redraw()
+				ui.breed_challenge.gauge.clock = 1.0
+				ui.breed_challenge.gauge.queue_redraw()
+			"heartmiddle":
+				ui.breed_challenge.sim.progress = .55
+				ui.breed_challenge.bond_decor.progress = .55
+				ui.breed_challenge.bond_decor.queue_redraw()
+				ui.breed_challenge.gauge.queue_redraw()
 			"referenceaudit":
 				await _audit_reference_controls()
 			"referencecats":
@@ -606,6 +619,7 @@ func _write_reference_metrics(path: String) -> void:
 
 ## First-draft gallery: existing live UI only, MemoryStorage capture session only.
 func _draft_state(key: String) -> void:
+	if is_instance_valid(ui.breed_challenge): ui._end_breed_challenge(true)
 	capture_state = key
 	if world.activities.seated: world.activities.stand_up()
 	if is_instance_valid(ui.board_view): ui._close_board()
@@ -630,6 +644,21 @@ func _draft_state(key: String) -> void:
 	ui.U["detailTab"] = "look"
 	ui.U["homeMode"] = "list"
 	match key:
+		"challenge":
+			g.coins = 9999
+			var other: Dictionary = g.shop_cats()[0]
+			var own: Dictionary = g.my_cats().filter(func(cat): return cat["sex"]!=other["sex"])[0]
+			own["lastBreedAt"] = -1e15
+			other["lastBreedAt"] = -1e15
+			var B: Dictionary = ui.U["breed"]
+			B["neighbor"] = ""
+			B["father"] = own["id"] if own["sex"]=="M" else other["id"]
+			B["mother"] = own["id"] if own["sex"]=="F" else other["id"]
+			B["src"] = "shop"
+			var entrance: Vector2 = world.zone_pos("breed")
+			world.teleport(entrance.x,entrance.y)
+			ui._run_breed()
+			if is_instance_valid(ui.breed_challenge) and OS.get_environment("NYANG_CAPTURE") != "": ui.breed_challenge.set_process(false)
 		"playername":
 			g.player_name = ""
 			ui.show_player_name_prompt()
@@ -831,6 +860,66 @@ func _write_layout_audit(key: String) -> void:
 	var path := OS.get_environment("NYANG_CAPTURE").get_base_dir()+"/layout-"+str(get_window().size.x)+"-"+key+".json"
 	var f := FileAccess.open(path,FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify({"state":key,"unbounded_text":issues,"button_fit":buttons,"cramped_text":cramped,"surface_overflow":surfaces,"content_overflow":content_overflow,"title_specs":title_specs},"  "))
+
+
+func _audit_breed_challenge() -> void:
+	await _draft_state("challenge")
+	await get_tree().process_frame
+	var view: BreedChallengeView = ui.breed_challenge
+	assert(is_instance_valid(view) and world.suspended and ui.U["busy"])
+	assert(view.gauge.vertical == (ui.mobile_forced or view.size.y>view.size.x*1.05))
+	assert(view.paw.size.x == view.paw.size.y)
+	var count := g.mine.size()
+	var coins := g.coins
+	var point := view.paw.get_global_rect().get_center()
+	var press := InputEventScreenTouch.new()
+	press.index = 0; press.pressed = true; press.position = point
+	view._input(press)
+	assert(view._pointer and view._touch == 0)
+	for tick in 60: view._process(1.0/60)
+	assert(view.sim.bar>.5,"Holding the paw moves the actual control region")
+	var second := InputEventScreenTouch.new()
+	second.index = 1; second.pressed = false; second.position = Vector2.ZERO
+	view._input(second)
+	assert(view._pointer,"Second finger must not release the controlling finger")
+	press.pressed = false; press.position = Vector2.ZERO
+	view._input(press)
+	assert(not view._pointer and view._touch == -1,"Release outside button stops holding")
+	var space := InputEventKey.new()
+	space.keycode = KEY_SPACE; space.pressed = true
+	view._input(space)
+	assert(view._space,"Space uses the same hold control")
+	space.pressed = false
+	view._input(space)
+	assert(not view._space)
+	view._pause()
+	assert(view.sim.state == BreedChallengeSim.State.PAUSED)
+	view.result.get_child(0).pressed.emit()
+	assert(view.sim.state == BreedChallengeSim.State.READY)
+	for tick in 1900: view.sim.advance(1.0/60,false)
+	view._process(0)
+	assert(view.result.visible and view.sim.state==BreedChallengeSim.State.FAILED)
+	assert(g.mine.size()==count and g.coins==coins)
+	var previous := view.sim
+	view.result.get_child(0).pressed.emit()
+	view = ui.breed_challenge
+	assert(view.sim != previous and view.sim.state==BreedChallengeSim.State.READY)
+	view.set_process(false)
+	view._needs_release = false
+	var successes := 0
+	for tick in 2000:
+		view._pointer = view.sim.bar+view.sim.bar_velocity*.25<view.sim.face+view.sim.face_velocity*.15
+		view._process(1.0/60)
+		if g.mine.size()>count:
+			successes += 1
+			break
+	assert(successes==1 and g.mine.size()==count+1,"A completed real challenge breeds exactly once")
+	assert(not is_instance_valid(ui.breed_challenge))
+	ui.breed_stage.clear()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert(ui.modal.visible and ui.modal_dialog.find_children("*","LineEdit",true,false).size()==1,"Birth naming follows the challenge")
+	print("BREED_CHALLENGE_UI_PASS: responsive gauge, touch ownership, pause, retry, success transaction and newborn naming")
 
 
 func _audit_travel_interactions() -> void:

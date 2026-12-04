@@ -135,6 +135,7 @@ var modal_banner: Control
 var modal_close: Button
 var modal_has_close := true
 var choosing_player_name := false
+var breed_challenge: BreedChallengeView
 var modal_banner_set := false
 var showcase := false   # 결과 화면(어두운 막 + 흰 글자)
 var modal_dim: ColorRect
@@ -363,6 +364,7 @@ func _add_key_hint(b: Button, key: String, left := false) -> void:
 
 
 func handle_shortcut(e: InputEventKey) -> bool:
+	if is_instance_valid(breed_challenge): return true
 	if is_instance_valid(board_view): return true
 	if not e.pressed or e.echo or U["busy"] or lab_layer.visible:
 		return false
@@ -1893,6 +1895,8 @@ func _confirm_breed() -> void:
 	var m = g.cat(B["mother"])
 	if f == null or m == null:
 		return
+	var blocked := g.check_breed(f,m)
+	if blocked != "": toast(blocked); return
 	var pen := g.pen_status()
 	if pen["count"] >= pen["capacity"]:
 		_show_full_notice()
@@ -1926,6 +1930,47 @@ func _show_full_notice() -> void:
 		UIKit.button("🐱  내 고양이", func(): _close_modal(); _navigate("shop"), "gray")])
 
 
+func _start_breed_challenge() -> void:
+	var B: Dictionary = U["breed"]
+	var attempt := g.begin_breed_challenge(B["father"],B["mother"])
+	if attempt.has("error"):
+		if is_instance_valid(breed_challenge): _end_breed_challenge(true)
+		toast(attempt["error"])
+		return
+	if is_instance_valid(breed_challenge):
+		remove_child(breed_challenge)
+		breed_challenge.queue_free()
+	U["busy"] = true
+	U["care"] = null
+	_close_care()
+	world.cancel_journey()
+	world.keys.clear()
+	stick_release()
+	world.enabled = false
+	world.suspended = true
+	hud.visible = false
+	pop.visible = false
+	breed_challenge = BreedChallengeView.new().setup(attempt["sim"],g.cat(B["father"]),g.cat(B["mother"]),g.cat(attempt["target"]),mobile_forced or narrow)
+	breed_challenge.cancelled.connect(func(): _end_breed_challenge(true))
+	breed_challenge.retry_requested.connect(_start_breed_challenge)
+	breed_challenge.succeeded.connect(func():
+		_end_breed_challenge(false)
+		_run_breed())
+	add_child(breed_challenge)
+
+
+func _end_breed_challenge(cancelled: bool) -> void:
+	if cancelled: g.cancel_breed_challenge()
+	if is_instance_valid(breed_challenge):
+		remove_child(breed_challenge)
+		breed_challenge.queue_free()
+	breed_challenge = null
+	U["busy"] = false
+	world.enabled = true
+	world.suspended = false
+	render()
+
+
 func _run_breed() -> void:
 	if U["busy"]:
 		return
@@ -1935,6 +1980,13 @@ func _run_breed() -> void:
 	var B: Dictionary = U["breed"]
 	var f = g.cat(B["father"])
 	var m = g.cat(B["mother"])
+	if f == null or m == null:
+		g.cancel_breed_challenge()
+		toast("고양이 목록이 바뀌었어요. 부모 고양이를 다시 골라 주세요")
+		return
+	if g.requires_breed_challenge(B["father"],B["mother"]) and not g.breed_challenge_passed(B["father"],B["mother"]):
+		_start_breed_challenge()
+		return
 	var r := g.do_breed(B["father"], B["mother"])
 	if r.has("error"):
 		toast(r["error"])
@@ -3098,6 +3150,9 @@ func stick_release() -> void:
 
 # ───────────────────────── 키보드 ─────────────────────────
 func handle_escape() -> bool:
+	if is_instance_valid(breed_challenge):
+		breed_challenge.cancel()
+		return true
 	if is_instance_valid(board_view):
 		if board_view.selected_cat != "":
 			board_view.selected_cat = ""

@@ -2,6 +2,7 @@ extends SceneTree
 ## 실행: godot --headless --path godot -s res://tests/run_tests.gd
 
 const SUITES := [
+	"res://tests/test_breed_challenge.gd",
 	"res://tests/test_genetics.gd",
 	"res://tests/test_assets.gd",
 	"res://tests/test_game.gd",
