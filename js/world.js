@@ -885,7 +885,7 @@ export class World {
     const dt = Math.min(0.1, this.clock.getDelta()), t = this.clock.elapsedTime;
     for (const s of this.spinners || []) s.rotation.z -= dt * 0.7;
     this.ambient?.update(dt, t, this.player?.position);
-    this.snow?.update(dt, t, this.camPos);
+    this.snow?.update(dt, t, this.camPos, this.camera, this.renderer);
     if (!this.editor) this.movePlayer(dt, t);
     const followed = this.catObjs.get(this.followCatId);
     const anchor = this.editor ? this.editor.focus : followed ? followed.holder.position : this.player.position;
