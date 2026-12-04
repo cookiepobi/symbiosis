@@ -15,7 +15,7 @@ function flakeTex() {
 function crystalTex() {
   const S = 128, c = document.createElement('canvas'); c.width = c.height = S;
   const g = c.getContext('2d'); g.translate(S / 2, S / 2);
-  g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineCap = 'round'; g.shadowColor = 'rgba(120,160,205,0.95)'; g.shadowBlur = 5;
+  g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineCap = 'round'; g.shadowColor = 'rgba(150,185,220,0.9)'; g.shadowBlur = 5;
   for (let i = 0; i < 6; i++) {
     g.save(); g.rotate(i * Math.PI / 3);
     g.lineWidth = 6; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -54); g.stroke();
@@ -40,14 +40,14 @@ export class Snow {
       this.seed[i * 3 + 2] = 0.4 + Math.random() * 0.6;   // 흔들림 폭
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    this.points = new THREE.Points(g, new THREE.PointsMaterial({ map: flakeTex(), size: 0.22, transparent: true, opacity: 0.9, depthWrite: false, fog: false, sizeAttenuation: true }));
+    this.points = new THREE.Points(g, new THREE.PointsMaterial({ map: flakeTex(), size: 0.15, transparent: true, opacity: 0.9, depthWrite: false, fog: false, sizeAttenuation: true }));
     this.points.frustumCulled = false; this.points.renderOrder = 10;
     scene.add(this.points);
     // 둥근 눈 사이에 섞여 천천히 빙글 돌며 내려오는 육각 결정
     const map = crystalTex(); this.crystals = [];
     for (let i = 0; i < CRYSTALS; i++) {
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, opacity: 0.9, depthWrite: false, fog: false }));
-      const k = 0.6 + Math.random() * 0.5; sp.scale.set(k, k, 1); sp.renderOrder = 11;
+      const k = 0.16 + Math.random() * 0.14; sp.scale.set(k, k, 1); sp.renderOrder = 11;
       sp.position.set((Math.random() - 0.5) * W, Math.random() * H, (Math.random() - 0.5) * D);
       sp.userData = { v: 0.35 + Math.random() * 0.35, ph: Math.random() * Math.PI * 2, spin: (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.8) };
       this.points.add(sp); this.crystals.push(sp);

@@ -167,7 +167,10 @@ export class World {
     // 바닥 무늬를 월드 좌표에 고정: 길·광장 조각이 겹치거나 만나는 곳에서도 무늬가 이어짐 (tile = 그림 한 장이 덮는 칸 수)
     const PATH_TILE = 3.2, PLAZA_TILE = 5, GRASS_TILE = 7;
     const worldUV = (g, ox, oz, tile) => { const P = g.attributes.position, uv = new Float32Array(P.count * 2); for (let i = 0; i < P.count; i++) { uv[i * 2] = (P.getX(i) + ox) / tile; uv[i * 2 + 1] = -(P.getZ(i) + oz) / tile; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g; };
-    const M = this.roadMats, add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); this.scene.add(m); this.roadMeshes.push(m); return m; };
+    // 길 조각끼리 겹치는 곳(교차로)이 번쩍이지 않게: 길은 깊이를 안 쓰고 정해진 순서로 덮어 그림(renderOrder 1), 광장·잔디 원은 그 위(2)
+    for (const m of [M.road, M.sand]) if (m) m.depthWrite = false;
+    const M2 = this.roadMats, add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.renderOrder = (mat === M2.road || mat === M2.sand) ? 1 : 2; this.scene.add(m); this.roadMeshes.push(m); return m; };
+    const M = M2;
     const disc = (r, mat, x, y, z, tile) => { const g = new THREE.CircleGeometry(r, 48); g.rotateX(-Math.PI / 2); if (tile) worldUV(g, x, z, tile); return add(g, mat, x, y + this.T(x, z), z); };
     const G = this.layout.ground ?? {};
     // 텍스처를 쓰는 둥근 바닥은 크기마다 반복 횟수가 달라 재질을 따로 만듦
