@@ -111,7 +111,7 @@ export class World {
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.Fog(xmas ? 0xe3ecf3 : 0xd8f0f0, 45, 95);
     addLights(this.scene);
-    this.camera = new THREE.PerspectiveCamera(36, 1, 0.1, 200);
+    this.camera = new THREE.PerspectiveCamera(36, 1, 1.2, 200);   // near 0.1 → 1.2: 깊이 정밀도 ↑ (일부 그래픽카드에서 바닥끼리 깜빡이던 문제). 카메라는 늘 7m 넘게 떨어져 있음
     this.clock = new THREE.Clock();
     this.colliders = []; this.zones = []; this.pens = {}; this.catObjs = new Map(); this.npcAvatars = []; this.pulsers = [];
     this.keys = {}; this.target = null; this.enabled = true; this.inside = {}; this.stick = { x: 0, y: 0 };
@@ -210,16 +210,16 @@ export class World {
       return m;
     };
     for (const q of plazas) {
-      if (q.kind === 'grass') disc(q.r, texMat(M.grass, G.grass, q.r, 7), q.x, 0.012, q.z, GRASS_TILE);
-      else if (q.kind === 'lawn') { disc(q.r + 0.3, M.stoneRim, q.x, 0.04, q.z); disc(q.r, texMat(M.grass, G.grass, q.r, 7), q.x, 0.044, q.z, GRASS_TILE); }
+      if (q.kind === 'grass') disc(q.r, texMat(M.grass, G.grass, q.r, 7), q.x, 0.02, q.z, GRASS_TILE);
+      else if (q.kind === 'lawn') { disc(q.r + 0.3, M.stoneRim, q.x, 0.04, q.z); disc(q.r, texMat(M.grass, G.grass, q.r, 7), q.x, 0.06, q.z, GRASS_TILE); }
       else if (q.kind === 'stone') { disc(q.r + (M.road ? 1.2 : 0.45), M.road ?? M.stoneRim, q.x, 0.03, q.z, PATH_TILE);   // 테두리는 흙길로 (키아트: 돌바닥이 고리 길로 이어짐)
-        disc(q.r, texMat(M.stone, G.plaza, q.r, 4), q.x, 0.034, q.z, PLAZA_TILE); }
+        disc(q.r, texMat(M.stone, G.plaza, q.r, 4), q.x, 0.045, q.z, PLAZA_TILE); }
       else if (q.kind === 'paw') {   // 발바닥 돌 타일 (둥근 그림 한 장, 반복 없음)
         const m = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: M.stone.gradientMap, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide });
         if (G.paw) this.groundTex(G.paw, 1, 1, t => { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; m.map = t; m.needsUpdate = true; });
-        disc(q.r, m, q.x, 0.05, q.z);
+        disc(q.r, m, q.x, 0.07, q.z);
       }
-      else disc(q.r, M.sand, q.x, 0.022, q.z);
+      else disc(q.r, M.sand, q.x, 0.03, q.z);
     }
     for (const r of roads) {
       const curve = new THREE.CatmullRomCurve3(r.pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal');

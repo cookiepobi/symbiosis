@@ -30,8 +30,12 @@ export async function loadLook() {
   try { list = new Set(await (await fetch(new URL('../assets/' + current.dir + (current.files ?? 'files.json'), import.meta.url), { cache: 'no-store' })).json()); }
   catch { list = new Set(); }
 }
+// 에셋 주소에 배포 버전(index.html 의 ?v=map-…)을 붙임: 파일을 바꿔 올리면 브라우저가 예전 파일을 캐시에서 꺼내 쓰지 않게
+const BUILD = new URL(import.meta.url).searchParams.get('v') || '';
 export const lookUrl = rel => {
-  return new URL('../assets/' + (current.dir && list.has(rel) ? current.dir : themeList.has(rel) ? THEMES[THEME] : '') + rel, import.meta.url).href;
+  const u = new URL('../assets/' + (current.dir && list.has(rel) ? current.dir : themeList.has(rel) ? THEMES[THEME] : '') + rel, import.meta.url);
+  if (BUILD) u.searchParams.set('v', BUILD);
+  return u.href;
 };
 export function addLookToggle() {
   const bar = document.createElement('div');
