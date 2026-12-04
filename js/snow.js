@@ -15,7 +15,7 @@ function flakeTex() {
 function crystalTex() {
   const S = 128, c = document.createElement('canvas'); c.width = c.height = S;
   const g = c.getContext('2d'); g.translate(S / 2, S / 2);
-  g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineCap = 'round'; g.shadowColor = 'rgba(190,215,240,0.9)'; g.shadowBlur = 6;
+  g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineCap = 'round'; g.shadowColor = 'rgba(120,160,205,0.95)'; g.shadowBlur = 5;
   for (let i = 0; i < 6; i++) {
     g.save(); g.rotate(i * Math.PI / 3);
     g.lineWidth = 6; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -54); g.stroke();
@@ -47,7 +47,7 @@ export class Snow {
     const map = crystalTex(); this.crystals = [];
     for (let i = 0; i < CRYSTALS; i++) {
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, opacity: 0.9, depthWrite: false, fog: false }));
-      const k = 0.35 + Math.random() * 0.35; sp.scale.set(k, k, 1); sp.renderOrder = 11;
+      const k = 0.6 + Math.random() * 0.5; sp.scale.set(k, k, 1); sp.renderOrder = 11;
       sp.position.set((Math.random() - 0.5) * W, Math.random() * H, (Math.random() - 0.5) * D);
       sp.userData = { v: 0.35 + Math.random() * 0.35, ph: Math.random() * Math.PI * 2, spin: (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.8) };
       this.points.add(sp); this.crystals.push(sp);
