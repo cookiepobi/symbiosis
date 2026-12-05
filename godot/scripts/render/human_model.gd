@@ -31,6 +31,7 @@ const HUMAN_SCALE := 1.2
 const WALK_SPEED := 0.946 * HUMAN_SCALE   # Walk 한 바퀴에 실제로 나아가는 속도 (player_metrics.json)
 const MAX_RATE := 2.2                     # 게임 이동이 더 빨라도 이 이상 빨리 재생하지 않음
 const FADE := 0.18
+const WALK_BLEND := 0.24                  # 이웃 걷기 시작·멈춤 섞는 시간 (캐릭터 배포본 README)
 ## 예전 이웃(Walk만 있는 모델): 서 있을 때 Walk의 지나가기 순간에서 멈춤
 const GROUND_SPEED := 0.6 * HUMAN_SCALE
 const MAX_WALK_RATE := 1.8
@@ -69,6 +70,7 @@ var roam_anchor = null
 var roam_target = null
 var roam_rest := 1.0 + randf() * 4.0
 var roam_walking := false
+var retargeted := false   # Walk가 모델에 없어서 집사 걸음을 옮겨 쓴 경우
 
 
 static func ready(k := "main") -> bool:
@@ -229,6 +231,7 @@ static func build_npc(i: int) -> HumanModel:
 	h._set_loop("Wave", false)
 	if h.anim and not h.anim.has_animation("Walk"):
 		h._retarget_walk()
+		h.retargeted = true
 	h._set_loop("Walk", true)
 	if h.anim and h.anim.has_animation("Idle"):
 		h.anim.play("Idle")
@@ -336,7 +339,7 @@ func _roam(dt: float, world) -> void:
 			return
 		roam_walking = true
 		cur = ""
-		anim.play("Walk", 0.3, WANDER["pace"])
+		anim.play("Walk", WALK_BLEND, WANDER["pace"])
 		cur = "Walk"
 		return
 	var d: Vector2 = roam_target - Vector2(position.x, position.z)
@@ -346,10 +349,19 @@ func _roam(dt: float, world) -> void:
 		roam_rest = WANDER["rest_min"] + randf() * (WANDER["rest_max"] - WANDER["rest_min"])
 		return
 	target_yaw = atan2(d.x, d.y)
-	var step := minf(dist, 0.946 * float(npc_info.get("gameScale", HUMAN_SCALE)) * WANDER["pace"] * dt)
+	var step := minf(dist, _roam_speed() * dt)
 	position.x += d.x / dist * step
 	position.z += d.y / dist * step
 	position.y = world.T(position.x, position.z)
+
+
+## 걷는 빠르기 (게임 좌표/초). 모델에 들어 있는 제자리 Walk는 manifest walkSpeed(재생 1배일 때 0.96)를
+## 이 캐릭터 크기에 맞춰 씀 → 재생 배속 = pace 이면 발이 미끄러지지 않음. 옮겨 쓴 Walk는 집사 기준 0.946
+func _roam_speed() -> float:
+	var game_scale := float(npc_info.get("gameScale", HUMAN_SCALE))
+	if not retargeted and npc_info.has("walkSpeed"):
+		return float(npc_info["walkSpeed"]) * game_scale / float(npc_info.get("scale", game_scale)) * WANDER["pace"]
+	return 0.946 * game_scale * WANDER["pace"]
 
 
 func _stop_roam() -> void:
@@ -357,8 +369,8 @@ func _stop_roam() -> void:
 	if not roam_walking:
 		return
 	roam_walking = false
-	cur = ""
-	_to("Idle")
+	cur = "Idle"
+	anim.play("Idle", WALK_BLEND)
 
 
 func _on_finished(name: StringName) -> void:
