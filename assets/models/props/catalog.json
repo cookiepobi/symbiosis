@@ -1000,6 +1000,33 @@
    "tris": 2644,
    "collider": "none",
    "bytes": 60924
+  },
+  {
+   "id": "grandma_tea_set",
+   "name": "할머니 테이블 세트",
+   "category": "building",
+   "file": "grandma_tea_set_261206.glb",
+   "thumb": null,
+   "size": [
+    0.492,
+    1.24,
+    0.46
+   ],
+   "bbox": {
+    "min": [
+     -0.246,
+     0.0,
+     -0.552
+    ],
+    "max": [
+     0.246,
+     0.46,
+     0.69
+    ]
+   },
+   "tris": 13056,
+   "collider": "solid",
+   "bytes": 551332
   }
  ]
 }
