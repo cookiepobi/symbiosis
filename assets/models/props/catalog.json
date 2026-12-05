@@ -946,6 +946,60 @@
    "tris": 11677,
    "collider": "solid",
    "bytes": 626684
+  },
+  {
+   "id": "teacup_saucer",
+   "name": "찻잔과 받침",
+   "category": "prop",
+   "file": "teacup_saucer.glb",
+   "thumb": null,
+   "size": [
+    0.097,
+    0.098,
+    0.053
+   ],
+   "bbox": {
+    "min": [
+     -0.047,
+     0.0,
+     -0.049
+    ],
+    "max": [
+     0.05,
+     0.053,
+     0.049
+    ]
+   },
+   "tris": 2080,
+   "collider": "none",
+   "bytes": 75276
+  },
+  {
+   "id": "chocochip_cookie_plate",
+   "name": "초코칩 쿠키 접시",
+   "category": "prop",
+   "file": "chocochip_cookie_plate.glb",
+   "thumb": null,
+   "size": [
+    0.127,
+    0.128,
+    0.029
+   ],
+   "bbox": {
+    "min": [
+     -0.062,
+     0.0,
+     -0.064
+    ],
+    "max": [
+     0.065,
+     0.029,
+     0.064
+    ]
+   },
+   "tris": 2644,
+   "collider": "none",
+   "bytes": 60924
   }
  ]
 }
