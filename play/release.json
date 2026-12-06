@@ -1,56 +1,56 @@
 {
-  "pack_sha256": "7a1d9eac206167ed0130071c539708dd3316b0d8f1b8cec6d6e35a957cd909a4",
-  "pack_size": 399283656,
+  "pack_sha256": "bff4c4ba74245d16c3f06d86b85d8b9fc00fead926a81d765f7eec392b266ee6",
+  "pack_size": 399744808,
   "parts": [
     {
-      "url": "index.pck.0?v=7a1d9eac2061",
+      "url": "index.pck.0?v=bff4c4ba7424",
       "size": 95000000
     },
     {
-      "url": "index.pck.1?v=7a1d9eac2061",
+      "url": "index.pck.1?v=bff4c4ba7424",
       "size": 95000000
     },
     {
-      "url": "index.pck.2?v=7a1d9eac2061",
+      "url": "index.pck.2?v=bff4c4ba7424",
       "size": 95000000
     },
     {
-      "url": "index.pck.3?v=7a1d9eac2061",
+      "url": "index.pck.3?v=bff4c4ba7424",
       "size": 95000000
     },
     {
-      "url": "index.pck.4?v=7a1d9eac2061",
-      "size": 19283656
+      "url": "index.pck.4?v=bff4c4ba7424",
+      "size": 19744808
     }
   ],
   "compressed_parts": [
     {
-      "url": "index.pck.0.gz?v=7a1d9eac2061",
+      "url": "index.pck.0.gz?v=bff4c4ba7424",
       "size": 95000000,
-      "transfer_size": 88836537
+      "transfer_size": 88919152
     },
     {
-      "url": "index.pck.1.gz?v=7a1d9eac2061",
+      "url": "index.pck.1.gz?v=bff4c4ba7424",
       "size": 95000000,
-      "transfer_size": 93019848
+      "transfer_size": 92953311
     },
     {
-      "url": "index.pck.2.gz?v=7a1d9eac2061",
+      "url": "index.pck.2.gz?v=bff4c4ba7424",
       "size": 95000000,
-      "transfer_size": 94297205
+      "transfer_size": 94298919
     },
     {
-      "url": "index.pck.3.gz?v=7a1d9eac2061",
+      "url": "index.pck.3.gz?v=bff4c4ba7424",
       "size": 95000000,
-      "transfer_size": 93665121
+      "transfer_size": 93676815
     },
     {
-      "url": "index.pck.4.gz?v=7a1d9eac2061",
-      "size": 19283656,
-      "transfer_size": 18677916
+      "url": "index.pck.4.gz?v=bff4c4ba7424",
+      "size": 19744808,
+      "transfer_size": 19124096
     }
   ],
-  "compressed_size": 388496627,
+  "compressed_size": 388972293,
   "wasm_size": 39514754,
   "wasm_compressed_size": 10114291,
   "mode": "exhibition",
