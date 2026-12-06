@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>냥냥빌리지 배포 12/6</title>
+<meta name="description" content="게임 링크, 캐릭터, 배경 에셋, Godot 프로젝트 정리">
+<meta property="og:type" content="website">
+<meta property="og:title" content="냥냥빌리지 배포 12/6">
+<meta property="og:description" content="게임 링크 · 캐릭터 · 배경 에셋 · Godot 프로젝트">
+<meta property="og:image" content="https://cookiepobi.github.io/symbiosis/handoff/cover.png">
+<meta property="og:url" content="https://cookiepobi.github.io/symbiosis/handoff.html">
+<link rel="icon" href="play/index.icon.png">
+<style>
+  :root {
+    --bg: #f7f1e8; --card: #fffdf9; --ink: #2f2a25; --sub: #7a6f64; --line: #eadfce;
+    --red: #b8433b; --red-dark: #9a3530; --green: #3f6b4a; --chip: #f3ebdf;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    font-size: 15px; line-height: 1.6; -webkit-text-size-adjust: 100%;
+  }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 0 16px 48px; }
+  .cover { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; border-radius: 0 0 18px 18px; }
+  header { padding: 20px 4px 8px; }
+  h1 { font-size: 24px; margin: 0; letter-spacing: -0.02em; }
+  .date { color: var(--sub); font-size: 13px; margin-top: 2px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; margin-top: 14px; }
+  h2 { font-size: 17px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  .num { width: 24px; height: 24px; border-radius: 50%; background: var(--red); color: #fff; font-size: 13px;
+         display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .btn { display: block; text-align: center; padding: 13px 8px; border-radius: 12px; font-weight: 700;
+         text-decoration: none; font-size: 15px; }
+  .btn.main { background: var(--red); color: #fff; }
+  .btn.main:active { background: var(--red-dark); }
+  .btn.alt { background: var(--chip); color: var(--ink); border: 1px solid var(--line); }
+  ul { margin: 0; padding-left: 18px; }
+  li { margin: 3px 0; }
+  li::marker { color: var(--sub); }
+  .path { display: block; background: var(--chip); border-radius: 10px; padding: 9px 12px; margin-bottom: 10px;
+          font-family: ui-monospace, Consolas, monospace; font-size: 13px; word-break: break-all; }
+  .label { color: var(--sub); font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+  .item { padding: 10px 0; border-top: 1px dashed var(--line); }
+  .item:first-of-type { border-top: 0; padding-top: 0; }
+  .item b { display: block; font-size: 14.5px; word-break: break-all; }
+  .item span { color: var(--sub); font-size: 14px; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; color: var(--green); background: #e5efe6;
+         border-radius: 6px; padding: 1px 6px; margin-left: 4px; vertical-align: 1px; font-family: inherit; }
+  a.link { color: var(--red); font-weight: 600; word-break: break-all; }
+  .cmd { display: flex; align-items: center; gap: 8px; background: #2f2a25; color: #f7f1e8; border-radius: 10px;
+         padding: 9px 10px 9px 12px; margin-top: 10px; font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+  .cmd code { flex: 1; }
+  .copy { border: 0; background: #4a423b; color: #f7f1e8; border-radius: 8px; padding: 5px 10px; font-size: 12px; cursor: pointer; }
+  .note { color: var(--sub); font-size: 13px; margin-top: 10px; }
+  footer { text-align: center; color: var(--sub); font-size: 12px; margin-top: 24px; }
+</style>
+</head>
+<body>
+<img class="cover" src="handoff/cover.png" alt="크리스마스 맵, 사랑방 할머니 테이블">
+<div class="wrap">
+  <header>
+    <h1>냥냥빌리지 배포 12/6</h1>
+  </header>
+
+  <section>
+    <h2><span class="num">1</span>게임 (웹)</h2>
+    <div class="btns">
+      <a class="btn main" href="play/?theme=christmas&amp;exhibition=1">크리스마스 맵</a>
+      <a class="btn alt" href="play/?exhibition=1">일반 맵</a>
+    </div>
+    <ul>
+      <li>최종 캐릭터(12-05) 적용, NPC Walk 동작으로 이동</li>
+      <li>캐릭터 UV 경계 검은 선, 교차로 텍스처 깜빡임 수정</li>
+      <li>사랑방 할머니 테이블에 다과상(찻잔 2개, 초코칩 쿠키 접시) 추가</li>
+      <li>이전 화면이 보이면 새로고침 (PC: Ctrl+F5)</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="num">2</span>캐릭터</h2>
+    <div class="label">Google Drive</div>
+    <code class="path">blend/character/character_animation/</code>
+    <div class="item"><b>원본 최종 zip 3개 (12-05)</b><span>크리스마스, 일반 NPC, 플레이어</span></div>
+    <div class="item"><b>character_game_fix_261206/ <span class="tag">게임용</span></b><span>UV 검은 선 수정본. 게임 적용 시 이 폴더 사용</span></div>
+    <div class="item"><b>previous/</b><span>이전 파일</span></div>
+  </section>
+
+  <section>
+    <h2><span class="num">3</span>배경 에셋</h2>
+    <div class="label">Google Drive</div>
+    <code class="path">blend/bg_assets/</code>
+    <div class="item"><b>final_basic/ <span class="tag">최종</span></b><span>기본 맵 · blend 58개, web_glb 58개</span></div>
+    <div class="item"><b>final_christmas/ <span class="tag">최종</span></b><span>크리스마스 · blend 61개, web_glb 61개, 바닥 텍스처 3개</span></div>
+    <div class="item"><b>previous/</b><span>이전 버전</span></div>
+    <p class="note">상세 내용은 각 폴더 README.txt 확인</p>
+  </section>
+
+  <section>
+    <h2><span class="num">4</span>Godot 프로젝트 (개발용)</h2>
+    <div class="label">브랜치</div>
+    <a class="link" href="https://github.com/cookiepobi/symbiosis/tree/godot-christmas-npc-261205">cookiepobi/symbiosis · godot-christmas-npc-261205</a>
+    <div class="label" style="margin-top:12px">팀 main 비교 · PR</div>
+    <a class="link" href="https://github.com/nogarinogarsia/symbiosis/compare/main...cookiepobi:symbiosis:godot-christmas-npc-261205">nogarinogarsia/symbiosis · main ← godot-christmas-npc-261205</a>
+    <div class="cmd"><code>git lfs pull</code><button class="copy" type="button" data-copy="git lfs pull">복사</button></div>
+    <ul style="margin-top:10px">
+      <li>받은 후 위 명령 실행 (모델 파일이 Git LFS에 있음)</li>
+      <li>테스트 115개 통과</li>
+    </ul>
+  </section>
+
+  <footer>Nyang Village · Capstone</footer>
+</div>
+<script>
+  document.querySelectorAll('.copy').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = '복사됨'; }
+    catch (e) { b.textContent = '길게 눌러 복사'; }
+    setTimeout(() => { b.textContent = '복사'; }, 1500);
+  }));
+</script>
+</body>
+</html>
