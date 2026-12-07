@@ -118,13 +118,34 @@ def forbidden(a, b):
     return False
 
 
+# 위치 (godot 맵 좌표) · 이동속도 3.8/s, 길이 꺾이는 만큼 1.3배 + 지도 열고 고르는 2초
+ZONES = {"breed": (-15.0, 23.3), "n1": (-10.6, -14.3), "n2": (3.7, -17.3), "n3": (21.8, -13.8),
+         "n4": (-17.8, 8.7), "n5": (-26.8, -14.3)}
+SPEED, PATH, MAP_SEC = 3.8, 1.3, 2.0
+
+
+def travel(a, b):
+    if a == b:
+        return 0.0
+    (x1, z1), (x2, z2) = ZONES[a], ZONES[b]
+    return math.hypot(x1 - x2, z1 - z2) / SPEED * PATH + MAP_SEC
+
+
+def cross(rng, f, m, sex=None):
+    sex = sex or ("M" if rng.random() < .5 else "F")
+    g = {loc: [rng.choice(f.g[loc]), rng.choice(m.g[loc])] for loc in AUTO}
+    ma = rng.choice(m.g["O"])
+    g["O"] = [ma] if sex == "M" else [f.g["O"][0], ma]
+    return sex, g
+
+
 PLAYERS = {
     # 정확히 이해: 같은 등급끼리만, 가장 높은 등급 쌍 우선, 미시컬 새끼 적극 활용, 상점 고양이로 등급 맞추기
-    "expert": dict(label="정확히 이해", t_breed=14, t_challenge=8, p_challenge=.9, p_random=0.0, shop_use=1.0, start=8),
+    "expert": dict(label="정확히 이해", t_breed=14, t_challenge=8, p_challenge=.9, p_random=0.0, shop_use=1.0, start=8, start_tut=4),
     # 반쯤 이해: 절반은 아무 쌍이나(등급 불일치 → 보너스 없음), 절반은 같은 등급 내 고양이끼리, 느린 조작
-    "half": dict(label="반쯤 이해(운)", t_breed=22, t_challenge=12, p_challenge=.65, p_random=0.5, shop_use=0.25, start=15),
+    "half": dict(label="반쯤 이해(운)", t_breed=22, t_challenge=12, p_challenge=.65, p_random=0.5, shop_use=0.25, start=15, start_tut=10),
     # 참고용: 완전 랜덤
-    "novice": dict(label="거의 모름", t_breed=26, t_challenge=12, p_challenge=.55, p_random=1.0, shop_use=0.25, start=20),
+    "novice": dict(label="거의 모름", t_breed=26, t_challenge=12, p_challenge=.55, p_random=1.0, shop_use=0.25, start=20, start_tut=15),
 }
 
 
@@ -149,28 +170,58 @@ def run(P, player, rng, horizon=300.0):
         c = Cat(new_id(), sex, genome_from(code, sex), "mine", -1e6).fin()
         add(c); mine.append(c.id)
     shop = [add(founder(rng, new_id())).id for _ in range(8)]
+    npc = {}   # cat id -> 이웃 구역
+    pos = "breed"
+    if P.get("tutorial"):
+        # 튜토리얼이 끝난 상태: 이웃 5집 × 4마리(첫째 수컷, 둘째 암컷), n4 둘째는 삼색 암컷
+        for z in ("n1", "n2", "n3", "n4", "n5"):
+            for i in range(4):
+                c = add(founder(rng, new_id(), "M" if i == 0 else ("F" if i == 1 else None)))
+                c.src = "npc"
+                if z == "n4" and i == 1:
+                    c.g = {"B": ["B", "b"], "D": ["D", "d"], "S": ["s", "s"], "C": ["C", "C"], "O": ["O", "o"]}
+                    c.fin()
+                    calico_mom = c
+                npc[c.id] = z
+        black_m, white_m = cats[mine[0]], cats[mine[2]]
+        guests = [cats[i] for i in shop if cats[i].sex == "F"]
+        guest = min(guests, key=lambda c: c.grade) if guests else cats[shop[0]]
+        # ① 검은 수컷 × 사랑방 손님(가장 낮은 등급 암컷) → 평범한 아기 (스페셜·스킨 없음)
+        sex, g = cross(rng, black_m, guest)
+        k1 = add(Cat(new_id(), sex, g, "mine", -45.0, father=black_m.id, mother=guest.id).fin())
+        black_m.last = guest.last = -45.0
+        # ② 흰 수컷 × 이웃 삼색 → 삼색 암컷 (희귀 등급), 아빠 o / 엄마 O 고정
+        _, g = cross(rng, white_m, calico_mom, "F")
+        g["O"] = ["o", "O"]
+        k2 = add(Cat(new_id(), "F", g, "mine", -5.0, father=white_m.id, mother=calico_mom.id).fin())
+        white_m.last = calico_mom.last = -5.0
+        mine += [k1.id, k2.id]
+        pos = "n4"
     coins = P["coins"]
     spent = 0
-    t = pl["start"]
+    t = pl["start_tut"] if P.get("tutorial") else pl["start"]
     log = []           # (time, kitten summary)
     first_goal = None
     first_dopa = None
     breeds = bonus_breeds = 0
     pen_blocks = 0
+    travel_sum = 0.0
     while t < horizon:
         adults = lambda ids: [cats[i] for i in ids if t - cats[i].born >= P["growth"] and t - cats[i].last >= P["cooldown"]]
         own = adults(mine)
         sh = adults(shop)
+        nb = adults(list(npc))
         pairs = []
-        for f in own + sh:
+        for f in own + sh + nb:
             if f.sex != "M":
                 continue
-            for m in own + sh:
+            for m in own + sh + nb:
                 if m.sex != "F" or forbidden(f, m):
                     continue
-                if f.src == "shop" and m.src == "shop":
+                if f.src != "mine" and m.src != "mine":
                     continue
                 pairs.append((f, m))
+        loc = lambda p: npc.get(p[0].id) or npc.get(p[1].id) or "breed"
         if not pairs:
             t += 1
             continue
@@ -184,8 +235,8 @@ def run(P, player, rng, horizon=300.0):
                 g = p[0].grade
                 row = P["bonus"][g]
                 pg = (row[3] if P["theme"] == "christmas" else row[0] / 2)
-                shopc = p[0].src == "shop" or p[1].src == "shop"
-                dt = pl["t_breed"] + (pl["t_challenge"] / pl["p_challenge"] if shopc else 0)
+                shopc = p[0].src != "mine" or p[1].src != "mine"
+                dt = pl["t_breed"] + (pl["t_challenge"] / pl["p_challenge"] if shopc else 0) + travel(pos, loc(p))
                 return pg / dt, -dt
             cand = same if player == "expert" else [p for p in same if p[0].src == "mine" and p[1].src == "mine"] or same
             if not cand:
@@ -195,9 +246,9 @@ def run(P, player, rng, horizon=300.0):
                 cand = pairs
             choice = max(cand, key=value) if player == "expert" else rng.choice(cand)
         f, m = choice
-        shopc = f.src == "shop" or m.src == "shop"
+        shopc = f.src != "mine" or m.src != "mine"   # 사랑방 손님·이웃 고양이 = 미니게임
         fee = 0
-        if shopc:
+        if f.src == "shop" or m.src == "shop":
             sc = f if f.src == "shop" else m
             base = [10, 25, 60, 150, 2500][sc.grade]
             carriers = sum(1 for loc in ["B", "D", "S", "C", "O"] if len(sc.g[loc]) == 2 and sc.g[loc][0] != sc.g[loc][1])
@@ -210,7 +261,10 @@ def run(P, player, rng, horizon=300.0):
             mine.remove(victim.id)
             coins += 10
             continue
-        dt = pl["t_breed"]
+        move = travel(pos, loc(choice))
+        travel_sum += move
+        dt = pl["t_breed"] + move
+        pos = loc(choice)
         if shopc:
             while True:
                 if coins < fee:
@@ -228,10 +282,7 @@ def run(P, player, rng, horizon=300.0):
         if t > horizon:
             break
         # 새끼 생성
-        sex = "M" if rng.random() < .5 else "F"
-        g = {loc: [rng.choice(f.g[loc]), rng.choice(m.g[loc])] for loc in AUTO}
-        ma = rng.choice(m.g["O"])
-        g["O"] = [ma] if sex == "M" else [f.g["O"][0], ma]
+        sex, g = cross(rng, f, m)
         sp, co, tier = roll_bonus(rng, f.grade, m.grade, P)
         k = add(Cat(new_id(), sex, g, "mine", t, father=f.id, mother=m.id, special=sp, costume=co).fin())
         mine.append(k.id)
@@ -246,7 +297,7 @@ def run(P, player, rng, horizon=300.0):
             first_goal = t
         log.append((round(t), f.grade, m.grade, k.ph, sp, co, tier))
     return dict(goal=first_goal, dopa=first_dopa, breeds=breeds, bonus_breeds=bonus_breeds, spent=spent,
-                pen_blocks=pen_blocks, log=log, final_cats=len(mine))
+                pen_blocks=pen_blocks, log=log, final_cats=len(mine), travel=travel_sum)
 
 
 def summarize(P, player, n=4000, seed=1):
@@ -278,6 +329,7 @@ def summarize(P, player, n=4000, seed=1):
                 dopa3=round(hit("dopa", 180) * 100, 1), dopa5=round(hit("dopa", 300) * 100, 1),
                 breeds_med=br[n // 2], breeds_p10=br[n // 10], breeds_p90=br[9 * n // 10],
                 bonus_share=round(sum(r["bonus_breeds"] for r in res) / max(1, sum(r["breeds"] for r in res)) * 100, 1),
+                travel_avg=round(sum(r["travel"] for r in res) / n, 1),
                 spent_p95=sp[int(n * .95)], spent_max=sp[-1], pen_blocks=round(sum(r["pen_blocks"] for r in res) / n, 2),
                 curve=curve, dcurve=dcurve,
                 kinds={k: round(v / tot * 100, 2) for k, v in sorted(kinds.items(), key=lambda kv: -kv[1])})

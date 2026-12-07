@@ -52,8 +52,7 @@ func _ready() -> void:
 	g = GameState.new(GameState.MemoryStorage.new() if capture else null)   # 화면 캡처 실행은 실제 저장을 건드리지 않음
 	GameState.current = g
 	if Params.exhibition and not capture:
-		g.reset()   # 전시 체험: 관람객마다 새 게임 (최고 단계 우리 + 넉넉한 냥으로 시작)
-		g.player_name = "방문객"
+		g.reset()   # 전시 체험: 관람객마다 새 게임 (최고 단계 우리 + 넉넉한 냥으로 시작). 이름은 튜토리얼에서 입력
 		_start()
 	elif g.load_game():
 		_start()
@@ -418,12 +417,13 @@ func _capture_steps(path: String, steps: String) -> void:
 				ui._run_breed()
 			"skip":
 				g.skip_time(86400e3)
-			"session":   # 전시 체험 화면 캡처: session,shot,sessionnext,shot,sessionstart,shot,sessionwin,shot
+			"session":   # 전시 체험 화면 캡처: session,shot,tutskip,shot,sessionstart,shot,sessionwin,shot
 				session = ExhibitionSession.new().setup(g, world, ui)
 				layer.add_child(session)
-			"sessionnext":
-				session.step = mini(session.step + 1, session._steps().size() - 1)
-				session._show_step()
+			"tutauto":
+				if is_instance_valid(session.tutorial): session.tutorial.auto = true
+			"tutskip":
+				if is_instance_valid(session.tutorial): session.tutorial.skip()
 			"sessionstart":
 				session.start()
 			"sessionwin", "sessionlose":

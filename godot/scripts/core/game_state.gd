@@ -30,6 +30,9 @@ var village_ballot: Dictionary = {}
 var save_error := ""
 var load_issue = null   # {raw, message}
 var _breed_attempt := {} # Transient, pair-bound authorization. Never serialized.
+## 전시 튜토리얼 연출용 (저장 안 함): 다음 교배 결과를 정해진 모습으로
+var tutorial_next := ""        # "plain" = 보너스 없는 평범한 아기, "phenotype:<id>" / "calico:<n>" = 그 모습(희귀 이상)으로
+var tutorial_skip_challenge := false   # 튜토리얼 이웃 교배: 이웃이 바로 수락(미니게임 없음)
 
 
 ## localStorage 대신 쓰는 저장소. 기본은 user:// 파일
@@ -588,6 +591,7 @@ func check_breed(father, mother, cost_override := -1) -> String:
 
 
 func requires_breed_challenge(father_id: String,mother_id: String) -> bool:
+	if tutorial_skip_challenge and (source_of(father_id).begins_with("npc:") or source_of(mother_id).begins_with("npc:")): return false
 	return mine.has(father_id) != mine.has(mother_id)
 
 
@@ -635,6 +639,8 @@ func do_breed(father_id: String, mother_id: String) -> Dictionary:
 	cancel_breed_challenge()
 	var cost := 0 if prepaid else breed_cost(f,m)
 	var kitten := CatEngine.breed(f, m, "k-" + _uid(), now())
+	if tutorial_next != "":
+		kitten = _tutorial_kitten(f, m, kitten)
 	add_cat(kitten)
 	coins -= cost
 	var t := now()
@@ -645,6 +651,47 @@ func do_breed(father_id: String, mother_id: String) -> Dictionary:
 	refill_shop()
 	save()
 	return {"kitten": kitten, "cost": cost, "reward": reward, "father": f, "mother": m}
+
+
+## 튜토리얼 연출: 실제 유전 규칙 안에서 원하는 결과가 나올 때까지 다시 뽑고, 끝내 안 나오면 모습만 맞춰 줌
+func _tutorial_kitten(f: Dictionary, m: Dictionary, kitten: Dictionary) -> Dictionary:
+	var want := tutorial_next
+	tutorial_next = ""
+	tutorial_skip_challenge = false
+	if want == "plain":
+		kitten["special"] = null
+		kitten["costume"] = null
+		return CatEngine.finalize_cat(kitten)
+	for attempt in 64:
+		var k := CatEngine.breed(f, m, "tut-%d-%s" % [attempt, _uid()], now())
+		k["special"] = null
+		k["costume"] = null
+		CatEngine.finalize_cat(k)
+		if (want.begins_with("calico:") and k["catalogId"] == want) or k["ph"]["id"] == want.trim_prefix("phenotype:") or k["catalogId"] == want:
+			return k
+	if want.begins_with("calico:"):
+		kitten["sex"] = "F"
+		kitten["genome"]["O"] = ["O","o"]
+		kitten["genome"]["C"] = ["C","C"]
+		kitten["calicoPattern"] = int(want.get_slice(":",1))
+	kitten["special"] = null
+	kitten["costume"] = null
+	return CatEngine.finalize_cat(kitten)
+
+
+## 전시 튜토리얼: 사랑방에서 가장 가까운 이웃(n4)의 첫 고양이를 삼색(레어) 암컷으로 — 할머니 추천 → 이웃 방문 장면용
+func seed_tutorial_neighbor() -> String:
+	for n in npcs:
+		if n["id"] != "n4": continue
+		var c = cat(n["cats"][1])
+		c["sex"] = "F"
+		c["genome"] = Genetics.normalize(Genetics.parse_genotype("BbDdss"), "F")
+		c["genome"]["O"] = ["O","o"]
+		c["calicoPattern"] = 0
+		c["birthTime"] = now() - 2 * Params.growth_ms()
+		CatEngine.finalize_cat(c)
+		return c["id"]
+	return ""
 
 
 func save_key() -> String:

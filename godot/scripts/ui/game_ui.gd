@@ -98,6 +98,7 @@ func _match_show_pairs(goal: String) -> void:
 		var summary := UIKit.hbox([_portrait(cat,58,true),identity,UIKit.label(Matchmaker.percent(pair["chance"]),14,UIKit.GREEN_INK,true,false)],10)
 		var partner: String = id
 		var action := UIKit.button("이웃집으로 가기" if g.source_of(id).begins_with("npc:") else "이 짝 선택",func(): _match_choose_pair(partner),"leaf",true)
+		action.set_meta("match_partner",id)
 		var own: Dictionary = g.cat(match_owned)
 		var reason := CatEngine.can_breed(own if own["sex"] == "M" else cat,own if own["sex"] == "F" else cat,g.now())
 		var content: Array = [summary]
@@ -1000,6 +1001,7 @@ func _card(c: Dictionary, opts := {}) -> Control:
 	var hover := UIKit.sb(UIKit.SAGE, 22, 0, UIKit.GOLD, Vector4(8, 8, 8, 9))
 	var card := ClickCard.new().setup(normal, hover, dis)
 	card.resized.connect(func(): card.custom_minimum_size.y = roundf(card.size.x*.94))
+	card.set_meta("cat_id", c["id"])   # 전시 튜토리얼 화살표가 카드를 찾을 때 씀
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", int(opts.get("separation",7)))
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE

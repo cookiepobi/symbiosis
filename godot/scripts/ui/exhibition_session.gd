@@ -1,6 +1,6 @@
 class_name ExhibitionSession
 extends Control
-## 과제전 체험 흐름 (exhibition=1): 튜토리얼(약 1분 30초) → [지금부터 시작] → 5분 타이머 → 성공/시간 종료 → 다음 관람객.
+## 과제전 체험 흐름 (exhibition=1): 공통 튜토리얼(ExhibitionTutorial) → 목표 안내창 → 5분 타이머 → 성공/시간 종료 → 다음 관람객.
 ## 성공 조건: 일반 맵 = 외계 민트·라임(미시컬, 선글라스 착용) 고양이, 크리스마스 맵 = 산타냥.
 
 enum Phase { TUTORIAL, PLAYING, DONE }
@@ -9,7 +9,6 @@ var g: GameState
 var world: WorldView
 var ui: GameUI
 var phase := Phase.TUTORIAL
-var step := 0
 var started_ms := 0
 var left_sec := float(Params.EXHIBITION_SESSION_SEC)
 var breeds := 0
@@ -21,6 +20,7 @@ var card_holder: CenterContainer
 var timer_pill: PanelContainer
 var timer_label: Label
 var goal_label: Label
+var tutorial: ExhibitionTutorial
 
 
 func setup(game: GameState, w: WorldView, game_ui: GameUI) -> ExhibitionSession:
@@ -57,7 +57,7 @@ func _ready() -> void:
 	timer_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	timer_label = UIKit.label("5:00", 22, UIKit.INK, true, false)
 	timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	goal_label = UIKit.label("목표 · " + goal_name(), 11, UIKit.INK2, true, false)
+	goal_label = UIKit.label("남은 시간 · " + goal_name() + " 찾기", 11, UIKit.INK2, true, false)
 	goal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	timer_pill.add_child(UIKit.vbox([timer_label, goal_label], 0))
 	timer_pill.visible = false
@@ -77,7 +77,7 @@ func _ready() -> void:
 	overlay.add_child(card_holder)
 	get_viewport().size_changed.connect(_place_timer)
 	ui.on_kitten = on_kitten
-	_show_step()
+	_start_tutorial()
 
 
 func _process(_delta: float) -> void:
@@ -98,51 +98,38 @@ func _place_timer() -> void:
 	timer_pill.position = Vector2((vp.x - sz.x) / 2, 10)
 
 
-# ───── 튜토리얼 ─────
-func _steps() -> Array:
-	var grade_line := "커먼 < 언커먼 < 레어 < 에픽 < 미시컬"
-	return [
-		["🐾", "5분 안에 %s을(를) 찾아라!" % goal_name(),
-			"목표는 %s예요.\n교배로 아기 고양이를 태어나게 해서 5분 안에 목표 고양이를 만나면 성공이에요." % goal_detail()],
-		["🗺", "움직이고, 사랑방으로",
-			"WASD 키나 화면 클릭(터치)으로 집사를 움직여요.\n교배는 💞 사랑방에서 해요. 오른쪽 위 지도 버튼으로 바로 이동할 수 있어요."],
-		["💞", "핵심 규칙: 같은 등급끼리!",
-			"아빠(수컷)와 엄마(암컷)를 골라 교배해요.\n두 고양이의 등급이 같을 때만 특별한 아기(미시컬 털·스킨)가 나올 수 있어요.\n등급이 다르면 평범한 아기만 태어나요!"],
-		["⭐", "등급이 높을수록 확률 UP",
-			"%s\n처음 고양이는 검정 2마리(커먼), 흰색 2마리(언커먼)예요.\n흰색끼리 짝지으면 검정끼리보다 확률이 높아요." % grade_line],
-		["🕹", "형제는 안 돼요 → 사랑방 손님과 교배",
-			"부모·자식·형제끼리는 교배할 수 없어요.\n그럴 땐 사랑방 손님 고양이 중 같은 등급을 골라요. 이때는 미니게임!\n발바닥을 누르고 있으면 초록 바가 움직여요. 고양이 얼굴을 바 안에 두면 성공."],
-		["⚡", "빠르게, 많이!",
-			"교배한 부모는 %d초 쉬고, 아기는 %d초 뒤에 어른이 돼요.\n미시컬 아기끼리 짝지으면 확률이 가장 높아요.\n냥(돈)과 우리 공간은 넉넉하니 걱정 말고 계속 교배하세요!" % [int(Params.cooldown_ms() / 1000), int(Params.growth_ms() / 1000)]],
-	]
+# ───── 튜토리얼 → 목표 안내창 ─────
+func _start_tutorial() -> void:
+	overlay.visible = false
+	tutorial = ExhibitionTutorial.new().setup(g, world, ui)
+	add_child(tutorial)
+	tutorial.finished.connect(_show_goal)
 
 
-func _show_step() -> void:
-	world.enabled = false
-	var steps := _steps()
-	var s: Array = steps[step]
-	var head := UIKit.center_label(s[0], 34, UIKit.INK)
-	var title := _text(s[1], 18, UIKit.INK, true)
-	var body := _text(s[2], 13, UIKit.INK)
-	var dots := UIKit.center_label("튜토리얼 %d / %d" % [step + 1, steps.size()], 11, UIKit.INK2)
-	var buttons: Array = []
-	if step > 0:
-		buttons.append(UIKit.button("이전", func(): step -= 1; _show_step(), "gray"))
-	if step < steps.size() - 1:
-		buttons.append(UIKit.button("다음", func(): step += 1; _show_step(), "leaf"))
+static func goal_sample() -> Dictionary:
+	var c := CatEngine.create_founder("exhibition-goal", {"sex": "M"})
+	c["genome"] = Genetics.normalize(Genetics.parse_genotype("BBDDss"), "M")
+	if is_christmas():
+		c["costume"] = "santa"
 	else:
-		buttons.append(UIKit.button("▶ 지금부터 시작", start, "peach"))
-	for b in buttons:
-		b.clip_text = false
-		b.custom_minimum_size.x = 120 if b.text == "이전" else 200
-	var nav := UIKit.hbox(buttons, 12)
-	nav.alignment = BoxContainer.ALIGNMENT_CENTER
-	var skip := UIKit.button("튜토리얼 건너뛰고 시작", start, "gray", true)
-	skip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var items := [dots, head, title, body, nav]
-	if step < steps.size() - 1:
-		items.append(skip)
-	_show_card(items)
+		c["special"] = "special_1"
+		c["costume"] = "alienglasses"
+	return CatEngine.finalize_cat(c)
+
+
+## 노트북별 목표 안내창: 목표 고양이 한 마리를 크게, 아래에 안내와 남은 시간
+func _show_goal() -> void:
+	tutorial = null
+	world.enabled = false
+	var pic := CenterContainer.new()
+	pic.add_child(UIKit.thumb(goal_sample(), 260, 150))
+	var go := UIKit.button(("산타냥 찾기" if is_christmas() else "선글라스 낀 외계냥 찾기"), start, "peach")
+	go.custom_minimum_size.x = 260
+	go.clip_text = false
+	go.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_show_card([_text(("산타냥을 찾아보세요!" if is_christmas() else "선글라스를 낀 외계냥을 찾아보세요!"), 20, UIKit.INK, true), pic,
+		_text("같은 등급끼리 짝지어야 특별한 아기가 나와요. 등급이 높을수록 확률이 올라가요.", 12, UIKit.INK2),
+		_text("남은 시간 %d:%02d" % [Params.EXHIBITION_SESSION_SEC / 60, Params.EXHIBITION_SESSION_SEC % 60], 15, UIKit.INK, true), go], 440.0)
 
 
 static func _text(t: String, size := 13, color = UIKit.INK, title := false) -> Label:
@@ -209,7 +196,7 @@ func _finish(success: bool) -> void:
 	var items: Array = []
 	if success:
 		items.append(UIKit.center_label("👑", 40, UIKit.INK))
-		items.append(_text("성공! %s을(를) 찾았어요" % goal_name(), 20, UIKit.INK, true))
+		items.append(_text(("산타냥을 발견했어요!" if is_christmas() else "선글라스 낀 외계냥을 발견했어요!"), 20, UIKit.INK, true))
 		items.append(_text("걸린 시간 %d분 %02d초 · 교배 %d번" % [used / 60, used % 60, breeds], 13, UIKit.INK2))
 	else:
 		items.append(UIKit.center_label("🕒", 40, UIKit.INK))

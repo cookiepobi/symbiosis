@@ -7,9 +7,9 @@ PRESETS = {
     "현재 배포값": dict(cooldown=60, growth=30, capacity=6, coins=999, alien_glasses=False,
                    bonus_normal=BASE["bonus"], bonus_christmas=BASE["bonus"]),
     "전시 20%": dict(cooldown=20, growth=20, capacity=30, coins=3000,
-                   special=[.02, .05, .13, .15, .19], santa=[.009, .026, .07, .087, .104]),
+                   special=[.023, .057, .147, .17, .215], santa=[.010, .027, .074, .092, .11]),
     "전시 25%": dict(cooldown=20, growth=20, capacity=30, coins=3000,
-                   special=[.023, .062, .155, .19, .23], santa=[.010, .031, .083, .10, .124]),
+                   special=[.028, .076, .189, .232, .28], santa=[.012, .037, .099, .119, .148]),
 }
 
 
@@ -63,12 +63,12 @@ for name, p in PRESETS.items():
     for theme, b in (("normal", bn), ("christmas", bc)):
         P = dict(BASE)
         P.update(cooldown=p["cooldown"], growth=p["growth"], capacity=p["capacity"], coins=p["coins"],
-                 theme=theme, bonus=b, alien_glasses=glasses)
+                 theme=theme, bonus=b, alien_glasses=glasses, tutorial=p.get("tutorial", True))
         res = {pl: summarize(P, pl, n=5000, seed=21) for pl in ("expert", "half", "novice")}
         mix = round((res["expert"]["success"] + res["half"]["success"]) / 2, 1)
         entry["themes"][theme] = {"players": res, "mix": mix,
                                   "per_breed": [per_breed(b[g], theme, glasses) for g in range(5)],
                                   "route": route_stats(P) if name != "현재 배포값" else {}}
-        print(name, theme, "mix", mix, {pl: (res[pl]["success"], res[pl]["dopa3"], res[pl]["breeds_med"]) for pl in res}, flush=True)
+        print(name, theme, "mix", mix, {pl: (res[pl]["success"], res[pl]["dopa3"], res[pl]["breeds_med"], res[pl]["travel_avg"]) for pl in res}, flush=True)
     data[name] = entry
 json.dump(data, open("report_data.json", "w", encoding="utf-8"), ensure_ascii=False)
