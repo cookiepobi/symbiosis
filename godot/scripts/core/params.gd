@@ -43,16 +43,45 @@ static var MAP_THEME := "normal"
 static var SKIN_POOL_MODE := "christmas_all"
 static var exhibition := false
 
+## 과제전 체험용(exhibition=1): 튜토리얼 뒤 5분 안에 목표 고양이(일반=외계 선글라스냥, 크리스마스=산타냥)를 찾으면 성공.
+## 확률표는 docs/exhibition/odds_report.html (몬테카를로 시뮬레이션, docs/exhibition/nyangsim.py)으로 맞춘 값 (odds=20 / odds=25: 5분 성공률 목표 %).
+## 스킨 칸은 [일반, 희귀, 산타] 순. 산타 칸은 크리스마스 맵에서만 의미가 있음(일반 맵은 풀이 비어 있음).
+const EXHIBITION_ODDS := {
+	"20": {"special": [0.02, 0.05, 0.13, 0.15, 0.19], "santa": [0.009, 0.026, 0.07, 0.087, 0.104]},
+	"25": {"special": [0.023, 0.062, 0.155, 0.19, 0.23], "santa": [0.010, 0.031, 0.083, 0.10, 0.124]},
+}
+const EXHIBITION_SKIN_NORMAL := [0.20, 0.24, 0.28, 0.30, 0.32]
+const EXHIBITION_SKIN_RARE := [0.09, 0.18, 0.30, 0.35, 0.35]
+const EXHIBITION_COOLDOWN_MS := 20e3
+const EXHIBITION_GROWTH_MS := 20e3
+const EXHIBITION_START_COINS := 3000
+const EXHIBITION_PEN_CAPACITY := 30
+const EXHIBITION_SESSION_SEC := 300
+static var exhibition_odds := "20"
+
 static func growth_ms() -> float:
-	return 30e3 if exhibition else GROWTH_WINDOW_MS
+	return EXHIBITION_GROWTH_MS if exhibition else GROWTH_WINDOW_MS
 
 static func cooldown_ms() -> float:
-	return 60e3 if exhibition else BREED_COOLDOWN_MS
+	return EXHIBITION_COOLDOWN_MS if exhibition else BREED_COOLDOWN_MS
+
+static func growth_text() -> String:
+	return "%d초" % int(growth_ms() / 1000) if exhibition else "1시간"
+
+## 부모 등급(0~4)이 같을 때의 보너스 확률 [스페셜 털, 일반 스킨, 희귀 스킨, 산타 스킨]
+static func bonus_row(grade: int) -> Array:
+	grade = clampi(grade, 0, 4)
+	if not exhibition: return BONUS[grade]
+	var odds: Dictionary = EXHIBITION_ODDS.get(exhibition_odds, EXHIBITION_ODDS["20"])
+	return [odds["special"][grade], EXHIBITION_SKIN_NORMAL[grade], EXHIBITION_SKIN_RARE[grade], odds["santa"][grade]]
+
+static func start_coins() -> int:
+	return EXHIBITION_START_COINS if exhibition else START_COINS
 
 static func skin_pool(tier: int, theme := "", mode := "") -> Array:
 	if theme == "": theme = MAP_THEME
 	if mode == "": mode = SKIN_POOL_MODE
-	var normal := [["chef","navy","detective","hanbok","monster","pinkmonster"],["wizard","crown","princess","alienglasses"],[]]
+	var normal := [["chef","navy","detective","hanbok","monster","pinkmonster"],["wizard","crown","princess"],[]]   # 외계 선글라스는 외계 민트·라임 털에만 붙음 (CatEngine.roll_bonus)
 	var christmas := [["rudolph","candycane","snowberry","snowman","festivefir"],["nutcracker","midnightrabbit","matchgirl","storybookwolf"],["santa"]]
 	if mode == "all" or (mode == "christmas_all" and theme == "christmas"): return normal[tier]+christmas[tier]
 	return christmas[tier].duplicate() if mode == "split" and theme == "christmas" else normal[tier].duplicate()

@@ -36,6 +36,7 @@ var modal_pending_title := ""
 var modal_scroll_revision := 0
 var modal_scroll_restoring := false
 var match_choices := {}
+var on_kitten: Callable   # 전시 체험(ExhibitionSession): 새 아기가 태어날 때마다 목표 확인
 
 func _show_matchmaker() -> void:
 	if not (world.near_zone("breed") or world.near_zone("matchmaker") or (world.activities and world.activities.seated == world.activities.tea_seat and world.activities.tea_seat != null)):
@@ -2307,6 +2308,7 @@ func _show_result(r: Dictionary) -> void:
 		recommended_owner = ""
 	audio.play("birth")
 	var k: Dictionary = r["kitten"]
+	if on_kitten.is_valid(): on_kitten.call(k)
 	var pen := g.pen_status()
 	var items := [_modal_head("🐱", "새 가족이 태어났어요")]
 	var stage := PanelContainer.new()

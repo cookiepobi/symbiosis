@@ -122,7 +122,7 @@ func test_every_external_parent_keeps_full_cooldown_and_shop_presence() -> void:
 	Params.exhibition = previous
 
 
-func test_exhibition_both_parents_one_minute_and_kitten_thirty_seconds() -> void:
+func test_exhibition_both_parents_twenty_seconds_and_kitten_twenty_seconds() -> void:
 	var previous := Params.exhibition
 	Params.exhibition = true
 	var time := 2000000000000.0
@@ -130,8 +130,11 @@ func test_exhibition_both_parents_one_minute_and_kitten_thirty_seconds() -> void
 	var g := GameState.new(mem)
 	g.clock = func(): return time
 	g.new_game()
-	check_eq(Params.cooldown_ms(),60000.0)
-	check_eq(Params.growth_ms(),30000.0)
+	check_eq(Params.cooldown_ms(),20000.0)
+	check_eq(Params.growth_ms(),20000.0)
+	check_eq(g.coins,float(Params.EXHIBITION_START_COINS),"exhibition starting balance")
+	check_eq(g.pen_level,Params.PEN_LEVELS.size(),"exhibition starts at the top pen level")
+	check_eq(g.pen_status()["capacity"],Params.EXHIBITION_PEN_CAPACITY)
 	var grades := []
 	for cat in g.my_cats(): grades.append(cat["grade"])
 	check_eq(grades,[0,0,1,1])
@@ -141,13 +144,13 @@ func test_exhibition_both_parents_one_minute_and_kitten_thirty_seconds() -> void
 	var result := g.do_breed(a["id"],b["id"])
 	check(result.has("kitten"),"exhibition founders breed")
 	for cat in [a,b]:
-		check_eq(CatEngine.breed_cooldown_remaining(cat,time),60000.0)
-		check_eq(CatEngine.breed_cooldown_remaining(cat,time+59999),1.0)
-		check_eq(CatEngine.breed_cooldown_remaining(cat,time+60000),0.0)
-	check(Personality.growth_remaining(result["kitten"],time+29999)>0,"baby stays immature until thirty seconds")
-	check_eq(Personality.growth_remaining(result["kitten"],time+30000),0.0)
+		check_eq(CatEngine.breed_cooldown_remaining(cat,time),20000.0)
+		check_eq(CatEngine.breed_cooldown_remaining(cat,time+19999),1.0)
+		check_eq(CatEngine.breed_cooldown_remaining(cat,time+20000),0.0)
+	check(Personality.growth_remaining(result["kitten"],time+19999)>0,"baby stays immature until twenty seconds")
+	check_eq(Personality.growth_remaining(result["kitten"],time+20000),0.0)
 	check(g.load_game(),"exhibition rest is saved")
-	check_eq(CatEngine.breed_cooldown_remaining(g.cat(a["id"]),time),60000.0)
+	check_eq(CatEngine.breed_cooldown_remaining(g.cat(a["id"]),time),20000.0)
 	Params.exhibition = previous
 
 func test_shop_attempt_fee_failure_half_retry_and_no_double_charge() -> void:

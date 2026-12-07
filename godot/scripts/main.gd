@@ -8,6 +8,7 @@ var audio: GameAudio
 var layer: CanvasLayer
 var dev := false
 var title: Control
+var session: ExhibitionSession
 var draft_owned: Array = []
 var capture_state := ""
 var web_review := ""
@@ -38,11 +39,23 @@ func _ready() -> void:
 	Params.exhibition = "--exhibition" in OS.get_cmdline_user_args()
 	if OS.has_feature("web"):
 		Params.exhibition = str(JavaScriptBridge.eval("location.search",true)).contains("exhibition=1")
+	# 전시 확률표: odds=20(기본) / odds=25 — 5분 성공률 목표(%)
+	var odds := "20"
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--odds="): odds = arg.trim_prefix("--odds=")
+	if OS.has_feature("web"):
+		var q_odds := str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('odds') || ''",true))
+		if q_odds != "": odds = q_odds
+	Params.exhibition_odds = odds if Params.EXHIBITION_ODDS.has(odds) else "20"
 	# Exhibition timing and village theme are independent settings.
 	var capture := OS.get_environment("NYANG_CAPTURE") != "" or OS.get_environment("NYANG_BENCH") != "" or web_review != ""
 	g = GameState.new(GameState.MemoryStorage.new() if capture else null)   # 화면 캡처 실행은 실제 저장을 건드리지 않음
 	GameState.current = g
-	if g.load_game():
+	if Params.exhibition and not capture:
+		g.reset()   # 전시 체험: 관람객마다 새 게임 (최고 단계 우리 + 넉넉한 냥으로 시작)
+		g.player_name = "방문객"
+		_start()
+	elif g.load_game():
 		_start()
 	elif g.load_issue != null:
 		_show_recovery()
@@ -71,6 +84,9 @@ func _start() -> void:
 		_seed_ui_review()
 		await get_tree().process_frame
 		await _draft_state(web_review)
+	elif Params.exhibition and OS.get_environment("NYANG_BENCH") == "":
+		session = ExhibitionSession.new().setup(g, world, ui)
+		layer.add_child(session)
 	elif OS.get_environment("NYANG_BENCH") == "":
 		if g.player_name == "": ui.show_player_name_prompt()
 		else: _show_title()
@@ -402,6 +418,24 @@ func _capture_steps(path: String, steps: String) -> void:
 				ui._run_breed()
 			"skip":
 				g.skip_time(86400e3)
+			"session":   # 전시 체험 화면 캡처: session,shot,sessionnext,shot,sessionstart,shot,sessionwin,shot
+				session = ExhibitionSession.new().setup(g, world, ui)
+				layer.add_child(session)
+			"sessionnext":
+				session.step = mini(session.step + 1, session._steps().size() - 1)
+				session._show_step()
+			"sessionstart":
+				session.start()
+			"sessionwin", "sessionlose":
+				var k: Dictionary = g.cat(g.mine[0]).duplicate(true)
+				if step == "sessionwin":
+					k["special"] = "special_1"
+					k["costume"] = "santa" if Params.MAP_THEME == "christmas" else "alienglasses"
+					CatEngine.finalize_cat(k)
+					session.on_kitten(k)
+				else:
+					session.started_ms -= Params.EXHIBITION_SESSION_SEC * 1000
+				await get_tree().create_timer(2.0).timeout
 	get_tree().quit()
 
 

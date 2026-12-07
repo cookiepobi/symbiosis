@@ -4,6 +4,8 @@ extends RefCounted
 
 const SPECIALS := {"special_1":"외계 민트", "special_2":"오로라", "special_3":"우주", "special_4":"외계 라임"}
 const SPECIAL_KEYS := ["special_1","special_2","special_3","special_4"]
+## 외계 민트·라임은 언제나 외계 선글라스를 끼고 태어남 (털+스킨 한 세트)
+const ALIEN_KEYS := ["special_1","special_4"]
 const FANTASY := {}
 const FANTASY_KEYS := []
 const BODY_KEYS := ["whisker", "ear", "face", "bulk"]
@@ -134,7 +136,7 @@ static func can_breed(father, mother, now_ms: float) -> String:
 		return bad
 	for c in [father, mother]:
 		if c.get("personality") == null:
-			return "%s은(는) 아직 아기라서 성장이 끝나야 해요 (%s)" % [c["name"], "30초" if Params.exhibition else "1시간"]
+			return "%s은(는) 아직 아기라서 성장이 끝나야 해요 (%s)" % [c["name"], Params.growth_text()]
 		if breed_cooldown_remaining(c,now_ms) > 0:
 			return "%s은(는) 쿨다운 중이에요" % c["name"]
 	return ""
@@ -188,7 +190,7 @@ static func income_per_hour(cat: Dictionary) -> float:
 static func roll_bonus(a: int,b: int,seed_value: String,theme := "",mode := "") -> Dictionary:
 	var out := {"special":null,"costume":null}
 	if a != b: return out
-	var row: Array = Params.BONUS[a]
+	var row: Array = Params.bonus_row(a)
 	var fur := Rng.new(seed_value+":fur")
 	if fur.chance(row[0]): out["special"] = fur.pick(SPECIAL_KEYS)
 	var skin := Rng.new(seed_value+":skin")
@@ -199,14 +201,15 @@ static func roll_bonus(a: int,b: int,seed_value: String,theme := "",mode := "") 
 			var pool := Params.skin_pool(tier,theme,mode)
 			if not pool.is_empty(): out["costume"] = skin.pick(pool)
 			break
+	if out["special"] in ALIEN_KEYS: out["costume"] = "alienglasses"
 	return out
 
 static func skin_rarity(cat: Dictionary) -> String:
 	var skin = cat.get("costume")
 	if skin == null: return ""
 	if skin == "santa": return "산타냥"
-	if skin == "alienglasses" and cat.get("special") in ["special_1","special_4"]: return "초희귀"
+	if skin == "alienglasses": return "초희귀" if cat.get("special") in ALIEN_KEYS else "희귀"
 	return "희귀" if skin in Params.skin_pool(1,"christmas","all") else "일반"
 
 static func skin_name(cat: Dictionary) -> String:
-	return "외계 선글라스" if cat.get("costume") == "alienglasses" and cat.get("special") in ["special_1","special_4"] else costume_name(str(cat.get("costume","")))
+	return "외계 선글라스" if cat.get("costume") == "alienglasses" and cat.get("special") in ALIEN_KEYS else costume_name(str(cat.get("costume","")))

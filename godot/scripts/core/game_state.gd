@@ -109,9 +109,9 @@ func new_game() -> void:
 	cancel_breed_challenge()
 	player_name = ""
 	offset = 0
-	coins = Params.START_COINS
+	coins = Params.start_coins()
 	income_remainder = 0
-	pen_level = 1
+	pen_level = Params.PEN_LEVELS.size() if Params.exhibition else 1   # 전시: 돈·우리 한계로 막히지 않게 최고 단계로 시작
 	cats = {}
 	mine = []
 	shop = []
@@ -369,7 +369,8 @@ func shop_cats() -> Array:
 func pen_status() -> Dictionary:
 	var cur: Dictionary = Params.PEN_LEVELS[pen_level - 1]
 	var nxt = Params.PEN_LEVELS[pen_level] if pen_level < Params.PEN_LEVELS.size() else null
-	return {"level": pen_level, "capacity": cur["capacity"], "count": mine.size(), "over": maxi(0, mine.size() - cur["capacity"]), "next": nxt}
+	var capacity: int = maxi(cur["capacity"], Params.EXHIBITION_PEN_CAPACITY) if Params.exhibition else cur["capacity"]
+	return {"level": pen_level, "capacity": capacity, "count": mine.size(), "over": maxi(0, mine.size() - capacity), "next": nxt}
 
 
 func upgrade_pen(expected_level: int = -1) -> Dictionary:
