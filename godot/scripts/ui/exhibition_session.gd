@@ -77,13 +77,16 @@ func _ready() -> void:
 	overlay.add_child(card_holder)
 	get_viewport().size_changed.connect(_place_timer)
 	ui.on_kitten = on_kitten
+	Params.exhibition_goal_locked = true
 	_start_tutorial()
 
 
 func _process(_delta: float) -> void:
 	if phase != Phase.PLAYING:
 		return
-	left_sec = maxf(0.0, Params.EXHIBITION_SESSION_SEC - (Time.get_ticks_msec() - started_ms) / 1000.0)
+	var played := (Time.get_ticks_msec() - started_ms) / 1000.0
+	Params.exhibition_goal_locked = played < Params.EXHIBITION_GOAL_UNLOCK_SEC
+	left_sec = maxf(0.0, Params.EXHIBITION_SESSION_SEC - played)
 	var s := int(ceil(left_sec))
 	timer_label.text = "%d:%02d" % [s / 60, s % 60]
 	timer_label.add_theme_color_override("font_color", Color(UIKit.RED) if left_sec <= 30 else Color(UIKit.INK))

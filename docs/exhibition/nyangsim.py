@@ -284,6 +284,20 @@ def run(P, player, rng, horizon=300.0):
         # 새끼 생성
         sex, g = cross(rng, f, m)
         sp, co, tier = roll_bonus(rng, f.grade, m.grade, P)
+        if t < P.get("goal_unlock", 0):   # 과제전: 초반엔 목표 고양이 잠금 (게임 CatEngine.roll_bonus와 같은 처리)
+            if P["theme"] != "christmas" and sp in ALIENS:
+                sp = rng.choice([x for x in SPECIALS if x not in ALIENS])
+                co, tier = None, -1
+                r = rng.random()
+                for tr in range(3):
+                    r -= P["bonus"][f.grade][tr + 1]
+                    if r < 0:
+                        pool = skin_pool(tr, P["theme"])
+                        if pool:
+                            co, tier = rng.choice(pool), tr
+                        break
+            if P["theme"] == "christmas" and co == "santa":
+                co, tier = rng.choice(["nutcracker", "midnightrabbit", "matchgirl", "storybookwolf"]), 1
         k = add(Cat(new_id(), sex, g, "mine", t, father=f.id, mother=m.id, special=sp, costume=co).fin())
         mine.append(k.id)
         f.last = m.last = t

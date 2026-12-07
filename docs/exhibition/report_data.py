@@ -7,9 +7,9 @@ PRESETS = {
     "현재 배포값": dict(cooldown=60, growth=30, capacity=6, coins=999, alien_glasses=False,
                    bonus_normal=BASE["bonus"], bonus_christmas=BASE["bonus"]),
     "전시 20%": dict(cooldown=20, growth=20, capacity=30, coins=3000,
-                   special=[.023, .057, .147, .17, .215], santa=[.010, .027, .074, .092, .11]),
+                   special=[.027, .067, .174, .201, .254], santa=[.014, .036, .100, .124, .149]),
     "전시 25%": dict(cooldown=20, growth=20, capacity=30, coins=3000,
-                   special=[.028, .076, .189, .232, .28], santa=[.012, .037, .099, .119, .148]),
+                   special=[.034, .093, .232, .285, .344], santa=[.016, .048, .128, .154, .192]),
 }
 
 
@@ -63,7 +63,8 @@ for name, p in PRESETS.items():
     for theme, b in (("normal", bn), ("christmas", bc)):
         P = dict(BASE)
         P.update(cooldown=p["cooldown"], growth=p["growth"], capacity=p["capacity"], coins=p["coins"],
-                 theme=theme, bonus=b, alien_glasses=glasses, tutorial=p.get("tutorial", True))
+                 theme=theme, bonus=b, alien_glasses=glasses, tutorial=p.get("tutorial", True),
+                 goal_unlock=p.get("goal_unlock", 0 if name == "현재 배포값" else 90))
         res = {pl: summarize(P, pl, n=5000, seed=21) for pl in ("expert", "half", "novice")}
         mix = round((res["expert"]["success"] + res["half"]["success"]) / 2, 1)
         entry["themes"][theme] = {"players": res, "mix": mix,

@@ -47,9 +47,9 @@ static var exhibition := false
 ## 확률표는 docs/exhibition/odds_report.html (몬테카를로 시뮬레이션, docs/exhibition/nyangsim.py)으로 맞춘 값 (odds=20 / odds=25: 5분 성공률 목표 %).
 ## 스킨 칸은 [일반, 희귀, 산타] 순. 산타 칸은 크리스마스 맵에서만 의미가 있음(일반 맵은 풀이 비어 있음).
 const EXHIBITION_ODDS := {
-	# 튜토리얼(노션 기획) 이후 상태 + 이웃집까지 걷는 시간을 넣은 시뮬레이션으로 맞춘 값 (docs/exhibition)
-	"20": {"special": [0.023, 0.057, 0.147, 0.17, 0.215], "santa": [0.010, 0.027, 0.074, 0.092, 0.11]},
-	"25": {"special": [0.028, 0.076, 0.189, 0.232, 0.28], "santa": [0.012, 0.037, 0.099, 0.119, 0.148]},
+	# 튜토리얼(노션 기획) 이후 상태 + 이웃집까지 걷는 시간 + 시작 90초 목표 잠금을 넣은 시뮬레이션으로 맞춘 값 (docs/exhibition)
+	"20": {"special": [0.027, 0.067, 0.174, 0.201, 0.254], "santa": [0.014, 0.036, 0.100, 0.124, 0.149]},
+	"25": {"special": [0.034, 0.093, 0.232, 0.285, 0.344], "santa": [0.016, 0.048, 0.128, 0.154, 0.192]},
 }
 const EXHIBITION_SKIN_NORMAL := [0.20, 0.24, 0.28, 0.30, 0.32]
 const EXHIBITION_SKIN_RARE := [0.09, 0.18, 0.30, 0.35, 0.35]
@@ -59,6 +59,9 @@ const EXHIBITION_START_COINS := 3000
 const EXHIBITION_PEN_CAPACITY := 30
 const EXHIBITION_SESSION_SEC := 300
 static var exhibition_odds := "20"
+## 과제전: 플레이 시작 후 이 시간 전에는 목표 고양이(외계 선글라스냥 / 산타냥)가 나오지 않음. 규칙을 몇 번 써 본 뒤에 만나도록.
+const EXHIBITION_GOAL_UNLOCK_SEC := 90
+static var exhibition_goal_locked := false
 
 static func growth_ms() -> float:
 	return EXHIBITION_GROWTH_MS if exhibition else GROWTH_WINDOW_MS

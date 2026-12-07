@@ -201,6 +201,13 @@ static func roll_bonus(a: int,b: int,seed_value: String,theme := "",mode := "") 
 			var pool := Params.skin_pool(tier,theme,mode)
 			if not pool.is_empty(): out["costume"] = skin.pick(pool)
 			break
+	if Params.exhibition and Params.exhibition_goal_locked:
+		# 초반 잠금: 목표 고양이 대신 다른 미시컬 털 / 크리스마스 희귀 스킨으로 바꿔 줌 (스킨 다양성은 유지)
+		var th := theme if theme != "" else Params.MAP_THEME
+		if th != "christmas" and out["special"] in ALIEN_KEYS:
+			out["special"] = fur.pick(SPECIAL_KEYS.filter(func(k): return not k in ALIEN_KEYS))
+		if th == "christmas" and out["costume"] == "santa":
+			out["costume"] = skin.pick(Params.skin_pool(1, "christmas", "split"))
 	if out["special"] in ALIEN_KEYS: out["costume"] = "alienglasses"
 	return out
 
