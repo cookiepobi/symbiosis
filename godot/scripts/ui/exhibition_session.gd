@@ -104,15 +104,15 @@ func _steps() -> Array:
 	return [
 		["🐾", "5분 안에 %s을(를) 찾아라!" % goal_name(),
 			"목표는 %s예요.\n교배로 아기 고양이를 태어나게 해서 5분 안에 목표 고양이를 만나면 성공이에요." % goal_detail()],
-		["🗺️", "움직이고, 사랑방으로",
+		["🗺", "움직이고, 사랑방으로",
 			"WASD 키나 화면 클릭(터치)으로 집사를 움직여요.\n교배는 💞 사랑방에서 해요. 오른쪽 위 지도 버튼으로 바로 이동할 수 있어요."],
 		["💞", "핵심 규칙: 같은 등급끼리!",
 			"아빠(수컷)와 엄마(암컷)를 골라 교배해요.\n두 고양이의 등급이 같을 때만 특별한 아기(미시컬 털·스킨)가 나올 수 있어요.\n등급이 다르면 평범한 아기만 태어나요!"],
 		["⭐", "등급이 높을수록 확률 UP",
 			"%s\n처음 고양이는 검정 2마리(커먼), 흰색 2마리(언커먼)예요.\n흰색끼리 짝지으면 검정끼리보다 확률이 높아요." % grade_line],
-		["🎮", "형제는 안 돼요 → 사랑방 손님과 교배",
+		["🕹", "형제는 안 돼요 → 사랑방 손님과 교배",
 			"부모·자식·형제끼리는 교배할 수 없어요.\n그럴 땐 사랑방 손님 고양이 중 같은 등급을 골라요. 이때는 미니게임!\n발바닥을 누르고 있으면 초록 바가 움직여요. 고양이 얼굴을 바 안에 두면 성공."],
-		["⏱️", "빠르게, 많이!",
+		["⚡", "빠르게, 많이!",
 			"교배한 부모는 %d초 쉬고, 아기는 %d초 뒤에 어른이 돼요.\n미시컬 아기끼리 짝지으면 확률이 가장 높아요.\n냥(돈)과 우리 공간은 넉넉하니 걱정 말고 계속 교배하세요!" % [int(Params.cooldown_ms() / 1000), int(Params.growth_ms() / 1000)]],
 	]
 
@@ -208,11 +208,11 @@ func _finish(success: bool) -> void:
 	world.enabled = false
 	var items: Array = []
 	if success:
-		items.append(UIKit.center_label("🎉", 40, UIKit.INK))
+		items.append(UIKit.center_label("👑", 40, UIKit.INK))
 		items.append(_text("성공! %s을(를) 찾았어요" % goal_name(), 20, UIKit.INK, true))
 		items.append(_text("걸린 시간 %d분 %02d초 · 교배 %d번" % [used / 60, used % 60, breeds], 13, UIKit.INK2))
 	else:
-		items.append(UIKit.center_label("⏰", 40, UIKit.INK))
+		items.append(UIKit.center_label("🕒", 40, UIKit.INK))
 		items.append(_text("시간 종료!", 20, UIKit.INK, true))
 		items.append(_text("이번엔 %s을(를) 못 만났어요. 교배 %d번 · 미시컬 %d마리 · 희귀 스킨 %d마리" % [goal_name(), breeds, specials, rare_skins], 13, UIKit.INK2))
 	if not best.is_empty():
