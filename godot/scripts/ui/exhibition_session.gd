@@ -1,26 +1,22 @@
 class_name ExhibitionSession
 extends Control
-## 과제전 체험 흐름 (exhibition=1): 공통 튜토리얼(ExhibitionTutorial) → 목표 안내창 → 5분 타이머 → 성공/시간 종료 → 다음 관람객.
-## 성공 조건: 일반 맵 = 외계 민트·라임(미시컬, 선글라스 착용) 고양이, 크리스마스 맵 = 산타냥.
+## 과제전 체험 흐름 (exhibition=1): 공통 튜토리얼(ExhibitionTutorial) → 공통 안내 한 장 → 시간 제한 없는 자유 플레이.
+## 게임 안에는 목표·남은 시간을 표시하지 않는다(스티커 안내는 현장에서 말로).
+## 귀한 고양이(외계 선글라스냥·프린세스냥·산타냥)가 태어나면 축하 카드만 띄우고 계속 플레이.
+## 다음 관람객으로 넘길 때는 왼쪽 아래 작은 ↺ 버튼(스태프용) → 확인 → 처음부터.
 
-enum Phase { TUTORIAL, PLAYING, DONE }
+enum Phase { TUTORIAL, PLAYING }
 
 var g: GameState
 var world: WorldView
 var ui: GameUI
 var phase := Phase.TUTORIAL
 var started_ms := 0
-var left_sec := float(Params.EXHIBITION_SESSION_SEC)
-var breeds := 0
-var specials := 0
-var rare_skins := 0
-var best: Dictionary = {}
 var overlay: Control
 var card_holder: CenterContainer
-var timer_pill: PanelContainer
-var timer_label: Label
-var goal_label: Label
+var reset_btn: Button
 var tutorial: ExhibitionTutorial
+var _pending: Array = []   # 출생 창이 닫힌 뒤 보여 줄 축하 카드
 
 
 func setup(game: GameState, w: WorldView, game_ui: GameUI) -> ExhibitionSession:
@@ -34,37 +30,29 @@ static func is_christmas() -> bool:
 	return Params.MAP_THEME == "christmas"
 
 
-static func goal_name() -> String:
-	return "산타냥" if is_christmas() else "외계 선글라스냥"
+## 축하 카드를 띄울 귀한 고양이: 외계 민트·라임(선글라스), 프린세스 스킨, 산타 스킨
+static func lucky_kind(kitten: Dictionary) -> String:
+	if kitten.get("special") in CatEngine.ALIEN_KEYS:
+		return "alien"
+	if kitten.get("costume") == "santa":
+		return "santa"
+	if kitten.get("costume") == "princess":
+		return "princess"
+	return ""
 
 
-static func goal_detail() -> String:
-	return "산타 옷을 입고 태어난 고양이" if is_christmas() else "외계 민트 또는 외계 라임 털(미시컬 등급)에 선글라스를 끼고 태어난 고양이"
-
-
-static func is_goal(kitten: Dictionary) -> bool:
-	if is_christmas():
-		return kitten.get("costume") == "santa"
-	return kitten.get("special") in CatEngine.ALIEN_KEYS
+static func lucky_title(kind: String) -> String:
+	return {"alien": "선글라스를 낀 외계냥이 태어났어요!", "santa": "산타냥이 태어났어요!", "princess": "프린세스냥이 태어났어요!"}.get(kind, "")
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	theme = UIKit.base_theme()
-	timer_pill = PanelContainer.new()
-	timer_pill.add_theme_stylebox_override("panel", UIKit.sb(UIKit.PANEL, 18, 3, "#e7a342", Vector4(16, 6, 16, 6)))
-	timer_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	timer_label = UIKit.label("5:00", 22, UIKit.INK, true, false)
-	timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	goal_label = UIKit.label("남은 시간 · " + goal_name() + " 찾기", 11, UIKit.INK2, true, false)
-	goal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	timer_pill.add_child(UIKit.vbox([timer_label, goal_label], 0))
-	timer_pill.visible = false
-	add_child(timer_pill)
 	overlay = Control.new()
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay.visible = false
 	add_child(overlay)
 	var dim := ColorRect.new()
 	dim.color = Color(0.25, 0.2, 0.12, 0.45)
@@ -75,10 +63,28 @@ func _ready() -> void:
 	card_holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	card_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay.add_child(card_holder)
-	get_viewport().size_changed.connect(_place_timer)
+	# 스태프용 처음부터 버튼: 눈에 띄지 않게 왼쪽 아래 구석, 누르면 확인 창
+	reset_btn = Button.new()
+	reset_btn.text = "↺"
+	reset_btn.flat = true
+	reset_btn.focus_mode = Control.FOCUS_NONE
+	reset_btn.modulate = Color(1, 1, 1, 0.28)
+	reset_btn.tooltip_text = "스태프용: 처음부터 다시 시작"
+	reset_btn.add_theme_font_size_override("font_size", 18)
+	reset_btn.custom_minimum_size = Vector2(36, 36)
+	reset_btn.pressed.connect(_ask_reset)
+	add_child(reset_btn)
+	get_viewport().size_changed.connect(_place_reset)
+	_place_reset()
 	ui.on_kitten = on_kitten
 	Params.exhibition_goal_locked = true
 	_start_tutorial()
+
+
+func _place_reset() -> void:
+	var vp := get_viewport_rect().size
+	reset_btn.size = reset_btn.custom_minimum_size
+	reset_btn.position = Vector2(4, vp.y - reset_btn.size.y - 4)
 
 
 func _process(_delta: float) -> void:
@@ -86,53 +92,30 @@ func _process(_delta: float) -> void:
 		return
 	var played := (Time.get_ticks_msec() - started_ms) / 1000.0
 	Params.exhibition_goal_locked = played < Params.EXHIBITION_GOAL_UNLOCK_SEC
-	left_sec = maxf(0.0, Params.EXHIBITION_SESSION_SEC - played)
-	var s := int(ceil(left_sec))
-	timer_label.text = "%d:%02d" % [s / 60, s % 60]
-	timer_label.add_theme_color_override("font_color", Color(UIKit.RED) if left_sec <= 30 else Color(UIKit.INK))
-	if left_sec <= 0:
-		_finish(false)
+	# 출생 창이 닫히고 다른 진행이 없을 때 축하 카드를 하나씩
+	if not _pending.is_empty() and not overlay.visible and not ui.modal.visible and not ui.U["busy"]:
+		_celebrate(_pending.pop_front())
 
 
-func _place_timer() -> void:
-	var vp := get_viewport_rect().size
-	var sz := timer_pill.get_combined_minimum_size()
-	timer_pill.size = sz
-	timer_pill.position = Vector2((vp.x - sz.x) / 2, 10)
-
-
-# ───── 튜토리얼 → 목표 안내창 ─────
+# ───── 튜토리얼 → 공통 안내 ─────
 func _start_tutorial() -> void:
-	overlay.visible = false
 	tutorial = ExhibitionTutorial.new().setup(g, world, ui)
 	add_child(tutorial)
-	tutorial.finished.connect(_show_goal)
+	move_child(reset_btn, -1)
+	tutorial.finished.connect(_show_hint)
 
 
-static func goal_sample() -> Dictionary:
-	var c := CatEngine.create_founder("exhibition-goal", {"sex": "M"})
-	c["genome"] = Genetics.normalize(Genetics.parse_genotype("BBDDss"), "M")
-	if is_christmas():
-		c["costume"] = "santa"
-	else:
-		c["special"] = "special_1"
-		c["costume"] = "alienglasses"
-	return CatEngine.finalize_cat(c)
-
-
-## 노트북별 목표 안내창: 목표 고양이 한 마리를 크게, 아래에 안내와 남은 시간
-func _show_goal() -> void:
+## 튜토리얼 뒤 공통 안내 한 장 (목표·시간은 표시하지 않음)
+func _show_hint() -> void:
 	tutorial = null
 	world.enabled = false
-	var pic := CenterContainer.new()
-	pic.add_child(UIKit.thumb(goal_sample(), 260, 150))
-	var go := UIKit.button(("산타냥 찾기" if is_christmas() else "선글라스 낀 외계냥 찾기"), start, "peach")
-	go.custom_minimum_size.x = 260
+	var go := UIKit.button("마을 둘러보기", start, "peach")
+	go.custom_minimum_size.x = 240
 	go.clip_text = false
 	go.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_show_card([_text(("산타냥을 찾아보세요!" if is_christmas() else "선글라스를 낀 외계냥을 찾아보세요!"), 20, UIKit.INK, true), pic,
-		_text("같은 등급끼리 짝지어야 특별한 아기가 나와요. 등급이 높을수록 확률이 올라가요.", 12, UIKit.INK2),
-		_text("남은 시간 %d:%02d" % [Params.EXHIBITION_SESSION_SEC / 60, Params.EXHIBITION_SESSION_SEC % 60], 15, UIKit.INK, true), go], 440.0)
+	_show_card([_text("이제 자유롭게 놀아 보세요!", 20, UIKit.INK, true),
+		_text("털 등급이 같은 두 고양이가 만나면 특별한 털이나 스킨을 입은 아기가 태어날 수 있어요!", 14, UIKit.INK2),
+		_text("사랑방 할머니께 짝을 추천받거나, 이웃집에 놀러 가 보세요.", 12, UIKit.INK2), go], 440.0)
 
 
 static func _text(t: String, size := 13, color = UIKit.INK, title := false) -> Label:
@@ -151,69 +134,57 @@ func _show_card(items: Array, width := 460.0) -> void:
 	overlay.visible = true
 
 
+func _close_card() -> void:
+	overlay.visible = false
+	if phase == Phase.PLAYING:
+		world.enabled = true
+
+
 func start() -> void:
 	if phase != Phase.TUTORIAL:
 		return
 	phase = Phase.PLAYING
 	started_ms = Time.get_ticks_msec()
-	overlay.visible = false
-	timer_pill.visible = true
-	_place_timer()
-	world.enabled = true
-	ui.toast("시작! 5분 안에 %s을(를) 찾아보세요" % goal_name(), true)
+	_close_card()
 
 
-# ───── 진행 · 결과 ─────
+# ───── 귀한 고양이 축하 ─────
 func on_kitten(kitten: Dictionary) -> void:
 	if phase != Phase.PLAYING:
 		return
-	breeds += 1
-	if kitten.get("special") != null:
-		specials += 1
-	if kitten.get("costume") != null and CatEngine.skin_rarity(kitten) in ["희귀", "초희귀", "산타냥"]:
-		rare_skins += 1
-	if best.is_empty() or _score(kitten) > _score(best):
-		best = kitten
-	if is_goal(kitten):
-		best = kitten
-		_finish(true)
+	if lucky_kind(kitten) != "":
+		_pending.append(kitten)
 
 
-static func _score(c: Dictionary) -> int:
-	var s: int = int(c.get("grade", 0)) * 10
-	if c.get("costume") != null:
-		s += 5 if CatEngine.skin_rarity(c) == "일반" else 8
-	if is_goal(c):
-		s += 100
-	return s
-
-
-func _finish(success: bool) -> void:
-	if phase != Phase.PLAYING:
-		return
-	phase = Phase.DONE
-	timer_pill.visible = false
-	var used := int(round(Params.EXHIBITION_SESSION_SEC - left_sec))
-	await get_tree().create_timer(1.6 if success else 0.2).timeout
+func _celebrate(kitten: Dictionary) -> void:
 	world.enabled = false
-	var items: Array = []
-	if success:
-		items.append(UIKit.center_label("👑", 40, UIKit.INK))
-		items.append(_text(("산타냥을 발견했어요!" if is_christmas() else "선글라스 낀 외계냥을 발견했어요!"), 20, UIKit.INK, true))
-		items.append(_text("걸린 시간 %d분 %02d초 · 교배 %d번" % [used / 60, used % 60, breeds], 13, UIKit.INK2))
-	else:
-		items.append(UIKit.center_label("🕒", 40, UIKit.INK))
-		items.append(_text("시간 종료!", 20, UIKit.INK, true))
-		items.append(_text("이번엔 %s을(를) 못 만났어요. 교배 %d번 · 미시컬 %d마리 · 희귀 스킨 %d마리" % [goal_name(), breeds, specials, rare_skins], 13, UIKit.INK2))
-	if not best.is_empty():
-		var pic := CenterContainer.new()
-		pic.add_child(UIKit.thumb(best, 220, 120))
-		items.append(pic)
-		var skin := " · " + CatEngine.skin_name(best) if best.get("costume") != null else ""
-		items.append(UIKit.center_label(("%s · %s%s" % [CatEngine.phenotype_name(best), CatEngine.grade_label(best), skin]), 13, UIKit.INK, true))
-	var again := UIKit.button("다음 관람객 시작", restart, "leaf")
-	items.append(again)
-	_show_card(items, 420.0)
+	ui.audio.play("birth")
+	ui.fx("✨", 10)
+	var pic := CenterContainer.new()
+	pic.add_child(UIKit.thumb(kitten, 240, 140))
+	var ok := UIKit.button("계속 놀기", _close_card, "leaf")
+	ok.custom_minimum_size.x = 200
+	ok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var skin := " · " + CatEngine.skin_name(kitten) if kitten.get("costume") != null else ""
+	_show_card([_text(lucky_title(lucky_kind(kitten)), 20, UIKit.INK, true), pic,
+		UIKit.center_label("%s · %s%s" % [CatEngine.phenotype_name(kitten), CatEngine.grade_label(kitten), skin], 13, UIKit.INK, true),
+		_text("아주 귀한 고양이예요. 도감에서도 다시 볼 수 있어요.", 12, UIKit.INK2), ok], 420.0)
+
+
+# ───── 스태프용 처음부터 ─────
+func _ask_reset() -> void:
+	var was_enabled := world.enabled
+	var on_hint := phase == Phase.TUTORIAL and tutorial == null
+	var no := UIKit.button("취소", func():
+		if on_hint:
+			_show_hint()
+			return
+		overlay.visible = false
+		world.enabled = was_enabled, "gray")
+	var yes := UIKit.button("처음부터", restart, "peach")
+	_show_card([_text("처음부터 다시 시작할까요?", 18, UIKit.INK, true),
+		_text("지금까지의 고양이와 진행이 모두 지워지고 튜토리얼부터 다시 시작해요.", 12, UIKit.INK2), UIKit.pair(no, yes)], 380.0)
+	world.enabled = false
 
 
 func restart() -> void:

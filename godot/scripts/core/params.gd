@@ -43,8 +43,8 @@ static var MAP_THEME := "normal"
 static var SKIN_POOL_MODE := "christmas_all"
 static var exhibition := false
 
-## 과제전 체험용(exhibition=1): 튜토리얼 뒤 5분 안에 목표 고양이(일반=외계 선글라스냥, 크리스마스=산타냥)를 찾으면 성공.
-## 확률표는 docs/exhibition/odds_report.html (몬테카를로 시뮬레이션, docs/exhibition/nyangsim.py)으로 맞춘 값 (odds=20 / odds=25: 5분 성공률 목표 %).
+## 과제전 체험용(exhibition=1): 튜토리얼 뒤 시간 제한 없이 자유 플레이. 귀한 고양이(외계 선글라스냥·프린세스냥·산타냥)는 축하 카드만.
+## 확률표는 이전 5분 타이머 기준으로 맞춘 값(odds=20 / odds=25). 시간 제한 없는 10분 체험 기준 재보정은 계획 단계 — docs/exhibition/HANDOFF_1209.md 참고.
 ## 스킨 칸은 [일반, 희귀, 산타] 순. 산타 칸은 크리스마스 맵에서만 의미가 있음(일반 맵은 풀이 비어 있음).
 const EXHIBITION_ODDS := {
 	# 튜토리얼(노션 기획) 이후 상태 + 이웃집까지 걷는 시간 + 시작 90초 목표 잠금을 넣은 시뮬레이션으로 맞춘 값 (docs/exhibition)
@@ -53,13 +53,12 @@ const EXHIBITION_ODDS := {
 }
 const EXHIBITION_SKIN_NORMAL := [0.20, 0.24, 0.28, 0.30, 0.32]
 const EXHIBITION_SKIN_RARE := [0.09, 0.18, 0.30, 0.35, 0.35]
-const EXHIBITION_COOLDOWN_MS := 20e3
-const EXHIBITION_GROWTH_MS := 20e3
+const EXHIBITION_COOLDOWN_MS := 30e3   # 재교배 30초 (시간 제한 없는 전시 플레이)
+const EXHIBITION_GROWTH_MS := 30e3     # 성체까지 30초
 const EXHIBITION_START_COINS := 3000
 const EXHIBITION_PEN_CAPACITY := 30
-const EXHIBITION_SESSION_SEC := 300
 static var exhibition_odds := "20"
-## 과제전: 플레이 시작 후 이 시간 전에는 목표 고양이(외계 선글라스냥 / 산타냥)가 나오지 않음. 규칙을 몇 번 써 본 뒤에 만나도록.
+## 과제전: 자유 플레이 시작 후 이 시간 전에는 외계 선글라스냥·산타냥이 나오지 않음. 규칙을 몇 번 써 본 뒤에 만나도록.
 const EXHIBITION_GOAL_UNLOCK_SEC := 90
 static var exhibition_goal_locked := false
 

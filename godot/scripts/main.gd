@@ -426,15 +426,12 @@ func _capture_steps(path: String, steps: String) -> void:
 				if is_instance_valid(session.tutorial): session.tutorial.skip()
 			"sessionstart":
 				session.start()
-			"sessionwin", "sessionlose":
+			"sessionwin":   # 귀한 고양이 축하 카드 캡처
 				var k: Dictionary = g.cat(g.mine[0]).duplicate(true)
-				if step == "sessionwin":
-					k["special"] = "special_1"
-					k["costume"] = "santa" if Params.MAP_THEME == "christmas" else "alienglasses"
-					CatEngine.finalize_cat(k)
-					session.on_kitten(k)
-				else:
-					session.started_ms -= Params.EXHIBITION_SESSION_SEC * 1000
+				k["special"] = "special_1"
+				k["costume"] = "santa" if Params.MAP_THEME == "christmas" else "alienglasses"
+				CatEngine.finalize_cat(k)
+				session.on_kitten(k)
 				await get_tree().create_timer(2.0).timeout
 	get_tree().quit()
 

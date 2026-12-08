@@ -6,8 +6,10 @@ extends Control
 
 signal finished
 
-const ARROW := Color("#ffd23f")
-const ARROW_EDGE := Color("#8a5a12")
+const ARROW := Color("#ffc93c")
+const ARROW_LIGHT := Color("#ffe58a")
+const ARROW_EDGE := Color("#ffffff")
+const ARROW_SHADOW := Color(0.35, 0.22, 0.05, 0.28)
 
 var g: GameState
 var world: WorldView
@@ -162,20 +164,60 @@ func _draw() -> void:
 	if not _has_target:
 		return
 	var vp := get_viewport_rect().size
-	var below := _rect.position.y < 120
-	var tip := Vector2(_rect.get_center().x, (_rect.end.y + 4) if below else (_rect.position.y - 4))
+	var pulse := 0.5 + 0.5 * sin(_bob * 5.0)
+	var below := _rect.position.y < 130
+	var tip := Vector2(_rect.get_center().x, (_rect.end.y + 6) if below else (_rect.position.y - 6))
 	var dir := -1.0 if below else 1.0   # 화살표가 향하는 방향(아래 = +1)
-	var off := 10.0 + sin(_bob * 6.0) * 6.0
-	tip.y -= dir * off
-	tip.x = clampf(tip.x, 24, vp.x - 24)
-	var h := 34.0
-	var pts := PackedVector2Array([tip, tip + Vector2(-18, -dir * 20), tip + Vector2(-8, -dir * 20), tip + Vector2(-8, -dir * h), tip + Vector2(8, -dir * h), tip + Vector2(8, -dir * 20), tip + Vector2(18, -dir * 20)])
-	var edge := PackedVector2Array(pts)
-	edge.append(pts[0])
-	draw_colored_polygon(pts, ARROW)
-	draw_polyline(edge, ARROW_EDGE, 2.5, true)
+	tip.y -= dir * (8.0 + sin(_bob * 5.0) * 7.0)
+	tip.x = clampf(tip.x, 30, vp.x - 30)
+	# 대상 강조: 둥근 테두리(크기 있는 UI) 또는 퍼지는 동그라미(화면 위 한 점)
 	if _rect.size.x > 0:
-		draw_rect(_rect.grow(4), Color(ARROW, 0.9), false, 3.0)
+		var hl := StyleBoxFlat.new()
+		hl.bg_color = Color(ARROW, 0.10 + 0.08 * pulse)
+		hl.border_color = Color(ARROW, 0.95)
+		hl.set_border_width_all(4)
+		hl.set_corner_radius_all(14)
+		hl.anti_aliasing = true
+		draw_style_box(hl, _rect.grow(5 + 2 * pulse))
+	else:
+		var c := _rect.position
+		draw_circle(c, 16 + 10 * pulse, Color(ARROW, 0.22 * (1.0 - pulse) + 0.08))
+		draw_arc(c, 14 + 8 * pulse, 0, TAU, 40, Color(ARROW, 0.95), 4.0, true)
+	# 둥근 화살표: 몽글한 삼각 머리 + 알약 모양 몸통, 흰 테두리와 옅은 그림자
+	var head := _rounded([tip, tip + Vector2(-27, -dir * 31), tip + Vector2(27, -dir * 31)], 9.0)
+	var body := _rounded([tip + Vector2(-12, -dir * 24), tip + Vector2(12, -dir * 24), tip + Vector2(12, -dir * 60), tip + Vector2(-12, -dir * 60)], 11.5)
+	for poly in [body, head]:
+		var sh := PackedVector2Array()
+		for q in poly: sh.append(q + Vector2(2, 4))
+		draw_colored_polygon(sh, ARROW_SHADOW)
+	for poly in [body, head]:
+		var edge := PackedVector2Array(poly)
+		edge.append(poly[0])
+		draw_polyline(edge, ARROW_EDGE, 7.0, true)
+	draw_colored_polygon(body, ARROW)
+	draw_colored_polygon(head, ARROW)
+	draw_circle(tip + Vector2(-4, -dir * 50), 4.0, ARROW_LIGHT)   # 하이라이트 점
+
+
+## 꼭짓점을 반지름 r로 둥글린 볼록 다각형 점 목록
+func _rounded(pts: Array, r: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var n := pts.size()
+	for i in n:
+		var p: Vector2 = pts[i]
+		var a: Vector2 = (pts[(i - 1 + n) % n] - p).normalized()
+		var b: Vector2 = (pts[(i + 1) % n] - p).normalized()
+		var half := a.angle_to(b) / 2.0
+		var d := r / maxf(0.01, absf(sin(half)))
+		var center := p + (a + b).normalized() * d
+		var p1 := p + a * (r / maxf(0.01, absf(tan(half))))
+		var p2 := p + b * (r / maxf(0.01, absf(tan(half))))
+		var a1 := (p1 - center).angle()
+		var a2 := (p2 - center).angle()
+		var sweep := wrapf(a2 - a1, -PI, PI)
+		for k in 7:
+			out.append(center + Vector2.from_angle(a1 + sweep * k / 6.0) * r)
+	return out
 
 
 # ───── 도우미 ─────
@@ -305,6 +347,7 @@ func skip() -> void:
 		g.save()
 	ui.choosing_player_name = false
 	ui._close_modal()
+	world.player.visible = true
 	if world.cinema:
 		world.cinema = false
 		world.snap_camera()
@@ -347,11 +390,22 @@ func _prologue() -> void:
 		mid /= cats.size()
 		for h in cats:
 			h.rotation.y = atan2(cam.global_position.x - h.global_position.x, cam.global_position.z - h.global_position.z)
-		var a := Transform3D(Basis(), mid + to_cam * 4.2 + Vector3(0, 1.6, 0)).looking_at(mid + Vector3(0, 0.45, 0))
-		var b := Transform3D(Basis(), mid + to_cam * 3.0 + Vector3(0, 1.1, 0)).looking_at(mid + Vector3(0, 0.45, 0))
+		# 맵 배치에 따라 고양이가 카메라 쪽으로 튀어나와 있을 수 있으니, 가장 앞 고양이보다 충분히 뒤에서 찍음
+		var front := 0.0
+		var spread := 0.0
+		for h in cats:
+			var d: Vector3 = h.global_position - mid
+			front = maxf(front, Vector3(d.x, 0, d.z).dot(to_cam))
+			spread = maxf(spread, Vector2(d.x, d.z).length())
+		var far := maxf(4.2, front + 2.8 + spread * 0.6)
+		var near := maxf(3.0, front + 2.0 + spread * 0.4)
+		var a := Transform3D(Basis(), mid + to_cam * far + Vector3(0, 3.6, 0)).looking_at(mid + Vector3(0, 0.45, 0))
+		var b := Transform3D(Basis(), mid + to_cam * near + Vector3(0, 2.6, 0)).looking_at(mid + Vector3(0, 0.45, 0))
+		world.player.visible = false   # 2컷은 고양이만: 플레이어가 앞을 가리지 않게 잠깐 숨김
 		cam.global_transform = a
 		await _anim(3.6, func(k: float): cam.global_transform = a.interpolate_with(b, k))
 		await _wait(0.2)
+		world.player.visible = true
 	# ③ 새집: 천천히 멀어지며 높아져 실제 게임 구도에서 멈춤
 	_caption("비어 있던 작은 집, 오늘부터 여기가 당신의 집이에요.")
 	var from := cam.global_transform
@@ -471,16 +525,46 @@ func _first_breed() -> void:
 	target = Callable()
 
 
-## 4. 자동으로 쌓이는 냥
+## 4. 자동으로 쌓이는 냥 · 카메라가 내 마당으로 가서 성체 고양이와 오르는 냥을 함께 보여 줌
 func _income_step() -> void:
-	g.coins += 40
-	g.save()
-	ui.coins_btn.text = "%s냥" % ui._comma(int(g.coins))
-	ui.audio.play("income")
-	ui.fx("🪙", 6)
+	ui._close_care()
+	ui._close_panel()
+	var cam := world.camera
+	var cats: Array = []
+	for id in g.mine:
+		var c = g.cat(id)
+		var o = world.cat_objs.get(id)
+		if o != null and c != null and g.now() - float(c.get("birthTime", 0)) >= Params.growth_ms():
+			cats.append(o["holder"])
+	var shot_done := false
+	if not cats.is_empty():
+		var mid := Vector3.ZERO
+		for h in cats:
+			mid += h.global_position
+		mid /= cats.size()
+		world.cinema = true
+		world.enabled = false
+		var from := cam.global_transform
+		var back := (from.origin - world.player.global_position)
+		back.y = 0
+		back = back.normalized() if back.length() > 0.1 else Vector3(0, 0, 1)
+		var shot := Transform3D(Basis(), mid + back * 7.5 + Vector3(0, 5.0, 0)).looking_at(mid + Vector3(0, 0.4, 0))
+		await _anim(1.1, func(k: float): cam.global_transform = from.interpolate_with(shot, k))
+		shot_done = true
 	say("고양이들이 마당에서 지내는 동안 냥이 차곡차곡 쌓여요.")
 	target = func(): return ui.coins_btn
-	await _wait(3.2)
+	ui.audio.play("income")
+	ui.fx("🪙", 6)
+	var start := int(g.coins)
+	g.coins += 40
+	g.save()
+	await _anim(1.4, func(k: float): ui.coins_btn.text = "%s냥" % ui._comma(start + int(round(40 * k))))
+	await _wait(1.6)
+	target = Callable()
+	if shot_done:
+		world.cinema = false
+		world.snap_camera()
+		world.enabled = true
 
 
 ## 5. 사랑방 할머니 · 원하는 아기 모습으로 짝 추천받기
@@ -496,7 +580,10 @@ func _grandma_step() -> void:
 	if own == "" or g.cat(own).get("personality") == null:
 		for cid in g.mine:
 			if g.cat(cid).get("personality") != null and g.cat(cid)["sex"] == "M": own = cid
-	say("새로 이사 왔구나! 어서 오렴. 오늘 마침 놀러 온 친구들이 있는데, 너희 고양이한테도 짝꿍을 소개해 줄까? 어떤 친구의 짝을 찾아줄까?", "사랑방 할머니")
+	say("새로 이사 왔구나! 어서 오렴. 오늘 마침 놀러 온 친구들이 있는데, 너희 고양이한테도 짝꿍을 소개해 줄까?", "사랑방 할머니")
+	target = Callable()
+	await _wait(2.4)
+	say("어떤 친구의 짝을 찾아줄까?", "사랑방 할머니")
 	target = func(): return _card(ui.modal_body, own)
 	await _until(func(): return ui.match_owned != "")
 	var owned_name: String = g.cat(ui.match_owned)["name"]
