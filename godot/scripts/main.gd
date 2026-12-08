@@ -39,7 +39,7 @@ func _ready() -> void:
 	Params.exhibition = "--exhibition" in OS.get_cmdline_user_args()
 	if OS.has_feature("web"):
 		Params.exhibition = str(JavaScriptBridge.eval("location.search",true)).contains("exhibition=1")
-	# 전시 확률표: odds=20(기본) / odds=25 — 5분 성공률 목표(%)
+	# 전시 확률표: odds=20(기본) / odds=25 (이전 5분 타이머 기준 값, 재보정 계획은 docs/exhibition/HANDOFF_1209.md)
 	var odds := "20"
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--odds="): odds = arg.trim_prefix("--odds=")

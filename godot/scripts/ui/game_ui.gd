@@ -36,7 +36,7 @@ var modal_pending_title := ""
 var modal_scroll_revision := 0
 var modal_scroll_restoring := false
 var match_choices := {}
-var on_kitten: Callable   # 전시 체험(ExhibitionSession): 새 아기가 태어날 때마다 목표 확인
+var on_kitten: Callable   # 전시 체험(ExhibitionSession): 새 아기가 태어날 때마다 귀한 고양이(축하 카드) 확인
 
 func _show_matchmaker() -> void:
 	if not (world.near_zone("breed") or world.near_zone("matchmaker") or (world.activities and world.activities.seated == world.activities.tea_seat and world.activities.tea_seat != null)):
