@@ -456,7 +456,8 @@ func collect_income() -> int:
 
 # ───── 시간 / 성격 확정 ─────
 func tick() -> Array:
-	if pending_income()>0: collect_income()
+	# 과제전: 1분마다 그동안 모인 수입을 한 번에 (매초 동전 소리가 나지 않게)
+	if pending_income()>0 and (not Params.exhibition or now() - last_collect >= 60000.0): collect_income()
 	var t := now()
 	var done := []
 	refresh_shop(t)
@@ -659,6 +660,31 @@ func _tutorial_kitten(f: Dictionary, m: Dictionary, kitten: Dictionary) -> Dicti
 	var want := tutorial_next
 	tutorial_next = ""
 	tutorial_skip_challenge = false
+	if want.begins_with("grade:"):
+		# 등급 고정(첫 아기 언커먼 등): 유전 규칙 안에서 그 등급이 나올 때까지 다시 뽑고, 끝내 없으면 가장 가까운 등급
+		var goal := int(want.get_slice(":", 1))
+		var best := kitten
+		best["special"] = null
+		best["costume"] = null
+		CatEngine.finalize_cat(best)
+		for attempt in 96:
+			if int(best["grade"]) == goal: break
+			var k := CatEngine.breed(f, m, "tut-%d-%s" % [attempt, _uid()], now())
+			k["special"] = null
+			k["costume"] = null
+			CatEngine.finalize_cat(k)
+			if absi(int(k["grade"]) - goal) < absi(int(best["grade"]) - goal):
+				best = k
+		# 부모 조합으로는 그 등급이 안 나올 때(예: 시작 검은 고양이 BBDD): 다른 튜토리얼 연출처럼 모습만 맞춰 줌
+		var tweaks := [{"D": ["d", "d"]}, {"B": ["b", "b"]}, {"D": ["d", "d"], "B": ["b", "b"]}, {"S": ["S", "s"]}]
+		for tw in tweaks:
+			if int(best["grade"]) == goal: break
+			var k: Dictionary = best.duplicate(true)
+			for locus in tw: k["genome"][locus] = tw[locus]
+			CatEngine.finalize_cat(k)
+			if int(k["grade"]) == goal:
+				best = k
+		return best
 	if want == "plain":
 		kitten["special"] = null
 		kitten["costume"] = null
@@ -680,10 +706,10 @@ func _tutorial_kitten(f: Dictionary, m: Dictionary, kitten: Dictionary) -> Dicti
 	return CatEngine.finalize_cat(kitten)
 
 
-## 전시 튜토리얼: 사랑방에서 가장 가까운 이웃(n4)의 첫 고양이를 삼색(레어) 암컷으로 — 할머니 추천 → 이웃 방문 장면용
+## 전시 튜토리얼: 풍차 옆 3번 집 이웃(n3 하은)의 첫 고양이를 삼색(레어) 암컷으로 — 할머니 추천 → 이웃 방문 장면용
 func seed_tutorial_neighbor() -> String:
 	for n in npcs:
-		if n["id"] != "n4": continue
+		if n["id"] != "n3": continue
 		var c = cat(n["cats"][1])
 		c["sex"] = "F"
 		c["genome"] = Genetics.normalize(Genetics.parse_genotype("BbDdss"), "F")

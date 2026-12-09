@@ -114,7 +114,7 @@ func _show_hint() -> void:
 	go.clip_text = false
 	go.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_show_card([_text("이제 자유롭게 놀아 보세요!", 20, UIKit.INK, true),
-		_text("털 등급이 같은 두 고양이가 만나면 특별한 털이나 스킨을 입은 아기가 태어날 수 있어요!", 14, UIKit.INK2),
+		_text("등급이 같은 두 고양이가 만나면 특별한 털이나 스킨을 입은 아기가 태어날 수 있어요!", 14, UIKit.INK2),
 		_text("사랑방 할머니께 짝을 추천받거나, 이웃집에 놀러 가 보세요.", 12, UIKit.INK2), go], 440.0)
 
 

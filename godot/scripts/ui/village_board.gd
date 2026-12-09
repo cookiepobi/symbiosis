@@ -99,7 +99,9 @@ func _render() -> void:
 	var label := UIKit.label("인기 고양이 투표" if ballot_open else "마을 게시판",21 if mobile else 24,"#fff5dc",true,false)
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(label)
-	top.add_child(UIKit.icon_button("close",func(): closed.emit(),40,UIKit.CREAM,UIKit.INK))
+	var close_btn := UIKit.icon_button("close",func(): closed.emit(),40,UIKit.CREAM,UIKit.INK)
+	close_btn.set_meta("board_close", true)   # 전시 튜토리얼 화살표용
+	top.add_child(close_btn)
 	var current_leader := VillageBallot.leader(game.village_ballot)
 	if not current_leader.is_empty():
 		var next_id: String = current_leader["catId"]

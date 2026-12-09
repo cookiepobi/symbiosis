@@ -118,7 +118,7 @@ func _match_choose_pair(id: String) -> void:
 		recommended_owner = source.substr(4)
 		U["npcSel"] = id
 		_navigate(source)
-		toast("%s와 %s의 교배는 이웃집에서 신청해 주세요" % [g.cat(match_owned)["name"],g.cat(id)["name"]])
+		if not quiet_match_toast: toast("%s와 %s의 교배는 이웃집에서 신청해 주세요" % [g.cat(match_owned)["name"],g.cat(id)["name"]])
 	else:
 		recommended_cat = ""
 		recommended_owner = ""
@@ -135,6 +135,7 @@ var logo: Control
 var coins_btn: Button
 var settings_btn: Button
 var cat_btn: Button
+var quiet_match_toast := false   # 전시 튜토리얼이 할머니 대사로 대신 안내할 때
 var map_btn: Button
 var place_btn: Button
 var place_stamp: VBoxContainer
@@ -230,7 +231,7 @@ func _ready() -> void:
 		"on_location": func(_z): _update_location_menus(),
 		"on_journey": func(id):
 			journey_bar.visible = id != null
-			journey_label.text = "%s(으)로 이동 중" % _place_short(id) if id != null else " "
+			journey_label.text = UIKit.josa(_place_short(id), "으로", "로") + " 이동 중" if id != null else " "
 			_layout_bars(),
 		"on_cat": _on_world_cat,
 		"on_arrive": func(_id):
@@ -1432,6 +1433,7 @@ func _collection_tile(c: Dictionary, face := false, small := false) -> Control:
 		stamp.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		tile.add_child(stamp)
 	tile.pressed.connect(func(): U["sel"] = c["id"]; render())
+	tile.set_meta("cat_id", c["id"])   # 전시 튜토리얼 화살표가 찾을 때 씀
 	return tile
 
 
@@ -1557,7 +1559,9 @@ func _home_detail(c: Dictionary) -> void:
 		"look":
 			panel_body.add_child(UIKit.row([_badge(c),_personality_chip(c)]+_tags(c),4))
 			for entry in [["성장","아기" if Personality.growth_remaining(c,g.now())>0 else "성묘"],["세대","%d세대" % int(c.get("generation",1))],["털색",_coat_text(c)],["무늬",_pattern_text(c)],["수입",Params.income_text(CatEngine.income_per_hour(c))]]:
-				panel_body.add_child(_aligned_cat_info(entry[0],entry[1]))
+				var info_row := _aligned_cat_info(entry[0],entry[1])
+				info_row.set_meta("info", entry[0])   # 전시 튜토리얼: 수입 줄 가리키기
+				panel_body.add_child(info_row)
 			for kv in [["whisker","수염 길이"],["ear","귀 크기"],["face","얼굴 둥글기"],["bulk","살찐 정도"]]:
 				var name_label := UIKit.label(kv[1],11,UIKit.INK2,false,false)
 				name_label.custom_minimum_size.x = 86

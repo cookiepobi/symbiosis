@@ -39,7 +39,7 @@
 
 | 파일 | 역할 |
 |---|---|
-| `godot/scripts/ui/exhibition_tutorial.gd` (+ `.uid`) | 공통 튜토리얼. 기존 화면 위에 둥근 노란 화살표와 대사만 얹고, 클릭은 아래 게임으로 그대로 통과 |
+| `godot/scripts/ui/exhibition_tutorial.gd` (+ `.uid`) | 공통 튜토리얼. 기존 화면 위에 노란 화살표와 아래 가운데 대사(두 문장 이상은 「다음 ▶」)만 얹고, 클릭은 아래 게임으로 그대로 통과 |
 | `godot/scripts/ui/exhibition_session.gd` (+ `.uid`) | 튜토리얼 → 공통 안내 → 자유 플레이. 귀한 고양이 축하 카드, 왼쪽 아래 ↺(스태프용 처음부터) |
 | `godot/assets/web/map-layout.json` | 맵 편집기 저장본 (돌 광장 반지름 10.5, 소품 527개, 이웃집 회전) |
 
@@ -49,13 +49,15 @@
 |---|---|
 | `core/params.gd` | `EXHIBITION_*` 블록 전체(맵별 `EXHIBITION_ODDS`, 재교배 45초·성장 40초, 시작 냥 200, 분당 수입·판매가·교배비 배율·도감 보상·돌보기 대기·튜토리얼 수입, 우리 확장표 `EXHIBITION_PEN_LEVELS`, 사랑방 새로 받기 가격 `EXHIBITION_SHOP_RESET_COST`, 90초 잠금)와 함수 `pen_levels()`, `bonus_row()`, `start_coins()`, `growth_text()`, `care_cooldown_ms/text()`, `income_per_hour_base()`, `income_special_per_hour()`, `income_text()`, `income_short()`, `sell_base()`, `shop_breed_mult()`, `dex_reward()`. 개발 최신은 전시 재교배가 60초·성장 30초이니 이 값으로 맞춰 주세요. |
 | `core/cat_engine.gd` | `ALIEN_KEYS`. `roll_bonus()`가 `Params.bonus_row()`를 쓰고, 90초 잠금(귀한 고양이 3종 모두)을 처리하고, 외계 털이면 선글라스를 씌움. `sell_price`·`shop_breed_price`·`income_per_hour`가 `Params`의 전시 값 함수를 씀. `skin_rarity`·`skin_name`도 `ALIEN_KEYS` 사용 |
-| `core/game_state.gd` | `tutorial_next`, `tutorial_skip_challenge`, `_tutorial_kitten()`, `seed_tutorial_neighbor()`. 전시 모드는 시작 냥을 `Params.start_coins()`로. 우리는 `Params.pen_levels()`의 1단계(10마리)에서 시작해 확장. 도감 보상은 `Params.dex_reward()` |
+| `core/game_state.gd` | `tutorial_next`(`grade:N`이면 그 등급 아기), `tutorial_skip_challenge`, `_tutorial_kitten()`, `seed_tutorial_neighbor()`(3번 집 n3). 전시 모드 `tick()`은 수입을 1분마다 한꺼번에 받음. 전시 모드는 시작 냥을 `Params.start_coins()`로. 우리는 `Params.pen_levels()`의 1단계(10마리)에서 시작해 확장. 도감 보상은 `Params.dex_reward()` |
 | `core/save_data.gd` | 우리 단계 검사가 `Params.pen_levels()` 기준 |
 | `core/wellbeing.gd` | 돌보기 대기 `Params.care_cooldown_ms()` (전시 20초, 기본 1분) |
 | `core/matchmaker.gd` | 할머니 추천 확률이 `bonus_row()`를 쓰고, 선글라스 외계냥 항목 추가 |
 | `genetics/genetics.gd` | `Params.BONUS[...]` → `Params.bonus_row(...)` |
 | `render/world_view.gd` | `var cinema`. 켜져 있으면 `place_camera()`를 건너뜀 (튜토리얼 카메라 연출용) |
-| `ui/game_ui.gd` | `var on_kitten` 콜백(`_show_result`에서 호출). 부모 카드에 `cat_id`, 할머니 추천 버튼에 `match_partner` 메타 (화살표가 찾는 용도). 수입 표시 4곳이 `Params.income_text()`/`income_short()` (전시는 「냥 / 분」). 집 확장 단계 창이 `Params.pen_levels()` |
+| `ui/game_ui.gd` | `var on_kitten` 콜백(`_show_result`에서 호출). `var quiet_match_toast`(튜토리얼 중 「이웃집에서 신청」 알림 끔). 부모 카드·내 고양이 칸에 `cat_id`, 할머니 추천 버튼에 `match_partner`, 상세정보 줄에 `info` 메타 (화살표가 찾는 용도). 이동 막대 「○○으로/로 이동 중」 조사. 수입 표시 4곳이 `Params.income_text()`/`income_short()` (전시는 「냥 / 분」). 집 확장 단계 창이 `Params.pen_levels()` |
+| `ui/ui_kit.gd` | `UIKit.josa()` (받침에 맞춰 을/를·은/는·으로/로) |
+| `ui/village_board.gd` | 닫기 버튼에 `board_close` 메타 |
 | `main.gd` | 데스크톱·localhost에서 냥을 9999로 채우는 개발 편의를 전시 모드에서는 끔 (현장 노트북을 localhost로 띄워도 시작 냥 200). 전시 모드면 관람객마다 새 게임으로 시작하고 `ExhibitionSession`을 붙임. 캡처용 `session/tutauto/tutskip/sessionstart/sessionwin` 단계 |
 | `tests/test_breed_challenge.gd`, `test_stage1.gd`, `test_genetics.gd`, `test_game.gd` | 전시 재교배 45초·성장 40초, 외계 선글라스 규칙, 전시 경제(분당 수입·판매가·교배비)와 3종 잠금 |
 
@@ -74,14 +76,16 @@
 
 ## 체험 흐름 (현재 구현)
 
-1. **튜토리얼** (자동 진행 기준 약 75초, 관람객은 1분 30초~2분 예상)
-   - 프롤로그 3컷 → 이름 입력 → 마당 고양이 쓰담 → 지도로 사랑방
-   - 아빠(내 고양이)와 엄마(사랑방 손님)를 직접 골라 하트 → 발바닥 미니게임 → 첫 아기(일반 또는 고급)
+1. **튜토리얼** (팀 리드미 「오프닝 · 공통 튜토리얼 2026-12-08」 기준 + 12/9 피드백)
+   - 프롤로그 3컷(① 니샷 첫인사 → ② 마당 고양이들 → ③ 새집) → 이름 입력 → 마당 고양이 쓰담 → 지도로 사랑방
+   - 아빠(내 고양이)와 엄마(사랑방 손님)를 직접 골라 하트 → 발바닥 미니게임 → 첫 아기(언커먼 고정) → 이름 짓기 → 돌봄 버튼 하나
    - 첫 사랑방 교배 전에 냥이 모자라면 가장 싼 손님 교배비 + 재도전 반값까지 채워 둠 (시작 냥 200이라 거의 일어나지 않음)
-   - 첫 수입: 카메라가 내 마당으로 가서 성체 고양이를 비추고, 냥 잔액이 60 올라감
-   - 할머니 의자 → 내 고양이 → 원하는 모습 → 이웃집으로 가기
-   - 이웃 방문: 추천 고양이 선택 → 교배 신청 → 즉시 수락 → 희귀 이상 아기 → 도감 등록
-2. **공통 안내 한 장**: "털 등급이 같은 두 고양이가 만나면 특별한 털이나 스킨을 입은 아기가 태어날 수 있어요!" → [마을 둘러보기]
+   - 냥 벌기: 「내 고양이」 → 성체 고양이 → 상세정보의 수입 줄 (수입은 1분마다 한꺼번에 들어옴, 튜토리얼 60냥 지급 없음)
+   - 할머니 의자 → 내 고양이 → 원하는 모습 → 이웃집으로 가기 (걸어가는 동안은 자막 없음)
+   - 이웃 방문: 풍차 옆 3번 집(하은) → 추천 고양이 → 교배 신청 → 즉시 수락 → 레어(삼색) 아기
+   - 마을 구경: 지도로 유전 도서관(도감) → 지도로 게시판 → 게시판 닫기 → 마지막 대사
+   - 교배 연출 중에는 대사 없음. 두 문장 이상 대화는 「다음 ▶」을 눌러야 넘어감. 자막은 모두 화면 아래 가운데
+2. **공통 안내 한 장**: "등급이 같은 두 고양이가 만나면 특별한 털이나 스킨을 입은 아기가 태어날 수 있어요!" → [마을 둘러보기]
 3. **자유 플레이**: 시간 제한 없음. 게임 안에 목표나 남은 시간은 표시하지 않습니다. 스티커 안내는 현장에서 말로 합니다.
 4. **귀한 고양이 축하**: 외계 선글라스냥, 프린세스냥, 산타냥이 태어나면 출생 창이 닫힌 뒤 축하 카드만 띄우고 계속 플레이합니다.
 5. **다음 관람객**: 왼쪽 아래의 흐린 ↺ 버튼 → "처음부터" → 새 게임과 튜토리얼
@@ -90,6 +94,11 @@
 - 7번 노트북별 도전 안내(목표 그림, 남은 시간, 성공 화면)는 빼고, 위 2~4번으로 바꿨습니다.
 - 튜토리얼 이웃 교배는 미니게임 없이 바로 성공합니다(즉시 수락).
 - 스태프용 [튜토리얼 건너뛰기] 버튼(오른쪽 아래)이 있습니다.
+
+## 남은 일
+
+- **맵 계단에 맞춰 걷기**: 맵의 계단이 바뀌었는데 캐릭터 이동은 예전 높이를 따라가서, 지금은 계단·언덕에서 발이 땅에 묻힙니다. 바뀐 계단 높이에 맞춰 걷도록(발이 계단 면 위에 오도록) 이동 높이 계산을 맞춰 주세요.
+- **할머니 「앉기」 버튼**: 리드미는 의자 위에 「앉기」 버튼이 뜨는 방식인데, 지금은 자막 칸의 「할머니 앞에 앉기」 버튼입니다. 팀에서 조정 중이라 확정되면 바꿔야 합니다.
 
 ## 주소 규칙
 
