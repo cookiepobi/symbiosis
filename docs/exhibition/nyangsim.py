@@ -1,4 +1,4 @@
-"""냥냥마을 전시 모드 5분 체험 몬테카를로 시뮬레이터.
+"""냥냥마을 전시 모드 몬테카를로 시뮬레이터 (자유 플레이 검증은 report.py가 이 run()을 씀).
 godot/scripts/{genetics,core}의 규칙을 그대로 옮김:
 - 멘델 유전 (B,D,S,C 상염색체 + O X연관), 표현형 판정 순서 동일
 - 보너스 추첨은 부모 등급이 같을 때만, 스페셜(→미시컬) 1/4 확률로 4종, 스킨 tier0/1/2 순차 차감
@@ -141,11 +141,11 @@ def cross(rng, f, m, sex=None):
 
 PLAYERS = {
     # 정확히 이해: 같은 등급끼리만, 가장 높은 등급 쌍 우선, 미시컬 새끼 적극 활용, 상점 고양이로 등급 맞추기
-    "expert": dict(label="정확히 이해", t_breed=14, t_challenge=8, p_challenge=.9, p_random=0.0, shop_use=1.0, start=8, start_tut=4),
+    "expert": dict(label="정확히 이해", p_reset=.2, p_expand=1.0, t_idle=10, t_breed=14, t_challenge=8, p_challenge=.9, p_random=0.0, shop_use=1.0, start=8, start_tut=4),
     # 반쯤 이해: 절반은 아무 쌍이나(등급 불일치 → 보너스 없음), 절반은 같은 등급 내 고양이끼리, 느린 조작
-    "half": dict(label="반쯤 이해(운)", t_breed=22, t_challenge=12, p_challenge=.65, p_random=0.5, shop_use=0.25, start=15, start_tut=10),
+    "half": dict(label="반쯤 이해(운)", p_reset=.05, p_expand=.7, t_idle=18, t_breed=22, t_challenge=12, p_challenge=.65, p_random=0.5, shop_use=0.25, start=15, start_tut=10),
     # 참고용: 완전 랜덤
-    "novice": dict(label="거의 모름", t_breed=26, t_challenge=12, p_challenge=.55, p_random=1.0, shop_use=0.25, start=20, start_tut=15),
+    "novice": dict(label="거의 모름", p_reset=.03, p_expand=.5, t_idle=18, t_breed=26, t_challenge=12, p_challenge=.55, p_random=1.0, shop_use=0.25, start=20, start_tut=15),
 }
 
 
@@ -153,8 +153,22 @@ def goal_hit(k, theme):
     return (k.costume == "santa") if theme == "christmas" else (k.special in ALIENS and k.costume == "alienglasses")
 
 
+def lucky_kind(k):
+    """축하 카드 대상 (게임 ExhibitionSession.lucky_kind와 같음)"""
+    if k.special in ALIENS:
+        return "alien"
+    if k.costume == "santa":
+        return "santa"
+    if k.costume == "princess":
+        return "princess"
+    return None
+
+
 def run(P, player, rng, horizon=300.0):
     pl = PLAYERS[player]
+    econ = "income" in P          # 전시 경제(분당 수입·판매가·사랑방 교배비·도감 보상)
+    sell_tab = P.get("sell", [10, 25, 60, 150, 2500])
+    shop_mult = P.get("shop_mult", 1.5)
     cats, nid = {}, [0]
 
     def add(c):
@@ -165,13 +179,54 @@ def run(P, player, rng, horizon=300.0):
         nid[0] += 1
         return nid[0]
 
+    def carriers(c):
+        return sum(1 for loc in ["B", "D", "S", "C", "O"] if len(c.g[loc]) == 2 and c.g[loc][0] != c.g[loc][1])
+
+    def sell_price(c):
+        base = sell_tab[4] if c.special else sell_tab[c.grade]
+        if c.costume:
+            base *= 1.3
+        return round(base * (1 + .15 * carriers(c)))
+
+    def shop_fee(c):
+        if econ:
+            return round(sell_price(c) * shop_mult)
+        return round([10, 25, 60, 150, 2500][c.grade] * (1 + .15 * carriers(c)) * 1.5)
+
+    def income_rate(c):   # 냥/초
+        inc = P["income"]
+        base = inc[c.grade]
+        if c.special:
+            base = max(base, inc[4])
+        if c.special or c.costume:
+            base *= 2
+        return base / 60.0
+
+    dex = set()
+
+    def dex_key(c):
+        if c.special:
+            return c.special
+        return "calico:%d" % rng.randrange(3) if c.ph == "calico" else c.ph
+
+    def register(c, silent=False):
+        key = dex_key(c)
+        if key in dex:
+            return 0
+        dex.add(key)
+        if silent or not econ:
+            return 0
+        return P["dex"][4] if c.special else P["dex"][c.grade]
+
     mine = []
     for sex, code in P["start"]:
         c = Cat(new_id(), sex, genome_from(code, sex), "mine", -1e6).fin()
         add(c); mine.append(c.id)
+        register(c, True)
     shop = [add(founder(rng, new_id())).id for _ in range(8)]
     npc = {}   # cat id -> 이웃 구역
     pos = "breed"
+    coins = P["coins"]
     if P.get("tutorial"):
         # 튜토리얼이 끝난 상태: 이웃 5집 × 4마리(첫째 수컷, 둘째 암컷), n4 둘째는 삼색 암컷
         for z in ("n1", "n2", "n3", "n4", "n5"):
@@ -186,6 +241,8 @@ def run(P, player, rng, horizon=300.0):
         black_m, white_m = cats[mine[0]], cats[mine[2]]
         guests = [cats[i] for i in shop if cats[i].sex == "F"]
         guest = min(guests, key=lambda c: c.grade) if guests else cats[shop[0]]
+        if econ:
+            coins -= shop_fee(guest)              # 튜토리얼 첫 교배도 사랑방 교배비를 냄
         # ① 검은 수컷 × 사랑방 손님(가장 낮은 등급 암컷) → 평범한 아기 (스페셜·스킨 없음)
         sex, g = cross(rng, black_m, guest)
         k1 = add(Cat(new_id(), sex, g, "mine", -45.0, father=black_m.id, mother=guest.id).fin())
@@ -196,17 +253,45 @@ def run(P, player, rng, horizon=300.0):
         k2 = add(Cat(new_id(), "F", g, "mine", -5.0, father=white_m.id, mother=calico_mom.id).fin())
         white_m.last = calico_mom.last = -5.0
         mine += [k1.id, k2.id]
+        coins += register(k1) + register(k2) + P.get("tut_income", 0)
         pos = "n4"
-    coins = P["coins"]
     spent = 0
     t = pl["start_tut"] if P.get("tutorial") else pl["start"]
     log = []           # (time, kitten summary)
-    first_goal = None
-    first_dopa = None
+    first_goal = first_dopa = first_lucky = None
+    lucky_k = None
     breeds = bonus_breeds = 0
     pen_blocks = 0
+    first_pen_full = None
+    poor_time = 0.0          # 가장 싼 사랑방 손님도 못 고르는 시간(초)
+    levels = P.get("pen_levels")          # [(수용, 비용), ...] 있으면 1단계부터 확장
+    pen_lv = 1
+    pen_at = {}                            # 단계 → 도달 시각
+    pen_spent = reset_spent = resets = 0
+    capacity = (lambda: levels[pen_lv - 1][0]) if levels else (lambda: P["capacity"])
+    cheapest = [0]
     travel_sum = 0.0
+    coin_at = {}             # 분 → 잔액
+    coin_min = coins
+    next_refresh = P.get("refresh", 1e9)
+
+    def advance(dt):
+        nonlocal t, coins
+        nonlocal poor_time
+        if econ and dt > 0:
+            if coins < cheapest[0]:
+                poor_time += dt
+            coins += sum(income_rate(cats[i]) for i in mine) * dt
+        t += dt
+
     while t < horizon:
+        while econ and t >= next_refresh:      # 사랑방 손님 교체
+            shop[:] = [add(founder(rng, new_id(), t=t)).id for _ in range(8)]
+            next_refresh += P["refresh"]
+        for mnt in range(int(horizon // 60) + 1):
+            if mnt not in coin_at and t >= mnt * 60:
+                coin_at[mnt] = round(coins)
+        coin_min = min(coin_min, coins)
         adults = lambda ids: [cats[i] for i in ids if t - cats[i].born >= P["growth"] and t - cats[i].last >= P["cooldown"]]
         own = adults(mine)
         sh = adults(shop)
@@ -221,9 +306,22 @@ def run(P, player, rng, horizon=300.0):
                 if f.src != "mine" and m.src != "mine":
                     continue
                 pairs.append((f, m))
+        fee_of = lambda p: shop_fee(p[0] if p[0].src == "shop" else p[1]) if (p[0].src == "shop" or p[1].src == "shop") else 0
+        if econ:   # 냥이 모자란 사랑방 쌍은 고를 수 없음 → 다른 쌍으로
+            pairs = [p for p in pairs if fee_of(p) <= coins]
+            cheapest[0] = min(shop_fee(cats[i]) for i in shop)
         loc = lambda p: npc.get(p[0].id) or npc.get(p[1].id) or "breed"
+        R = P.get("shop_reset")
+        if econ and R and coins >= R + cheapest[0] and rng.random() < pl.get("p_reset", 0):
+            # 내 가장 높은 등급(미시컬 제외) 성체와 등급이 맞는 이성 손님이 없으면 냥을 내고 손님을 새로 받음
+            best = max((c for c in own if c.grade < 4), key=lambda c: c.grade, default=None)
+            if best is not None and best.grade >= 1 and not any(cats[i].grade == best.grade and cats[i].sex != best.sex for i in shop):
+                coins -= R; reset_spent += R; resets += 1
+                shop[:] = [add(founder(rng, new_id(), t=t)).id for _ in range(8)]
+                advance(4)
+                continue
         if not pairs:
-            t += 1
+            advance(1)
             continue
         own_pairs = [p for p in pairs if p[0].src == "mine" and p[1].src == "mine"]
         same = [p for p in pairs if p[0].grade == p[1].grade]
@@ -241,29 +339,31 @@ def run(P, player, rng, horizon=300.0):
             cand = same if player == "expert" else [p for p in same if p[0].src == "mine" and p[1].src == "mine"] or same
             if not cand:
                 if player == "expert":
-                    t += 1          # 같은 등급 쌍이 풀릴 때까지 기다림
+                    advance(1)          # 같은 등급 쌍이 풀릴 때까지 기다림
                     continue
                 cand = pairs
             choice = max(cand, key=value) if player == "expert" else rng.choice(cand)
         f, m = choice
         shopc = f.src != "mine" or m.src != "mine"   # 사랑방 손님·이웃 고양이 = 미니게임
-        fee = 0
-        if f.src == "shop" or m.src == "shop":
-            sc = f if f.src == "shop" else m
-            base = [10, 25, 60, 150, 2500][sc.grade]
-            carriers = sum(1 for loc in ["B", "D", "S", "C", "O"] if len(sc.g[loc]) == 2 and sc.g[loc][0] != sc.g[loc][1])
-            fee = round(base * (1 + .15 * carriers) * 1.5)
+        fee = fee_of(choice)
         # 우리 정원
-        if len(mine) >= P["capacity"]:
+        if len(mine) >= capacity():
+            if levels and pen_lv < len(levels) and coins >= levels[pen_lv][1] and rng.random() < pl.get("p_expand", 1):
+                coins -= levels[pen_lv][1]; pen_spent += levels[pen_lv][1]
+                pen_lv += 1; pen_at[pen_lv] = t
+                advance(5)
+                continue
             pen_blocks += 1
-            t += 6
+            if first_pen_full is None:
+                first_pen_full = t
             victim = min((cats[i] for i in mine if cats[i] not in (f, m)), key=lambda c: (c.grade, c.costume is not None))
             mine.remove(victim.id)
-            coins += 10
+            coins += sell_price(victim) if econ else 10
+            advance(6)
             continue
         move = travel(pos, loc(choice))
         travel_sum += move
-        dt = pl["t_breed"] + move
+        dt = pl["t_breed"] + move + (pl.get("t_idle", 0) if P.get("relaxed") else 0)   # 교배 사이 구경·쓰담·도감
         pos = loc(choice)
         if shopc:
             while True:
@@ -276,30 +376,48 @@ def run(P, player, rng, horizon=300.0):
                     break
                 fee = math.ceil(fee / 2)
             if dt is None:
-                t += 1
+                advance(1)
                 continue
-        t += dt
+        advance(dt)
         if t > horizon:
             break
         # 새끼 생성
         sex, g = cross(rng, f, m)
         sp, co, tier = roll_bonus(rng, f.grade, m.grade, P)
-        if t < P.get("goal_unlock", 0):   # 과제전: 초반엔 목표 고양이 잠금 (게임 CatEngine.roll_bonus와 같은 처리)
-            if P["theme"] != "christmas" and sp in ALIENS:
-                sp = rng.choice([x for x in SPECIALS if x not in ALIENS])
-                co, tier = None, -1
-                r = rng.random()
-                for tr in range(3):
-                    r -= P["bonus"][f.grade][tr + 1]
-                    if r < 0:
-                        pool = skin_pool(tr, P["theme"])
-                        if pool:
-                            co, tier = rng.choice(pool), tr
-                        break
-            if P["theme"] == "christmas" and co == "santa":
-                co, tier = rng.choice(["nutcracker", "midnightrabbit", "matchgirl", "storybookwolf"]), 1
+        if t < P.get("goal_unlock", 0):
+            if P.get("lock_all"):   # 과제전: 초반엔 귀한 고양이 3종 모두 잠금 (게임 CatEngine.roll_bonus와 같은 처리)
+                if sp in ALIENS:
+                    sp = rng.choice([x for x in SPECIALS if x not in ALIENS])
+                    co, tier = None, -1
+                    r = rng.random()
+                    for tr in range(3):
+                        r -= P["bonus"][f.grade][tr + 1]
+                        if r < 0:
+                            pool = skin_pool(tr, P["theme"])
+                            if pool:
+                                co, tier = rng.choice(pool), tr
+                            break
+                if co in ("santa", "princess"):
+                    co, tier = rng.choice([x for x in skin_pool(1, P["theme"]) if x != "princess"]), 1
+            else:   # 이전 규칙: 일반 맵 외계 / 크리스마스 산타만 잠금
+                if P["theme"] != "christmas" and sp in ALIENS:
+                    sp = rng.choice([x for x in SPECIALS if x not in ALIENS])
+                    co, tier = None, -1
+                    r = rng.random()
+                    for tr in range(3):
+                        r -= P["bonus"][f.grade][tr + 1]
+                        if r < 0:
+                            pool = skin_pool(tr, P["theme"])
+                            if pool:
+                                co, tier = rng.choice(pool), tr
+                            break
+                if P["theme"] == "christmas" and co == "santa":
+                    co, tier = rng.choice(["nutcracker", "midnightrabbit", "matchgirl", "storybookwolf"]), 1
+            if sp in ALIENS:
+                co, tier = "alienglasses", 1
         k = add(Cat(new_id(), sex, g, "mine", t, father=f.id, mother=m.id, special=sp, costume=co).fin())
         mine.append(k.id)
+        coins += register(k)
         f.last = m.last = t
         breeds += 1
         if f.grade == m.grade:
@@ -309,9 +427,13 @@ def run(P, player, rng, horizon=300.0):
             first_dopa = t
         if goal_hit(k, P["theme"]) and first_goal is None:
             first_goal = t
+        if lucky_kind(k) and first_lucky is None:
+            first_lucky, lucky_k = t, lucky_kind(k)
         log.append((round(t), f.grade, m.grade, k.ph, sp, co, tier))
-    return dict(goal=first_goal, dopa=first_dopa, breeds=breeds, bonus_breeds=bonus_breeds, spent=spent,
-                pen_blocks=pen_blocks, log=log, final_cats=len(mine), travel=travel_sum)
+    return dict(goal=first_goal, dopa=first_dopa, lucky=first_lucky, lucky_kind=lucky_k, breeds=breeds,
+                bonus_breeds=bonus_breeds, spent=spent, pen_blocks=pen_blocks, first_pen_full=first_pen_full,
+                poor_time=poor_time, pen_lv=pen_lv, pen_at=pen_at, pen_spent=pen_spent, resets=resets, reset_spent=reset_spent, coin_at=coin_at, coin_min=round(coin_min), log=log,
+                final_cats=len(mine), travel=travel_sum)
 
 
 def summarize(P, player, n=4000, seed=1):

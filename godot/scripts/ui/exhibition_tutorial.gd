@@ -490,6 +490,7 @@ func _first_breed() -> void:
 		if B["src"] != "mine": return _btn(ui.panel_body, "내 고양이", true)
 		return _card(ui.panel, father)
 	await _until(func(): return B["father"] != null and g.mine.has(B["father"]))
+	_afford_guest(g.cat(B["father"]))
 	var guest := ""
 	for cid in g.shop:
 		var c = g.cat(cid)
@@ -556,9 +557,10 @@ func _income_step() -> void:
 	ui.audio.play("income")
 	ui.fx("🪙", 6)
 	var start := int(g.coins)
-	g.coins += 40
+	var gain := Params.EXHIBITION_TUTORIAL_INCOME
+	g.coins += gain
 	g.save()
-	await _anim(1.4, func(k: float): ui.coins_btn.text = "%s냥" % ui._comma(start + int(round(40 * k))))
+	await _anim(1.4, func(k: float): ui.coins_btn.text = "%s냥" % ui._comma(start + int(round(gain * k))))
 	await _wait(1.6)
 	target = Callable()
 	if shot_done:
@@ -653,3 +655,17 @@ func _neighbor_step() -> void:
 	target = func(): return _btn(ui.modal_body, "만나기") if ui.modal.visible else null
 	await _until(func(): return not ui.modal.visible and not ui.U["busy"])
 	target = Callable()
+
+
+## 시작 냥(200)으로 첫 사랑방 교배가 늘 가능하도록: 가장 싼 엄마 후보 교배비 + 미니게임 재도전(반값) 한 번까지 채워 둠
+func _afford_guest(father: Dictionary) -> void:
+	var need := -1
+	for cid in g.shop:
+		var c = g.cat(cid)
+		if c != null and c["sex"] == "F" and c.get("personality") != null:
+			var cost := g.breed_cost(father, c)
+			if need < 0 or cost < need:
+				need = cost
+	need += int(ceil(need / 2.0))
+	if need > 0 and g.coins < need:
+		g.coins = need

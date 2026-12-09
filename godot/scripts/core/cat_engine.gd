@@ -167,7 +167,7 @@ static func breed(father: Dictionary, mother: Dictionary, seed_value: String, no
 
 
 static func sell_price(cat: Dictionary) -> int:
-	var base: float = Params.SELL_SPECIAL if is_special(cat) else Params.SELL_PRICE_BY_GRADE[cat["grade"]]
+	var base: float = Params.sell_base(cat["grade"], is_special(cat))
 	if cat.get("costume") != null:
 		base *= 1.3
 	base *= 1.0 + Params.CARRIER_BONUS_RATE * cat["carriers"]
@@ -175,12 +175,12 @@ static func sell_price(cat: Dictionary) -> int:
 
 
 static func shop_breed_price(cat: Dictionary) -> int:
-	return int(round(sell_price(cat) * Params.SHOP_BREED_MULT))
+	return int(round(sell_price(cat) * Params.shop_breed_mult()))
 
 
 static func income_per_hour(cat: Dictionary) -> float:
-	var base: float = Params.INCOME_PER_HOUR_BY_GRADE[cat["grade"]]
-	if is_special(cat): base = maxf(base,Params.INCOME_SPECIAL_PER_HOUR)
+	var base: float = Params.income_per_hour_base(cat["grade"])
+	if is_special(cat): base = maxf(base,Params.income_special_per_hour())
 	if cat.get("special") != null or cat.get("costume") != null: base *= 2
 	if cat.get("fantasy") != null: base *= 2
 	return base
@@ -202,12 +202,11 @@ static func roll_bonus(a: int,b: int,seed_value: String,theme := "",mode := "") 
 			if not pool.is_empty(): out["costume"] = skin.pick(pool)
 			break
 	if Params.exhibition and Params.exhibition_goal_locked:
-		# 초반 잠금: 목표 고양이 대신 다른 미시컬 털 / 크리스마스 희귀 스킨으로 바꿔 줌 (스킨 다양성은 유지)
-		var th := theme if theme != "" else Params.MAP_THEME
-		if th != "christmas" and out["special"] in ALIEN_KEYS:
+		# 초반 잠금: 귀한 고양이 3종(외계 선글라스냥·프린세스냥·산타냥) 대신 다른 미시컬 털 / 다른 희귀 스킨 (스킨 다양성은 유지)
+		if out["special"] in ALIEN_KEYS:
 			out["special"] = fur.pick(SPECIAL_KEYS.filter(func(k): return not k in ALIEN_KEYS))
-		if th == "christmas" and out["costume"] == "santa":
-			out["costume"] = skin.pick(Params.skin_pool(1, "christmas", "split"))
+		if out["costume"] in ["santa", "princess"]:
+			out["costume"] = skin.pick(Params.skin_pool(1, theme, mode).filter(func(k): return k != "princess"))
 	if out["special"] in ALIEN_KEYS: out["costume"] = "alienglasses"
 	return out
 

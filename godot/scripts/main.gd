@@ -39,14 +39,7 @@ func _ready() -> void:
 	Params.exhibition = "--exhibition" in OS.get_cmdline_user_args()
 	if OS.has_feature("web"):
 		Params.exhibition = str(JavaScriptBridge.eval("location.search",true)).contains("exhibition=1")
-	# 전시 확률표: odds=20(기본) / odds=25 (이전 5분 타이머 기준 값, 재보정 계획은 docs/exhibition/HANDOFF_1209.md)
-	var odds := "20"
-	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--odds="): odds = arg.trim_prefix("--odds=")
-	if OS.has_feature("web"):
-		var q_odds := str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('odds') || ''",true))
-		if q_odds != "": odds = q_odds
-	Params.exhibition_odds = odds if Params.EXHIBITION_ODDS.has(odds) else "20"
+	# 전시 확률표는 맵별 한 벌(Params.EXHIBITION_ODDS). 예전 odds=20/25 주소 값은 더 이상 쓰지 않음
 	# Exhibition timing and village theme are independent settings.
 	var capture := OS.get_environment("NYANG_CAPTURE") != "" or OS.get_environment("NYANG_BENCH") != "" or web_review != ""
 	g = GameState.new(GameState.MemoryStorage.new() if capture else null)   # 화면 캡처 실행은 실제 저장을 건드리지 않음
@@ -65,7 +58,8 @@ func _ready() -> void:
 
 func _start() -> void:
 	g.tick()
-	if not OS.has_feature("web") or str(JavaScriptBridge.eval("location.hostname",true)) in ["localhost","127.0.0.1","[::1]"]:
+	# 개발 편의: 데스크톱·localhost는 냥 9999. 전시 모드는 경제 숫자를 그대로 써야 해서 제외 (현장 노트북이 localhost로 띄워도 시작 냥 200)
+	if not Params.exhibition and (not OS.has_feature("web") or str(JavaScriptBridge.eval("location.hostname",true)) in ["localhost","127.0.0.1","[::1]"]):
 		g.coins = 9999
 	g.save()
 	world = WorldView.new()

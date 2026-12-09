@@ -1556,7 +1556,7 @@ func _home_detail(c: Dictionary) -> void:
 		"family": panel_body.add_child(_family_tree(c))
 		"look":
 			panel_body.add_child(UIKit.row([_badge(c),_personality_chip(c)]+_tags(c),4))
-			for entry in [["성장","아기" if Personality.growth_remaining(c,g.now())>0 else "성묘"],["세대","%d세대" % int(c.get("generation",1))],["털색",_coat_text(c)],["무늬",_pattern_text(c)],["시간당 수입","%d냥 / 시간" % roundi(CatEngine.income_per_hour(c))]]:
+			for entry in [["성장","아기" if Personality.growth_remaining(c,g.now())>0 else "성묘"],["세대","%d세대" % int(c.get("generation",1))],["털색",_coat_text(c)],["무늬",_pattern_text(c)],["수입",Params.income_text(CatEngine.income_per_hour(c))]]:
 				panel_body.add_child(_aligned_cat_info(entry[0],entry[1]))
 			for kv in [["whisker","수염 길이"],["ear","귀 크기"],["face","얼굴 둥글기"],["bulk","살찐 정도"]]:
 				var name_label := UIKit.label(kv[1],11,UIKit.INK2,false,false)
@@ -2523,7 +2523,7 @@ func _shop_view() -> void:
 		var cards := []
 		for c in g.my_cats():
 			var id2: String = c["id"]
-			var meta := UIKit.vbox([UIKit.center_label("🪙 %d냥" % CatEngine.sell_price(c), 11, UIKit.INK, true), UIKit.center_label("📈 %d냥/일" % int(CatEngine.income_per_hour(c) * 24), 9, UIKit.INK2)], 0)
+			var meta := UIKit.vbox([UIKit.center_label("🪙 %d냥" % CatEngine.sell_price(c), 11, UIKit.INK, true), UIKit.center_label("📈 " + Params.income_short(CatEngine.income_per_hour(c)), 9, UIKit.INK2)], 0)
 			cards.append(_card(c, {"compact": true, "show_name": true, "sel": U["sellSel"] == id2, "meta_node": meta, "on": func(): U["sellSel"] = id2; render()}))
 		panel_body.add_child(UIKit.grid_cols(cards, 2, 14))
 		var s = g.cat(U["sellSel"]) if U["sellSel"] != null else null
@@ -2532,7 +2532,7 @@ func _shop_view() -> void:
 			var identity := UIKit.vbox([UIKit.label(s["name"],15,UIKit.INK,true,true),UIKit.label("%s · %s" % [_coat_text(s),_pattern_text(s)],11,UIKit.INK2)],5)
 			identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			var summary := UIKit.hbox([UIKit.thumb(s,96,50),identity],12)
-			var price := UIKit.vbox([UIKit.label("%d냥" % CatEngine.sell_price(s),15,UIKit.INK,true),UIKit.label("수입 %d냥/일" % int(CatEngine.income_per_hour(s)*24),10,UIKit.INK2)],4)
+			var price := UIKit.vbox([UIKit.label("%d냥" % CatEngine.sell_price(s),15,UIKit.INK,true),UIKit.label("수입 " + Params.income_short(CatEngine.income_per_hour(s)),10,UIKit.INK2)],4)
 			price.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			var action := UIKit.button("🏷 보내기",func(): _sell(sid),"peach")
 			action.custom_minimum_size.x = 110
@@ -2809,8 +2809,8 @@ func _show_map() -> void:
 
 func _show_pen_levels() -> void:
 	var rows := []
-	for i in Params.PEN_LEVELS.size():
-		var lv: Dictionary = Params.PEN_LEVELS[i]
+	for i in Params.pen_levels().size():
+		var lv: Dictionary = Params.pen_levels()[i]
 		var cur := i + 1 == g.pen_level
 		var r := PanelContainer.new()
 		r.add_theme_stylebox_override("panel", UIKit.sb(UIKit.GREEN if cur else "#ffffff", 10, 0 if cur else 1, UIKit.LINE, Vector4(10, 3, 10, 3)))
@@ -2822,7 +2822,7 @@ func _show_pen_levels() -> void:
 		rows.append(r)
 	var list := UIKit.vbox(rows, 4)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var maxed := g.pen_level >= Params.PEN_LEVELS.size()
+	var maxed := g.pen_level >= Params.pen_levels().size()
 	var right := UIKit.vbox([UIKit.illustration("cottage-pen",128,100), UIKit.badge("Lv.%d" % g.pen_level, UIKit.GREEN),
 		UIKit.center_label("최대 확장 완료" if maxed else "현재 단계", 13, UIKit.INK, true),
 		UIKit.box([UIKit.info_row("🐱", "수용 마리 수", "%d마리" % g.pen_status()["capacity"], 11)], "#ffffff", UIKit.LINE, 10, 1, 6)], 6)
@@ -2961,7 +2961,7 @@ func _show_detail(id: String, _view_only: bool) -> void:
 	top.add_theme_constant_override("separation", 12)
 	top.add_child(UIKit.thumb_bg(c,256,132 if narrow else 120,16))
 	var right := UIKit.vbox([UIKit.rich("[b]%s[/b] %s" % [c["name"], UIKit.sex_text(c)], 17), UIKit.row([_badge(c), _personality_chip(c)] + _tags(c), 4),
-		UIKit.info_row("🎨", "털색", _coat_text(c), 11), UIKit.info_row("◐", "무늬", _pattern_text(c), 11), UIKit.info_row("🏠", "소속", _src_label(c), 11), UIKit.info_row("", "성장", "아기" if Personality.growth_remaining(c,g.now())>0 else "성묘",11), UIKit.info_row("🌱", "세대", "%d세대" % int(c.get("generation",1)), 11), UIKit.info_row("coin", "시간당 수입", "%d냥 / 시간" % roundi(CatEngine.income_per_hour(c)), 11)], 4)
+		UIKit.info_row("🎨", "털색", _coat_text(c), 11), UIKit.info_row("◐", "무늬", _pattern_text(c), 11), UIKit.info_row("🏠", "소속", _src_label(c), 11), UIKit.info_row("", "성장", "아기" if Personality.growth_remaining(c,g.now())>0 else "성묘",11), UIKit.info_row("🌱", "세대", "%d세대" % int(c.get("generation",1)), 11), UIKit.info_row("coin", "수입", Params.income_text(CatEngine.income_per_hour(c)), 11)], 4)
 	_add_breed_timer(right,c)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(right)

@@ -114,7 +114,7 @@ func new_game() -> void:
 	offset = 0
 	coins = Params.start_coins()
 	income_remainder = 0
-	pen_level = Params.PEN_LEVELS.size() if Params.exhibition else 1   # 전시: 돈·우리 한계로 막히지 않게 최고 단계로 시작
+	pen_level = 1   # 전시도 1단계(10마리)에서 시작해 수입으로 확장 (Params.pen_levels)
 	cats = {}
 	mine = []
 	shop = []
@@ -370,9 +370,10 @@ func shop_cats() -> Array:
 
 
 func pen_status() -> Dictionary:
-	var cur: Dictionary = Params.PEN_LEVELS[pen_level - 1]
-	var nxt = Params.PEN_LEVELS[pen_level] if pen_level < Params.PEN_LEVELS.size() else null
-	var capacity: int = maxi(cur["capacity"], Params.EXHIBITION_PEN_CAPACITY) if Params.exhibition else cur["capacity"]
+	var levels := Params.pen_levels()
+	var cur: Dictionary = levels[pen_level - 1]
+	var nxt = levels[pen_level] if pen_level < levels.size() else null
+	var capacity: int = cur["capacity"]
 	return {"level": pen_level, "capacity": capacity, "count": mine.size(), "over": maxi(0, mine.size() - capacity), "next": nxt}
 
 
@@ -413,7 +414,7 @@ func register_dex(c: Dictionary, silent := false) -> int:
 		return 0
 	var before := dex.keys().filter(func(key): return not key.begins_with("costume:")).size()
 	dex[c["catalogId"]] = {"first": now(), "catId": c["id"]}
-	var reward: int = Params.DEX_REWARD_SPECIAL if CatEngine.is_special(c) else Params.DEX_REWARD_BY_GRADE[c["grade"]]
+	var reward: int = Params.dex_reward(c["grade"], CatEngine.is_special(c))
 	if c.get("fantasy") != null:
 		reward += 500
 	if (before + 1) % Params.DEX_MILESTONE_EVERY == 0:

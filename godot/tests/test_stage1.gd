@@ -94,13 +94,39 @@ func test_exhibition_timing_founders_and_storage_isolation() -> void:
 	var mem := GameState.MemoryStorage.new(); var normal := GameState.new(mem); normal.new_game()
 	var raw = mem.get_item(GameState.KEY)
 	Params.exhibition = true
-	check_eq(Params.growth_ms(),30000.0); check_eq(Params.cooldown_ms(),30000.0)
+	check_eq(Params.growth_ms(),40000.0); check_eq(Params.cooldown_ms(),45000.0)
 	var demo := GameState.new(mem); demo.new_game()
 	check_eq(demo.my_cats().map(func(c): return c["grade"]),[0,0,1,1])
 	check_eq(mem.get_item(GameState.KEY),raw)
 	check(demo.import_save(raw) != "","서로 다른 모드 저장 교체 거부")
 	Params.exhibition = false
 	check_eq(Params.growth_ms(),3600000.0); check_eq(Params.cooldown_ms(),86400000.0)
+
+func test_exhibition_economy_per_minute_and_lucky_lock() -> void:
+	Params.exhibition = true
+	var c := CatEngine.create_founder("econ-check")
+	c["special"] = null; c["costume"] = null; c["grade"] = 0; c["carriers"] = 0
+	check_eq(CatEngine.income_per_hour(c), 360.0, "커먼 분당 6냥")
+	check_eq(CatEngine.sell_price(c), 60)
+	check_eq(CatEngine.shop_breed_price(c), 72, "사랑방 교배비 = 판매가 x1.2")
+	c["costume"] = "chef"
+	check_eq(CatEngine.income_per_hour(c), 720.0, "스킨 x2")
+	check_eq(CatEngine.sell_price(c), 78, "스킨 판매가 x1.3")
+	check_eq(Params.income_text(360.0), "6냥 / 분")
+	check_eq(Params.dex_reward(2, false), 40)
+	var theme := Params.MAP_THEME
+	Params.exhibition_goal_locked = true
+	for th in ["normal", "christmas"]:
+		Params.MAP_THEME = th
+		var lucky := 0
+		for i in 600:
+			var out := CatEngine.roll_bonus(4, 4, "lock-%s-%d" % [th, i])
+			if out["special"] in CatEngine.ALIEN_KEYS or out["costume"] in ["princess", "santa"]: lucky += 1
+		check_eq(lucky, 0, "잠금 중에는 귀한 고양이 3종이 나오지 않음 (%s)" % th)
+	Params.exhibition_goal_locked = false
+	Params.MAP_THEME = theme
+	Params.exhibition = false
+	check_eq(CatEngine.income_per_hour(c), 2.0, "기본 게임은 시간당 그대로")
 
 func test_all_model_variants_and_coats_exist() -> void:
 	var c := CatEngine.create_founder("asset-check")
