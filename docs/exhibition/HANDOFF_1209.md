@@ -30,6 +30,8 @@
 | dd0bb6d | 자유 플레이 시작 후 90초 동안 외계냥·산타냥 잠금 |
 | d15687b | 맵 편집기 `map-layout.json` 반영 |
 | 42dbee9 | 타이머·목표 제거, 귀한 고양이 축하 카드, 스태프용 처음부터 버튼, 재교배·성장 30초, 튜토리얼 다듬기 |
+| 85e924a | 이 인계 문서 |
+| 306aa39 | 전시 숫자 확정: 분당 경제, 우리 확장 8단계, 사랑방 새로 받기 가격, 맵별 확률표, 3종 잠금, 재교배 45초·성장 40초 |
 
 ## 옮길 파일
 
@@ -54,7 +56,7 @@
 | `genetics/genetics.gd` | `Params.BONUS[...]` → `Params.bonus_row(...)` |
 | `render/world_view.gd` | `var cinema`. 켜져 있으면 `place_camera()`를 건너뜀 (튜토리얼 카메라 연출용) |
 | `ui/game_ui.gd` | `var on_kitten` 콜백(`_show_result`에서 호출). 부모 카드에 `cat_id`, 할머니 추천 버튼에 `match_partner` 메타 (화살표가 찾는 용도). 수입 표시 4곳이 `Params.income_text()`/`income_short()` (전시는 「냥 / 분」). 집 확장 단계 창이 `Params.pen_levels()` |
-| `main.gd` | 전시 모드면 관람객마다 새 게임으로 시작하고 `ExhibitionSession`을 붙임. 캡처용 `session/tutauto/tutskip/sessionstart/sessionwin` 단계 |
+| `main.gd` | 데스크톱·localhost에서 냥을 9999로 채우는 개발 편의를 전시 모드에서는 끔 (현장 노트북을 localhost로 띄워도 시작 냥 200). 전시 모드면 관람객마다 새 게임으로 시작하고 `ExhibitionSession`을 붙임. 캡처용 `session/tutauto/tutskip/sessionstart/sessionwin` 단계 |
 | `tests/test_breed_challenge.gd`, `test_stage1.gd`, `test_genetics.gd`, `test_game.gd` | 전시 재교배 45초·성장 40초, 외계 선글라스 규칙, 전시 경제(분당 수입·판매가·교배비)와 3종 잠금 |
 
 ## 체험 흐름 (현재 구현)
@@ -194,5 +196,6 @@
 ## 확인한 것
 
 - Godot 회귀 테스트 116개 통과: `godot --headless --path godot -s res://tests/run_tests.gd`
-- 데스크톱 빌드에서 튜토리얼을 자동으로 끝까지 진행(`NYANG_STEPS="session,tutauto,shot..."`)해 프롤로그부터 공통 안내까지 화면으로 확인
+- 데스크톱 빌드에서 튜토리얼을 자동으로 끝까지 진행(`NYANG_STEPS="session,tutauto,shot"`)해 프롤로그부터 공통 안내까지 화면으로 확인. 바뀐 숫자에서도 확인: 첫 수입 연출로 252 → 312냥, 공통 안내 시점 411냥
+- 자유 플레이 시작 후 집 확장 단계 창이 전시 표(Lv.1 10마리 ~ Lv.8 32마리 1,800냥)로 뜨는 것 확인 (`session,tutskip,sessionstart,draft_levels,shot`)
 - 웹 빌드로는 아직 끝까지 직접 플레이해 보지 않았습니다.
