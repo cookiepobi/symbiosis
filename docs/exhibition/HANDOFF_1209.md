@@ -13,6 +13,8 @@
 |---|---|
 | 지도 최신(맵 편집기) | https://ziojh.github.io/symbiosis-map-editor/play/ |
 | 개발 최신 | https://nogarinogarsia.github.io/symbiosis/play/?exhibition=1 |
+| 이 브랜치 체험 (일반 맵) | https://cookiepobi.github.io/symbiosis/exhibition/ (모바일 `/exhibition/mobile/`) |
+| 이 브랜치 체험 (크리스마스 맵) | https://cookiepobi.github.io/symbiosis/exhibition/christmas/ (모바일 `/exhibition/christmas/mobile/`) |
 | 12/6 배포판 (UV 겹침 보정·캐릭터 걷기 리깅 포함) | https://cookiepobi.github.io/symbiosis/play/?exhibition=1 |
 
 **UV 겹침 보정과 캐릭터 걷기 리깅은 이 브랜치로 옮기지 않았습니다.** 12/6 배포판에 들어 있으니 위 링크의 빌드를 기준으로 봐 주세요. 개발 최신 버전에는 아직 반영되어 있지 않습니다.
@@ -105,6 +107,7 @@
 
 - `?exhibition=1`: 과제전 모드
 - `&theme=christmas`: 크리스마스 맵 (산타냥이 나옴)
+- 주소 경로에 `/christmas`가 있어도 크리스마스 맵 (`godot/web/make_pages.py`가 같은 빌드 파일을 쓰는 `christmas/`, `christmas/mobile/` 페이지를 같이 만듦)
 - 예전 `odds=20/25` 값은 더 이상 쓰지 않습니다. 확률표는 맵별로 한 벌입니다.
 
 ## 숫자 값 (전시 버전, 확정)
