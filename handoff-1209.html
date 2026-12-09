@@ -100,40 +100,39 @@
   <section>
     <h2><span class="num">3</span>개발자에게 보낼 메시지</h2>
     <div class="msgbar"><button class="copy big" type="button" id="copyMsg">메시지 복사</button></div>
-    <div class="msg" id="msg">안녕하세요! 과제전 체험 인계 묶음을 최신으로 정리했어요.
-정리 페이지: https://cookiepobi.github.io/symbiosis/handoff-1209.html
+    <div class="msg" id="msg">과제전 체험 인계 정리함
+페이지: https://cookiepobi.github.io/symbiosis/handoff-1209.html (압축 받기 있음)
 
 [받을 곳]
-- 브랜치: cookiepobi/symbiosis → exhibition-handoff-1209 (최신 커밋 598b86b)
-- 압축: handoff-1209.zip (README + 커밋 patch 13개 + 다과상 patch와 파일), 위 페이지에서 받을 수 있어요
-- 확인 링크
-  · 일반 맵: https://cookiepobi.github.io/symbiosis/exhibition/
-  · 크리스마스 맵: https://cookiepobi.github.io/symbiosis/exhibition/christmas/
+- 브랜치: cookiepobi/symbiosis · exhibition-handoff-1209 (598b86b)
+- 압축: handoff-1209.zip (README, patch 13개, 다과상 파일)
+- 확인: 일반 맵 https://cookiepobi.github.io/symbiosis/exhibition/
+        크리스마스 맵 https://cookiepobi.github.io/symbiosis/exhibition/christmas/
 
-[옮기는 방법]
-- 이 브랜치의 시작점(godot-christmas-npc-261205)이 개발 최신 main의 조상이 아니에요. 그대로 병합하지 말고 README의 「옮길 파일」 표를 보고 파일 단위로 옮겨 주세요.
-- 다과상 모델은 Git LFS라 patch에는 포인터만 있어요. 실제 파일은 압축 안의 files-grandma-tea-set/에서 받아 주세요.
+[옮기는 법]
+- 시작점이 팀 main 조상 아님 → 병합 X, README 「옮길 파일」 표대로 파일 단위로 옮기기
+- 다과상은 LFS라 patch엔 포인터만 → 압축 안 files-grandma-tea-set/ 사용
 
-[이번에 새로 들어간 것]
-- 튜토리얼을 팀 리드미(12/8 오프닝·공통 튜토리얼)의 대사와 흐름에 맞추고 12/9 피드백을 반영했어요.
-  · 프롤로그: 니샷 첫인사 → 바로 고양이 컷
-  · 사랑방 첫 교배 → 첫 아기는 언커먼 → 이름 짓기 → 돌봄 버튼 한 번
-  · 냥 벌기 안내: 「내 고양이」 → 상세정보의 수입 줄 (전시 모드 수입은 1분마다 한꺼번에 들어와요)
-  · 할머니 추천 → 풍차 옆 3번 집(하은) 이웃 즉시 수락 → 레어 아기 → 지도로 도서관 → 지도로 게시판 → 마지막 대사
-- 화면 안내: 노란 화살표 한 색, 대사는 화면 아래 가운데, 두 문장 이상은 「다음 ▶」, 교배 연출 중에는 대사 없음, 「튜토리얼 건너뛰기」는 왼쪽 아래
-- 받침에 맞춰 조사를 고르는 UIKit.josa() 추가 (이동 막대도 「사랑방으로 이동 중」처럼 나와요)
-- 공통 안내 카드 「털 등급」 → 「등급」
-- godot/web/make_pages.py가 크리스마스 맵 페이지(christmas/)도 같은 빌드 파일로 만들어요.
+[반영함]
+- 튜토리얼: 팀 리드미(12/8) 대사·흐름 + 12/9 피드백 반영
+  · 니샷 첫인사 → 고양이 컷 (돌기 X)
+  · 첫 교배 아기 언커먼 → 이름 → 돌봄 한 번
+  · 냥 벌기: 내 고양이 → 상세정보 수입 줄 (수입은 1분마다 한꺼번에)
+  · 할머니 추천 → 3번 집(하은) 즉시 수락 → 레어 아기
+  · 지도로 도서관 → 지도로 게시판 → 마지막 대사
+- 화살표 노랑 한 색, 대사 화면 아래 가운데, 2문장 이상은 「다음 ▶」
+- 교배 연출 중 대사 X, 건너뛰기 버튼 왼쪽 아래
+- UIKit.josa() 추가 (조사 자동)
+- 「털 등급」 → 「등급」
+- make_pages.py: christmas/ 페이지도 같이 생성
+- 맵: ?exhibition=1 일반 / &amp;theme=christmas 또는 /christmas 경로면 크리스마스, 두 맵 다 확인함
 
-[맵 테마]
-- ?exhibition=1이면 일반 맵, &amp;theme=christmas를 붙이거나 주소에 /christmas가 있으면 크리스마스 맵이에요. 튜토리얼은 두 맵에서 모두 확인했어요.
+[남은 일]
+1. 맵 계단 바뀜 → 지금 발이 묻힘, 계단 높이 맞춰 걷게 수정 필요
+2. 할머니 「앉기」 버튼: 리드미는 의자 위, 지금은 자막 칸 버튼 → 팀 확정 후 변경
+3. UV 보정·걷기 리깅 이 브랜치엔 X → 12/6 배포판 기준 (https://cookiepobi.github.io/symbiosis/handoff.html)
 
-[남은 일] (README 「남은 일」에도 적어 뒀어요)
-1. 맵 계단이 바뀌어서 지금은 계단·언덕에서 캐릭터 발이 땅에 묻혀요. 바뀐 계단 높이에 맞춰 걷도록 이동 높이 계산을 맞춰 주세요.
-2. 할머니 「앉기」 버튼이 리드미에서는 의자 위에 뜨는데, 지금은 자막 칸의 「할머니 앞에 앉기」 버튼이에요. 팀에서 조정 중이라 확정되면 바꿔야 해요.
-3. UV 겹침 보정과 캐릭터 걷기 리깅은 이 브랜치에 없어요. 12/6 배포판(https://cookiepobi.github.io/symbiosis/handoff.html) 기준으로 봐 주세요.
-
-숫자 값(확률·경제)과 시뮬레이터 사용법은 README 「숫자 값」에 있어요. 궁금한 점 있으면 편하게 물어봐 주세요!</div>
+숫자 값·시뮬레이터는 README 「숫자 값」 참고</div>
   </section>
 
   <section>
