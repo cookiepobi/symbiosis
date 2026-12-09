@@ -59,6 +59,19 @@
 | `main.gd` | 데스크톱·localhost에서 냥을 9999로 채우는 개발 편의를 전시 모드에서는 끔 (현장 노트북을 localhost로 띄워도 시작 냥 200). 전시 모드면 관람객마다 새 게임으로 시작하고 `ExhibitionSession`을 붙임. 캡처용 `session/tutauto/tutskip/sessionstart/sessionwin` 단계 |
 | `tests/test_breed_challenge.gd`, `test_stage1.gd`, `test_genetics.gd`, `test_game.gd` | 전시 재교배 45초·성장 40초, 외계 선글라스 규칙, 전시 경제(분당 수입·판매가·교배비)와 3종 잠금 |
 
+### 사랑방 할머니 테이블 다과상 (개발 최신에 없음)
+
+사랑방 할머니 테이블 위의 찻잔 2개와 초코칩 쿠키 접시입니다. 이 브랜치의 시작점에 이미 들어 있는 커밋(`1d8d939`)이라 위 커밋 표에는 없고, 인계 묶음에는 `patches/extra-1d8d939-grandma-tea-set.patch`로 따로 넣었습니다. 모델·텍스처는 Git LFS라 patch에는 포인터만 들어 있으니, 실제 파일은 인계 묶음의 `files-grandma-tea-set/`(저장소와 같은 경로) 또는 이 브랜치에서 받아 주세요.
+
+| 파일 | 할 일 |
+|---|---|
+| `godot/assets/web/models/props/grandma_tea_set_261206.glb` + 텍스처 `grandma_tea_set_261206_Image_0~2.jpg` (+ 각 `.import`) | 새로 복사 |
+| `godot/assets/web/themes/christmas/models/props/grandma_tea_set_261206.glb` + 텍스처 `Image_0~2.jpg`, `grandma_tea_set_261206_mulberry.jpg` (+ 각 `.import`) | 새로 복사 (크리스마스 맵용) |
+| `godot/assets/web/models/props/catalog.json` | `grandma_tea_set` 항목의 `file`을 `grandma_tea_set_261203.glb` → `grandma_tea_set_261206.glb` |
+| `godot/assets/web/themes/christmas/files.json` | `models/props/grandma_tea_set_261203.glb` → `models/props/grandma_tea_set_261206.glb` |
+
+배치는 맵 편집기 `map-layout.json`의 `grandma_tea_set` 소품(1개)이 정하고, 할머니 앉기·다과 위치는 기존 코드(`world_view.gd`, `world_activities.gd`, `main.gd`)가 이 소품을 찾아 씁니다. 개발 최신에 `grandma_tea_set` 소품 자체가 없으면 `map-layout.json`을 옮길 때 같이 들어갑니다.
+
 ## 체험 흐름 (현재 구현)
 
 1. **튜토리얼** (자동 진행 기준 약 75초, 관람객은 1분 30초~2분 예상)
