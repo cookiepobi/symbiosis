@@ -135,7 +135,8 @@ var logo: Control
 var coins_btn: Button
 var settings_btn: Button
 var cat_btn: Button
-var quiet_match_toast := false   # 전시 튜토리얼이 할머니 대사로 대신 안내할 때
+var quiet_match_toast := false
+var tutorial_walk_text := false   # 튜토리얼 중 이동 막대 문구   # 전시 튜토리얼이 할머니 대사로 대신 안내할 때
 var map_btn: Button
 var place_btn: Button
 var place_stamp: VBoxContainer
@@ -231,7 +232,7 @@ func _ready() -> void:
 		"on_location": func(_z): _update_location_menus(),
 		"on_journey": func(id):
 			journey_bar.visible = id != null
-			journey_label.text = UIKit.josa(_place_short(id), "으로", "로") + " 이동 중" if id != null else " "
+			journey_label.text = (UIKit.josa(_place_short(id), "으로", "로") + (" 걸어가고 있어요." if tutorial_walk_text else " 이동 중")) if id != null else " "
 			_layout_bars(),
 		"on_cat": _on_world_cat,
 		"on_arrive": func(_id):

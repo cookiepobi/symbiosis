@@ -43,6 +43,12 @@ var black_f := ""
 var tutorial_partner := ""
 var goal_key := ""
 var newest := ""   # 이웃 교배로 태어난 특별한 아기 (도서관 대사용)
+var allow: Callable = Callable()   # 화살표 대상 말고도 눌러도 되는 곳 -> Array(Control / Rect2 / Vector2)
+var lock := true   # 튜토리얼 중에는 화살표가 가리키는 곳만 눌림 (_input)
+var _bounce := 0.0   # 막힌 곳을 누르면 화살표가 한 번 통통
+var _tap_wait := false   # 로딩 직후 첫 화면: 누르면 프롤로그 시작
+var look_only := false   # 가리키기만 하고 누를 수는 없음(수입 장면의 냥 잔액)
+var hint_icon := ""   # 미니게임 설명 중 카드 옆 표시: "bar" / "run"
 var auto := false   # 캡처 검증용: 화살표가 가리키는 곳을 스스로 누름 (NYANG_STEPS의 tutauto)
 var _auto_t := 0.0
 
@@ -68,8 +74,10 @@ func _ready() -> void:
 	say_box = PanelContainer.new()
 	say_box.add_theme_stylebox_override("panel", UIKit.sb(UIKit.PANEL, 18, 3, "#e7a342", Vector4(16, 10, 16, 10)))
 	say_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	say_who = UIKit.label("", 12, UIKit.INK2, true, false)
-	say_text = UIKit.label("", 15, UIKit.INK, true, true)
+	say_who = UIKit.label("", 13, UIKit.INK2, true, false)
+	say_text = UIKit.label("", 16, UIKit.INK, true, true)
+	say_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	say_who.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	say_extra = UIKit.hbox([], 8)
 	say_extra.alignment = BoxContainer.ALIGNMENT_CENTER
 	next_btn = Button.new()
@@ -99,6 +107,7 @@ func _ready() -> void:
 			["black", "M"]: black_m = cid
 			["black", "F"]: black_f = cid
 	tutorial_partner = g.seed_tutorial_neighbor()
+	ui.tutorial_walk_text = true   # 이동 막대: 「사랑방으로 걸어가고 있어요.」
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 	_run()
@@ -117,6 +126,7 @@ func _layout() -> void:
 
 func _process(delta: float) -> void:
 	_bob += delta
+	_bounce = maxf(0.0, _bounce - delta)
 	_has_target = false
 	if target.is_valid() and not skipping:
 		var t = target.call()
@@ -151,20 +161,24 @@ func _place_say() -> void:
 		say_box.size = Vector2(w, 0)
 	var h := say_box.get_combined_minimum_size().y
 	var pos := Vector2((vp.x - w) / 2, bottom - h)
-	if _has_target and Rect2(pos, Vector2(w, h)).intersects(_rect.grow(70)):
-		pos.y = 64
+	# 위치는 늘 화면 아래 가운데로 고정(가리키는 곳과 겹쳐도 옮기지 않음)
 	say_box.position = pos
 
 
 func _autoplay(delta: float) -> void:
-	if is_instance_valid(ui.breed_challenge):
+	if is_instance_valid(ui.breed_challenge) and not _waiting_next:
 		var bc = ui.breed_challenge
 		bc._needs_release = false
 		bc._space = (bc.sim.face - bc.sim.bar) - 0.3 * bc.sim.bar_velocity > 0
 		if bc.sim.state != BreedChallengeSim.State.FAILED:
 			return
 	_auto_t += delta
-	if _auto_t < 1.3 or not (_has_target or _waiting_next):
+	if _auto_t >= 1.3 and not _has_target and not _waiting_next and say_extra.visible and say_extra.get_child_count() > 0:
+		_auto_t = 0.0
+		print("AUTO extra ", say_extra.get_child(0).text)
+		say_extra.get_child(0).pressed.emit()
+		return
+	if _auto_t < 1.3 or not (_has_target or _waiting_next) or (look_only and not _waiting_next):
 		return
 	_auto_t = 0.0
 	if _waiting_next:
@@ -195,9 +209,11 @@ func _autoplay(delta: float) -> void:
 
 
 func _draw() -> void:
+	_draw_hints()
 	if not _has_target:
 		return
 	var vp := get_viewport_rect().size
+
 	var pulse := 0.5 + 0.5 * sin(_bob * 5.0)
 	var c := _rect.get_center()
 	var tip: Vector2
@@ -210,7 +226,7 @@ func _draw() -> void:
 		var below := _rect.position.y < 130
 		dir = Vector2.UP if below else Vector2.DOWN
 		tip = Vector2(c.x, (_rect.end.y + 6) if below else (_rect.position.y - 6))
-	tip -= dir * (8.0 + sin(_bob * 5.0) * 7.0)
+	tip -= dir * (8.0 + sin(_bob * 5.0) * 7.0 + 26.0 * sin(clampf(_bounce, 0.0, 0.45) / 0.45 * PI))
 	tip.x = clampf(tip.x, 30, vp.x - 30)
 	# 대상 강조: 둥근 테두리(크기 있는 UI) 또는 퍼지는 동그라미(화면 위 한 점)
 	if _rect.size.x > 0:
@@ -225,6 +241,128 @@ func _draw() -> void:
 		draw_circle(c, 16 + 10 * pulse, Color(ARROW, 0.22 * (1.0 - pulse) + 0.08))
 		draw_arc(c, 14 + 8 * pulse, 0, TAU, 40, Color(ARROW, 0.95), 4.0, true)
 	_draw_arrow(tip, dir)
+
+
+## 화면 전체에 옅은 막, 지금 누를 곳 둘레만 뚫어 둠
+func _draw_dim(vp: Vector2) -> void:
+	var h := _hole().intersection(Rect2(Vector2.ZERO, vp))
+	var col := Color(0.16, 0.10, 0.04, 0.20)
+	draw_rect(Rect2(0, 0, vp.x, h.position.y), col)
+	draw_rect(Rect2(0, h.end.y, vp.x, vp.y - h.end.y), col)
+	draw_rect(Rect2(0, h.position.y, h.position.x, h.size.y), col)
+	draw_rect(Rect2(h.end.x, h.position.y, vp.x - h.end.x, h.size.y), col)
+
+
+func _hole() -> Rect2:
+	if _rect.size.x > 0:
+		return _rect.grow(8)
+	return Rect2(_rect.position - Vector2(48, 48), Vector2(96, 96))
+
+
+## 미니게임 설명 중: 내 고양이 카드 옆 「초록 칸」, 상대 카드 옆 「도망」 표시
+func _draw_hints() -> void:
+	if hint_icon == "" or not is_instance_valid(ui.breed_challenge):
+		return
+	var bc = ui.breed_challenge
+	for card in [bc.father_card, bc.mother_card]:
+		if not is_instance_valid(card):
+			continue
+		var is_target := _find(card, func(n): return n is Label and n.text == "상대") != null
+		var kind := hint_icon
+		if kind == "both":
+			kind = "run" if is_target else "bar"
+		elif (kind == "run") != is_target:
+			continue
+		var r: Rect2 = card.get_global_rect()
+		var font := get_theme_default_font()
+		var label := "초록 칸" if kind == "bar" else "도망"
+		var tw := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		var w := tw + 52.0
+		var left_side: bool = r.get_center().x < get_viewport_rect().size.x / 2
+		var x := r.position.x - w - 12 if left_side else r.end.x + 12
+		var box := Rect2(x, r.get_center().y - 17, w, 34)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(UIKit.PANEL)
+		sb.border_color = Color(UIKit.GOLD)
+		sb.set_border_width_all(3)
+		sb.set_corner_radius_all(17)
+		sb.anti_aliasing = true
+		draw_style_box(sb, box)
+		var ic := Rect2(box.position + Vector2(12, 9), Vector2(24, 16))
+		if kind == "bar":
+			var bar := StyleBoxFlat.new()
+			bar.bg_color = Color(UIKit.GREEN)
+			bar.set_corner_radius_all(5)
+			draw_style_box(bar, Rect2(ic.position + Vector2(0, 4), Vector2(24, 9)))
+		else:
+			draw_texture_rect(UIKit.icon_tex("lightning"), Rect2(ic.position + Vector2(4, -2), Vector2(20, 20)), false, Color(UIKit.PEACH_D))
+		draw_string(font, Vector2(box.position.x + 42, box.get_center().y + 5), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(UIKit.INK))
+		# 카드 쪽을 가리키는 작은 삼각형
+		var tip_x := box.end.x + 7 if left_side else box.position.x - 7
+		var base_x := box.end.x - 1 if left_side else box.position.x + 1
+		var cy := box.get_center().y
+		draw_colored_polygon(PackedVector2Array([Vector2(base_x, cy - 6), Vector2(tip_x, cy), Vector2(base_x, cy + 6)]), Color(UIKit.GOLD))
+
+
+## 튜토리얼 중에는 화살표가 가리키는 곳(과 allow로 열어 둔 곳)만 눌림. 막힌 곳을 누르면 화살표가 통통
+var _swallow_release := false
+func _input(ev: InputEvent) -> void:
+	if _tap_wait and ((ev is InputEventMouseButton and ev.pressed) or (ev is InputEventScreenTouch and ev.pressed) or (ev is InputEventKey and ev.pressed and not ev.echo)):
+		if skip_btn.is_visible_in_tree() and ev is InputEventMouseButton and skip_btn.get_global_rect().has_point(ev.position):
+			return
+		_tap_wait = false
+		get_viewport().set_input_as_handled()
+		return
+	if not lock or skipping or is_instance_valid(ui.breed_challenge):
+		return
+	if ev is InputEventKey:
+		if ev.pressed and not (get_viewport().gui_get_focus_owner() is LineEdit):
+			get_viewport().set_input_as_handled()
+		return
+	var pos = null
+	if ev is InputEventMouseButton and ev.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		if not ev.pressed:
+			if _swallow_release:
+				_swallow_release = false
+				get_viewport().set_input_as_handled()
+			return
+		pos = ev.position
+	elif ev is InputEventScreenTouch:
+		if not ev.pressed:
+			if _swallow_release:
+				_swallow_release = false
+				get_viewport().set_input_as_handled()
+			return
+		pos = ev.position
+	if pos == null or _click_ok(pos):
+		return
+	get_viewport().set_input_as_handled()
+	_swallow_release = true
+	if _has_target:
+		_bounce = 0.45
+
+
+func _click_ok(pos: Vector2) -> bool:
+	if say_box.visible and say_box.get_global_rect().has_point(pos):
+		return true
+	if skip_btn.is_visible_in_tree() and skip_btn.get_global_rect().has_point(pos):
+		return true
+	var rb = get_parent().get("reset_btn")
+	if rb is Control and rb.is_visible_in_tree() and rb.get_global_rect().has_point(pos):
+		return true
+	if _waiting_next:
+		return false
+	if _has_target and not look_only and _hole().has_point(pos):
+		return true
+	if allow.is_valid():
+		for a in allow.call():
+			if a is Control and is_instance_valid(a) and a.is_visible_in_tree() and a.get_global_rect().has_point(pos):
+				return true
+			if a is Rect2 and a.has_point(pos):
+				return true
+			if a is Vector2 and a.distance_to(pos) < 50:
+				return true
+	return false
 
 
 ## 납작한 노란 화살표: 한 색 + 테두리, 아래쪽 짙은 그림자(버튼 입술과 같은 느낌)
@@ -269,10 +407,22 @@ func _rounded(pts: Array, radii: Array) -> PackedVector2Array:
 
 
 # ───── 도우미 ─────
+## 한글은 글자 사이에서도 줄이 바뀌므로("높으/면"), 띄어쓰기에서만 줄이 바뀌도록 글자 사이에 단어 이음표(U+2060)를 넣음
+static func keep_all(text: String) -> String:
+	var out := ""
+	var prev := " "
+	for ch in text:
+		if prev != " " and ch != " " and prev != "\n" and ch != "\n":
+			out += "\u2060"
+		out += ch
+		prev = ch
+	return out
+
+
 func say(text: String, who := "", extra: Array = []) -> void:
 	say_who.text = who
 	say_who.visible = who != ""
-	say_text.text = text
+	say_text.text = keep_all(text)
 	for ch in say_extra.get_children():
 		ch.queue_free()
 	for b in extra:
@@ -290,6 +440,30 @@ func talk(text: String, who := "") -> void:
 	say(text, who)
 	if _sentences(text) >= 2:
 		await _next()
+
+
+## 이어지는 안내 대사: 두 문장 이상이면 「다음 ▶」, 한 문장이면 읽을 시간만큼 기다림
+func line(text: String, who := "") -> void:
+	say(text, who)
+	if _sentences(text) >= 2:
+		await _next()
+	else:
+		await _wait(clampf(text.length() * 0.07 + 1.2, 2.4, 4.5))
+
+
+func _cards_in(root: Node) -> Array:
+	var out: Array = []
+	_collect_cards(root, out)
+	return out
+
+
+static func _collect_cards(n: Node, out: Array) -> void:
+	for ch in n.get_children():
+		if ch is CanvasItem and not ch.visible:
+			continue
+		if ch is Control and ch.get_meta("cat_id", "") != "":
+			out.append(ch)
+		_collect_cards(ch, out)
 
 
 func _next() -> void:
@@ -312,7 +486,7 @@ func _until(cond: Callable, timeout := -1.0) -> void:
 	while not skipping and not cond.call():
 		if timeout > 0 and (Time.get_ticks_msec() - t0) / 1000.0 > timeout:
 			return
-		await get_tree().process_frame
+		await _frame()
 
 
 ## 벽시계 기준 보간(웹에서 프레임이 느려도 제시간에 끝남). f(k), k = 0→1 (사인 가감속)
@@ -325,13 +499,21 @@ func _anim(sec: float, f: Callable) -> void:
 		f.call(0.5 - 0.5 * cos(PI * k))
 		if k >= 1.0:
 			return
-		await get_tree().process_frame
+		await _frame()
+
+
+## 한 프레임 기다림. 「다시 보기」로 장면을 새로 불러오는 중이면(트리 밖) 튜토리얼을 멈춤
+func _frame() -> void:
+	if not is_inside_tree():
+		skipping = true
+		return
+	await get_tree().process_frame
 
 
 func _wait(sec: float) -> void:
 	var t0 := Time.get_ticks_msec()
 	while not skipping and (Time.get_ticks_msec() - t0) / 1000.0 < sec:
-		await get_tree().process_frame
+		await _frame()
 
 
 static func _find(root: Node, pred: Callable) -> Control:
@@ -402,6 +584,10 @@ func _run() -> void:
 
 func _end() -> void:
 	target = Callable()
+	allow = Callable()
+	lock = false
+	hint_icon = ""
+	ui.tutorial_walk_text = false
 	say("")
 	caption.visible = false
 	world.cinema = false
@@ -418,6 +604,8 @@ func skip() -> void:
 	if skipping:
 		return
 	skipping = true
+	lock = false
+	ui.tutorial_walk_text = false
 	if g.player_name == "":
 		g.player_name = "방문객"
 		g.save()
@@ -444,17 +632,27 @@ func _prologue() -> void:
 	world.player.rotation.y = atan2(to_cam.x, to_cam.z)
 	# ① 첫인사: 무릎 위까지 잡는 니샷, 인물이 화면 가운데(머리가 잘리지 않게 눈높이 근처에서 거의 수평으로)
 	cam.global_transform = Transform3D(Basis(), P + to_cam * KNEE_DIST + Vector3(0, KNEE_CAM_H, 0)).looking_at(P + Vector3(0, KNEE_LOOK_H, 0))
+	# 로딩이 끝나면 이 화면에서 기다렸다가, 화면을 누르면 시작(현장에서 설명할 시간을 둠)
+	for i in 4:
+		await _frame()
+	_caption("화면을 누르면 시작해요")
+	_tap_wait = true
+	while _tap_wait and not skipping:
+		caption.modulate.a = 0.55 + 0.45 * sin(Time.get_ticks_msec() / 300.0)
+		if auto:
+			_tap_wait = false
+		await _frame()
+	caption.modulate.a = 1.0
+	if skipping:
+		return
 	if world.player.has_method("wave"):
 		world.player.wave()
-	# 웹은 첫 몇 프레임이 셰이더 준비로 멈칫하므로, 화면이 실제로 그려지기 시작한 뒤부터 시간을 잼
-	for i in 4:
-		await get_tree().process_frame
 	_caption("안녕! 여기는 냥냥 빌리지예요.")
-	await _wait(3.2)
+	await _wait(2.7)
 	ui.audio.play("pet")
 	await _wait(1.4)
 	# ② 마당의 고양이들: 모두 카메라 쪽을 보게 하고 무리 전체를 낮게 잡은 뒤 살짝 다가감
-	_caption("마을의 고양이들은 마음에 드는 마당을 찾아 자유롭게 머문답니다.")
+	_caption("이 마을 고양이들은 마음에 드는 마당을 찾아 자유롭게 머문답니다.")
 	var cats: Array = []
 	for id in g.mine:
 		var o = world.cat_objs.get(id)
@@ -474,10 +672,10 @@ func _prologue() -> void:
 			var d: Vector3 = h.global_position - mid
 			front = maxf(front, Vector3(d.x, 0, d.z).dot(to_cam))
 			spread = maxf(spread, Vector2(d.x, d.z).length())
-		var far := maxf(4.2, front + 2.8 + spread * 0.6)
-		var near := maxf(3.0, front + 2.0 + spread * 0.4)
-		var a := Transform3D(Basis(), mid + to_cam * far + Vector3(0, 3.6, 0)).looking_at(mid + Vector3(0, 0.45, 0))
-		var b := Transform3D(Basis(), mid + to_cam * near + Vector3(0, 2.6, 0)).looking_at(mid + Vector3(0, 0.45, 0))
+		var far := maxf(5.4, front + 3.8 + spread * 0.6)
+		var near := maxf(4.2, front + 3.0 + spread * 0.4)
+		var a := Transform3D(Basis(), mid + to_cam * far + Vector3(0, 4.0, 0)).looking_at(mid + Vector3(0, 0.45, 0))
+		var b := Transform3D(Basis(), mid + to_cam * near + Vector3(0, 3.1, 0)).looking_at(mid + Vector3(0, 0.45, 0))
 		world.player.visible = false   # 2컷은 고양이만: 플레이어가 앞을 가리지 않게 잠깐 숨김
 		cam.global_transform = a
 		await _anim(3.6, func(k: float): cam.global_transform = a.interpolate_with(b, k))
@@ -495,7 +693,7 @@ func _prologue() -> void:
 
 
 func _caption(text: String) -> void:
-	caption.text = text
+	caption.text = keep_all(text)
 	caption.visible = true
 
 
@@ -503,6 +701,7 @@ func _caption(text: String) -> void:
 func _name_step() -> void:
 	ui.show_player_name_prompt()
 	say("")
+	allow = func(): return [ui.modal_body]   # 이름 칸·「마을에 들어가기」(화살표 없음)
 	target = func():
 		var input := _find(ui.modal_body, func(n): return n is LineEdit)
 		if input != null and input.text.strip_edges() == "":
@@ -510,6 +709,7 @@ func _name_step() -> void:
 		return null
 	await _until(func(): return g.player_name != "")
 	target = Callable()
+	allow = Callable()
 	ui.toast("%s 님, 냥냥 빌리지에 어서 오세요!" % g.player_name, true)
 	await _wait(0.6)
 
@@ -530,9 +730,16 @@ func _pet_step() -> void:
 			if li is Dictionary and li.get("action") == "pet" and float(li.get("at", 0)) >= t0:
 				return true
 		return false
-	say("마당에 고양이들이 놀고 있네요. 인사하고 싶은 친구에게 다가가 봐요!")
+	say("마당에 고양이들이 놀고 있네요. 인사하고 싶은 친구에게 다가가 봐요.")
 	var pick: String = white_f if white_f != "" else g.mine[0]
 	target = func(): return _cat_point(pick)
+	# 마당 고양이는 아무나 눌러도 되고, 열린 고양이 카드도 누를 수 있음
+	allow = func():
+		var a: Array = [ui.care_card]
+		for id in g.mine:
+			var pt = _cat_point(id)
+			if pt != null: a.append(pt)
+		return a
 	await _until(func(): return ui.U["care"] != null or petted.call())
 	if not petted.call():
 		var cid = ui.U["care"]
@@ -540,7 +747,18 @@ func _pet_step() -> void:
 		target = func(): return _btn(ui.care_card, "쓰담")
 		await _until(petted)
 	await _wait(0.8)
-	say("인사가 마음에 들었나 봐요! 이번엔 사랑방에 놀러 가 볼까요?")
+	allow = Callable()
+	target = Callable()
+	var petted_name := ""
+	for id in g.mine:
+		var li = g.cat(id).get("lastInteraction")
+		if li is Dictionary and li.get("action") == "pet" and float(li.get("at", 0)) >= t0:
+			petted_name = g.cat(id)["name"]
+	await line("인사가 마음에 들었나 봐요! %s의 기분이 아주 좋아 보여요." % petted_name)
+	say("냥냥 빌리지에서는 두 고양이를 짝꿍으로 맺어 주는 교배를 해야 새로운 아기 고양이를 만날 수 있어요.")
+	await _next()
+	ui._close_care()
+	say("교배는 마을의 사랑방에서 할 수 있답니다. 새 친구를 만나러 사랑방에 가 볼까요?")
 	await _go_by_map("breed", "사랑방")
 	await _until(func(): return ui.U["open"] and ui.U["tab"] == "breed", 1.5)
 	if not (ui.U["open"] and ui.U["tab"] == "breed"):
@@ -573,6 +791,7 @@ func _first_breed() -> void:
 	target = func():
 		if B["src"] != "mine": return _btn(ui.panel_body, "내 고양이", true)
 		return _card(ui.panel, father)
+	allow = func(): return _cards_in(ui.panel) if B["src"] == "mine" else []
 	await _until(func(): return B["father"] != null and g.mine.has(B["father"]))
 	_afford_guest(g.cat(B["father"]))
 	var guest := ""
@@ -587,7 +806,9 @@ func _first_breed() -> void:
 	target = func():
 		if B["src"] != "shop": return _btn(ui.panel_body, "사랑방", true)
 		return _card(ui.panel, guest) if guest != "" else null
+	allow = func(): return _cards_in(ui.panel) if B["src"] == "shop" else []
 	await _until(func(): return B["mother"] != null and g.source_of(B["mother"]) == "shop")
+	allow = Callable()
 	g.tutorial_next = "grade:1"   # 첫 아기는 언커먼
 	var before := g.mine.size()
 	say("두 고양이 사이의 하트를 눌러 주세요.")
@@ -595,7 +816,18 @@ func _first_breed() -> void:
 		if _modal_has("선택한 두 고양이로"): return _btn(ui.modal_body, "교배하기", true)
 		return _tip(ui.panel, "교배하기")
 	await _until(func(): return is_instance_valid(ui.breed_challenge) or g.mine.size() > before)
-	say("발바닥을 꾹 누르면 초록 칸이 오른쪽으로, 손을 떼면 왼쪽으로 움직여요. 고양이 얼굴이 초록 칸 안에 머물도록 도와주세요!")
+	target = Callable()
+	# 설명을 다 읽을 때까지 미니게임을 멈춰 둠. 내 고양이 카드 옆 「초록 칸」, 상대 카드 옆 「도망」을 차례로 표시
+	if is_instance_valid(ui.breed_challenge):
+		ui.breed_challenge.sim.pause()
+		hint_icon = "both"
+		say("내 고양이 등급이 높을수록 초록 칸은 길어지지만, 상대 등급이 높을수록 더 날쌔게 도망가요!")
+		await _next()
+		hint_icon = ""
+		say("")
+		if is_instance_valid(ui.breed_challenge):
+			ui.breed_challenge._needs_release = true
+			ui.breed_challenge.sim.resume()
 	var pressed := [false]
 	target = func():
 		if not is_instance_valid(ui.breed_challenge): return null
@@ -620,8 +852,10 @@ func _born(line: String) -> void:
 		print("AUTO born grade=", k["grade"], " ", k.get("catalogId", ""), " special=", k.get("special"), " costume=", k.get("costume"))
 	arrow_side = "side"
 	target = func(): return _btn(ui.modal_body, "만나기") if ui.modal.visible else null
+	allow = func(): return [ui.modal_body]   # 이름 칸에 직접 입력
 	await _until(func(): return not ui.modal.visible and not ui.U["busy"])
 	target = Callable()
+	allow = Callable()
 	arrow_side = ""
 	say("")
 
@@ -641,8 +875,10 @@ func _care_step(kid: String) -> void:
 		if ui.U["care"] != kid: return null
 		var b := _btn(ui.care_card, "먹이", true)
 		return b if b != null else _btn(ui.care_card, "밥", true)
+	allow = func(): return [ui.care_card]   # 밥·놀이·쓰담·청소 모두 누를 수 있음
 	await _until(cared)
 	target = Callable()
+	allow = Callable()
 	await _wait(1.0)
 	ui._close_care()
 
@@ -651,50 +887,94 @@ func _care_step(kid: String) -> void:
 func _income_step() -> void:
 	ui._close_care()
 	ui._close_panel()
-	var pick := ""
+	# 마을의 내 마당으로 카메라를 옮겨, 마당 고양이들과 오른쪽 위 냥 잔액이 오르는 모습을 한 화면에
+	var cam := world.camera
+	var cats: Array = []
 	for id in g.mine:
-		var c = g.cat(id)
-		if c != null and g.now() - float(c.get("birthTime", 0)) >= Params.growth_ms():
-			if pick == "" or id == black_m:
-				pick = id
-	if pick == "":
-		pick = g.mine[0]
-	say("고양이들이 마당에서 지내는 동안 냥이 차곡차곡 쌓여요! 내 고양이 버튼을 눌러 볼까요?")
-	target = func(): return ui.cat_btn
-	await _until(func(): return ui.U["open"] and ui.U["tab"] == "home")
-	say("%s 눌러 상세정보를 열어 보세요." % UIKit.josa(g.cat(pick)["name"], "을", "를"))
-	target = func():
-		if ui.U["homeMode"] == "detail": return null
-		if ui.U["sel"] != pick: return _card(ui.panel, pick)
-		return _btn(ui.panel_footer, "상세정보", true)
-	await _until(func(): return ui.U["homeMode"] == "detail" and ui.U["open"])
-	if ui.U["detailTab"] != "look":
-		ui.U["detailTab"] = "look"
-		ui.render()
-	var shown: Dictionary = g.cat(ui.U["sel"])
-	var per_min := int(round(CatEngine.income_per_hour(shown) / 60.0))
-	target = func(): return _find(ui.panel_body, func(n): return n.get_meta("info", "") == "수입")
-	say("%s 1분에 %d냥을 벌어 와요. 모인 냥은 1분마다 한꺼번에 들어와요." % [UIKit.josa(shown["name"], "은", "는"), per_min])
-	await _next()
+		var o = world.cat_objs.get(id)
+		if o != null:
+			cats.append(o["holder"])
+	var shot_done := false
+	if not cats.is_empty():
+		var mid := Vector3.ZERO
+		for h in cats:
+			mid += h.global_position
+		mid /= cats.size()
+		world.cinema = true
+		world.enabled = false
+		var from := cam.global_transform
+		var back := (from.origin - world.player.global_position)
+		back.y = 0
+		back = back.normalized() if back.length() > 0.1 else Vector3(0, 0, 1)
+		var shot := Transform3D(Basis(), mid + back * 10.0 + Vector3(0, 6.5, 0)).looking_at(mid + Vector3(0, 0.4, 0))
+		await _anim(1.2, func(k: float): cam.global_transform = from.interpolate_with(shot, smoothstep(0.0, 1.0, k)))
+		shot_done = true
+	await _wait(0.4)
+	say("고양이들이 마당에서 지내는 동안 냥이 차곡차곡 쌓여요!")
+	look_only = true
+	target = func(): return ui.coins_btn
+	# 그동안 모인 수입을 한꺼번에 받음(전시 모드 규칙과 같이 한 번에, 초마다 소리 없음)
+	var start := int(g.coins)
+	g.collect_income()
+	var gain := int(g.coins) - start
+	g.save()
+	if gain > 0:
+		ui.audio.play("income")
+		ui.fx("🪙", 6)
+		await _anim(1.4, func(k: float): ui.coins_btn.text = "%s냥" % ui._comma(start + int(round(gain * k))))
+	await _wait(2.2)
 	target = Callable()
-	ui.U["homeMode"] = "list"
-	ui._close_panel()
+	look_only = false
+	say("")
+	if shot_done:
+		await _wait(0.4)
+		world.cinema = false
+		world.snap_camera()
+		world.enabled = true
+
+
+var _sitting := false
+func _sit_with_grandma() -> void:
+	var act = world.activities
+	if _sitting:
+		return
+	if act == null or act.tea_seat == null:
+		ui._show_matchmaker()
+		return
+	if act.seated == act.tea_seat:
+		ui._show_matchmaker()
+		return
+	_sitting = true
+	world.enabled = true
+	var seat: Node3D = act.tea_seat
+	var front: Vector3 = seat.to_global(Vector3(0, 0, -0.65))
+	if world.player_xz().distance_to(Vector2(front.x, front.z)) > 1.2:
+		for offset in [Vector3(0, 0, -0.65), Vector3(-0.5, 0, -0.65), Vector3(0.5, 0, -0.65), Vector3(-0.9, 0, -0.85), Vector3(0.9, 0, -0.85)]:
+			var p: Vector3 = seat.to_global(offset)
+			var free = Navigation.free_point(Vector2(p.x, p.z), world.colliders, WorldView.BOUNDS)
+			if free != null and world.set_route(free):
+				await _until(func(): return world.player_xz().distance_to(free) < 0.5, 8.0)
+				break
+	if act.seated == null:
+		act._walk_to_tea_seat(seat)   # 의자에 앉은 뒤 상담 창이 저절로 열림
+	await _until(func(): return _modal_has("어떤 친구의 짝을 찾아줄까?"), 3.0)
+	if not _modal_has("어떤 친구의 짝을 찾아줄까?"):
+		ui._show_matchmaker()
+	_sitting = false
 
 
 ## 5. 사랑방 할머니 · 원하는 아기 모습으로 짝 추천받기
 func _grandma_step() -> void:
-	say("이번엔 어떤 모습의 고양이를 만나고 싶나요? 사랑방 할머니께 여쭤봐요.")
+	say("이번엔 어떤 모습의 아기를 만나고 싶나요? 사랑방 할머니께 여쭤봐요.")
 	if not world.near_zone("breed"):
 		await _wait(1.2)
 		await _go_by_map("breed", "사랑방")
-		say("이번엔 어떤 모습의 고양이를 만나고 싶나요? 사랑방 할머니께 여쭤봐요.")
+		say("이번엔 어떤 모습의 아기를 만나고 싶나요? 사랑방 할머니께 여쭤봐요.")
 	ui._close_panel()
-	var sit := UIKit.button("할머니 앞에 앉기", func(): ui._show_matchmaker(), "leaf", true)
-	say("이번엔 어떤 모습의 고양이를 만나고 싶나요? 사랑방 할머니께 여쭤봐요.", "", [sit])
-	target = func():
-		if world.activities and world.activities.tea_seat != null:
-			return _world_point(world.activities.tea_seat.global_position + Vector3(0, 0.8, 0))
-		return null
+	# 의자 클릭·E키는 버전마다 달라서, 튜토리얼에서는 이 버튼으로만: 누르면 의자까지 걸어가 실제로 앉고 상담 창이 열림
+	var sit := UIKit.button("할머니 앞에 앉기", _sit_with_grandma, "leaf", true)
+	say("이번엔 어떤 모습의 아기를 만나고 싶나요? 사랑방 할머니께 여쭤봐요.", "", [sit])
+	target = Callable()   # 화살표 없이 버튼만(화살표가 대사를 가림)
 	await _until(func(): return _modal_has("어떤 친구의 짝을 찾아줄까?"))
 	var own := white_m
 	if own == "" or g.cat(own).get("personality") == null:
@@ -704,7 +984,9 @@ func _grandma_step() -> void:
 	await talk("새로 이사 왔구나! 어서 오렴. 마침 오늘 놀러 온 친구들이 있는데, 너희 고양이한테도 짝꿍을 소개해 줄까?", "사랑방 할머니")
 	say("어떤 아이의 짝을 찾아 줄까?", "사랑방 할머니")
 	target = func(): return _card(ui.modal_body, own)
+	allow = func(): return _cards_in(ui.modal_body)
 	await _until(func(): return ui.match_owned != "")
+	allow = Callable()
 	var owned_name: String = g.cat(ui.match_owned)["name"]
 	goal_key = ""
 	for key in ui.match_choices:
@@ -764,36 +1046,35 @@ func _neighbor_step() -> void:
 	g.tutorial_next = goal_key if goal_key != "" else "grade:2"
 	ui.render()
 	var before := g.mine.size()
-	await talk("좋아! 우리 %s, 멋진 짝꿍을 만났네!" % partner_name, neighbor_name)
-	# 이웃이 바로 수락: 하트 → 교배 확인을 대신 눌러 교배 연출로 넘어감
+	await talk("좋아! %s, 멋진 짝꿍을 만났네!" % partner_name, neighbor_name)
+	# 이웃이 바로 수락: 첫 교배처럼 하트 → 교배 확인을 직접 누름
+	say("두 고양이 사이의 하트를 눌러 주세요.")
+	target = func():
+		if _modal_has("선택한 두 고양이로"): return _btn(ui.modal_body, "교배하기", true)
+		return _tip(ui.panel, "교배하기")
+	await _until(func(): return g.mine.size() > before or ui.U["busy"])
+	target = Callable()
 	say("")
-	var heart = _tip(ui.panel, "교배하기")
-	if heart is BaseButton:
-		heart.pressed.emit()
-	await _until(func(): return _modal_has("선택한 두 고양이로") or g.mine.size() > before, 2.0)
-	var ok = _btn(ui.modal_body, "교배하기", true)
-	if ok is BaseButton and g.mine.size() == before:
-		ok.pressed.emit()
 	await _until(func(): return g.mine.size() > before)
 	newest = g.mine[g.mine.size() - 1]
-	await _born("두 고양이 사이에서 특별한 아기 고양이가 태어났어요!")
+	await _born("두 고양이 사이에서 특별한 아기가 태어났어요!")
 
 
 ## 7. 마을 구경 · 유전 도서관 도감 → 광장 게시판 → 자유 플레이
 func _village_step() -> void:
 	ui._close_care()
 	ui._close_panel()
-	say("특별한 고양이가 태어나 도감에 새로 등록됐답니다! 함께 보러 갈까요?")
+	say("특별한 아기 고양이가 도감에 새로 등록됐어요! 함께 보러 갈까요?")
 	await _wait(1.0)
 	await _go_by_map("dex", "유전 도서관", "도서관")
 	await _until(func(): return ui.U["open"] and ui.U["tab"] == "dex", 1.5)
 	if not (ui.U["open"] and ui.U["tab"] == "dex"):
 		ui._open_panel("dex")
 	var baby_name: String = g.cat(newest)["name"] if newest != "" and g.cat(newest) != null else "아기"
-	await talk("유전 도서관에는 지금까지 만난 고양이들이 모두 기록돼요. 방금 태어난 %s도 여기 있네요!" % baby_name, "안내")
-	await talk("아직 만나지 못한 고양이들은 회색 실루엣으로 기다리고 있어요. 하나씩 채워 가 봐요!", "안내")
+	await talk("유전 도서관에는 지금까지 만난 고양이들이 모두 기록돼요. 방금 태어난 %s도 여기 있네요!" % baby_name)
+	await talk("아직 만나지 못한 고양이들은 회색 실루엣으로 기다리고 있어요. 하나씩 채워 가 봐요!")
 	ui._close_panel()
-	say("이번엔 광장 게시판에 들러 볼까요? 이웃들의 소식과 인기 고양이들이 모두 모여 있어요!")
+	say("이번엔 광장 게시판에 들러 볼까요? 이웃들의 소식과 인기 고양이들이 모두 모여 있어요.")
 	await _wait(1.0)
 	await _go_by_map("board", "게시판")
 	# 게시판 앞에 도착하면 게시판 화면을 바로 엶 (도착 판정이 늦을 때도)
@@ -802,12 +1083,16 @@ func _village_step() -> void:
 			ui._show_board()
 		return is_instance_valid(ui.board_view))
 	target = Callable()
-	await talk("게시판에서는 인기 고양이 투표가 한창이에요. 우리 고양이를 올려 자랑하고, 마음에 드는 고양이에게 투표해 보세요!", "안내")
-	say("")
+	await talk("게시판에서는 인기 고양이 투표가 한창이에요. 마음에 드는 고양이에게 투표해 보세요!")
+	say("자랑하고 싶은 고양이가 태어나면 언제든 게시판에 올리러 와 주세요!")
 	target = func(): return _find(ui.board_view, func(n): return n.get_meta("board_close", false)) if is_instance_valid(ui.board_view) else null
 	await _until(func(): return not is_instance_valid(ui.board_view))
 	target = Callable()
-	await talk("마음 가는 대로 다니며 당신만의 고양이를 찾아보세요! 여기는 냥냥 빌리지예요!", "안내")
+	lock = false   # 게시판을 닫으면 모든 조작이 풀림
+	say("마음 가는 대로 다니며 당신만의 고양이를 찾아보세요!")
+	await _next()
+	say("여기는 냥냥 빌리지예요!")
+	await _next()
 
 
 static func _can_uncommon(f: Dictionary, m: Dictionary) -> bool:

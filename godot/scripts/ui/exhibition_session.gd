@@ -15,6 +15,7 @@ var started_ms := 0
 var overlay: Control
 var card_holder: CenterContainer
 var reset_btn: Button
+var replay_btn: Button   # 임시(튜토리얼 피드백용): 언제든 튜토리얼 처음부터. 피드백 끝나면 이 버튼만 지우면 됨
 var tutorial: ExhibitionTutorial
 var _pending: Array = []   # 출생 창이 닫힌 뒤 보여 줄 축하 카드
 
@@ -74,6 +75,13 @@ func _ready() -> void:
 	reset_btn.custom_minimum_size = Vector2(36, 36)
 	reset_btn.pressed.connect(_ask_reset)
 	add_child(reset_btn)
+	# 튜토리얼 중엔 「튜토리얼 건너뛰기」만, 끝나고 마을에서 놀 때만 이 버튼이 같은 자리(왼쪽 아래)에 보임
+	replay_btn = UIKit.button("튜토리얼 다시 보기", restart, "yellow", true)
+	replay_btn.visible = false
+	replay_btn.tooltip_text = "임시: 튜토리얼 피드백용"
+	replay_btn.focus_mode = Control.FOCUS_NONE
+	replay_btn.z_index = 101   # 튜토리얼(z 100)·미니게임 위에서도 눌리게
+	add_child(replay_btn)
 	get_viewport().size_changed.connect(_place_reset)
 	_place_reset()
 	ui.on_kitten = on_kitten
@@ -85,9 +93,16 @@ func _place_reset() -> void:
 	var vp := get_viewport_rect().size
 	reset_btn.size = reset_btn.custom_minimum_size
 	reset_btn.position = Vector2(4, vp.y - reset_btn.size.y - 4)
+	if replay_btn != null:
+		# 튜토리얼 건너뛰기와 같은 자리: 왼쪽 아래 ↺ 버튼 바로 위 (오른쪽 내 고양이·지도 버튼과 안 겹침)
+		var bs := replay_btn.get_combined_minimum_size()
+		replay_btn.size = bs
+		replay_btn.position = Vector2(12, vp.y - bs.y - 48)
 
 
 func _process(_delta: float) -> void:
+	if replay_btn != null:
+		replay_btn.visible = phase == Phase.PLAYING and not overlay.visible and not ui.modal.visible
 	if phase != Phase.PLAYING:
 		return
 	var played := (Time.get_ticks_msec() - started_ms) / 1000.0
@@ -188,5 +203,7 @@ func _ask_reset() -> void:
 
 
 func restart() -> void:
+	if is_instance_valid(tutorial):
+		tutorial.skipping = true   # 진행 중이던 튜토리얼 대기 루프를 멈춤
 	g.reset()
 	get_tree().reload_current_scene()
