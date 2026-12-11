@@ -1,56 +1,56 @@
 {
-  "pack_sha256": "ec4ce8a599129a16803ae3a51fc1b4cd3b18b0f7328279a8b428544dbf180488",
-  "pack_size": 399800448,
+  "pack_sha256": "7f7beffb27b273eb69ffa5bbc465611b8c819f3aa80acea6f84e92ec5834c50f",
+  "pack_size": 399801552,
   "parts": [
     {
-      "url": "index.pck.0?v=ec4ce8a59912",
+      "url": "index.pck.0?v=7f7beffb27b2",
       "size": 95000000
     },
     {
-      "url": "index.pck.1?v=ec4ce8a59912",
+      "url": "index.pck.1?v=7f7beffb27b2",
       "size": 95000000
     },
     {
-      "url": "index.pck.2?v=ec4ce8a59912",
+      "url": "index.pck.2?v=7f7beffb27b2",
       "size": 95000000
     },
     {
-      "url": "index.pck.3?v=ec4ce8a59912",
+      "url": "index.pck.3?v=7f7beffb27b2",
       "size": 95000000
     },
     {
-      "url": "index.pck.4?v=ec4ce8a59912",
-      "size": 19800448
+      "url": "index.pck.4?v=7f7beffb27b2",
+      "size": 19801552
     }
   ],
   "compressed_parts": [
     {
-      "url": "index.pck.0.gz?v=ec4ce8a59912",
+      "url": "index.pck.0.gz?v=7f7beffb27b2",
       "size": 95000000,
       "transfer_size": 88919085
     },
     {
-      "url": "index.pck.1.gz?v=ec4ce8a59912",
+      "url": "index.pck.1.gz?v=7f7beffb27b2",
       "size": 95000000,
       "transfer_size": 92951116
     },
     {
-      "url": "index.pck.2.gz?v=ec4ce8a59912",
+      "url": "index.pck.2.gz?v=7f7beffb27b2",
       "size": 95000000,
       "transfer_size": 94299469
     },
     {
-      "url": "index.pck.3.gz?v=ec4ce8a59912",
+      "url": "index.pck.3.gz?v=7f7beffb27b2",
       "size": 95000000,
       "transfer_size": 93675490
     },
     {
-      "url": "index.pck.4.gz?v=ec4ce8a59912",
-      "size": 19800448,
-      "transfer_size": 19175359
+      "url": "index.pck.4.gz?v=7f7beffb27b2",
+      "size": 19801552,
+      "transfer_size": 19176538
     }
   ],
-  "compressed_size": 389020519,
+  "compressed_size": 389021698,
   "wasm_size": 39509339,
   "wasm_compressed_size": 10111653
 }
